@@ -146,6 +146,41 @@ the studio or sent to the browser. Without it, the studio shows that AI edits ar
 and 3 to 500 characters per request. The BFF logs the screen, editor, model, number of attempts,
 edits and problems, and the request's length, but not its text.
 
+**When Gemini cannot be reached.** The studio and the BFF's log say why, in brackets:
+
+| Reason | Usually means | Try |
+| --- | --- | --- |
+| `ENOTFOUND` | No DNS for generativelanguage.googleapis.com, or it is blocked | Another network, or ask IT to allow it |
+| `ECONNREFUSED`, `ETIMEDOUT`, `ECONNRESET` | A firewall, or the network needs a proxy | Set `HTTPS_PROXY=http://proxy:port` in `.env` |
+| A certificate error, such as `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` or `SELF_SIGNED_CERT_IN_CHAIN` | A company proxy that inspects HTTPS | Its certificate must be trusted: the BFF's start script uses the computer's trusted certificates (`--use-system-ca`); otherwise set `NODE_EXTRA_CA_CERTS=/path/to/company-ca.pem` |
+
+The BFF's `start` and `dev` scripts run Node with `--use-system-ca` (trust the certificates the
+operating system trusts, such as a company's) and `--use-env-proxy` (send requests through
+`HTTPS_PROXY` when it is set). To test from the same computer, outside the app:
+
+```bash
+node --use-system-ca --use-env-proxy -e "fetch('https://generativelanguage.googleapis.com/v1beta/models').then(r => console.log('reached, status', r.status)).catch(e => console.log('not reached:', e.cause?.code ?? e.message))"
+```
+
+`reached, status 403` is good (no key was sent); `not reached: ...` gives the reason.
+
+**Is the key right?** A wrong key gives a different message from "could not be reached":
+Google has to answer before it can reject a key, so the studio shows, for example,
+`answered 400 INVALID_ARGUMENT: API key not valid` or `answered 403 PERMISSION_DENIED`. To check
+the network and the key together, run this in the weather-sdui folder. It reads the key from the
+file and never prints it; change the path if your key file is elsewhere:
+
+```bash
+node --use-system-ca --use-env-proxy -e "const k=require('fs').readFileSync('../SDUI/gemini_key.txt','utf8').trim(); fetch('https://generativelanguage.googleapis.com/v1beta/models',{headers:{'x-goog-api-key':k}}).then(r=>console.log('status', r.status)).catch(e=>console.log('not reached:', e.cause?.code ?? e.message))"
+```
+
+| It prints | Means |
+| --- | --- |
+| `status 200` | The network and the key both work |
+| `status 400` or `403` | Google was reached; the key is wrong, expired, or limited to certain addresses or apps |
+| `not reached: ...` | A network problem; the code says which, as in the table above |
+| `ENOENT` | The key file is not at that path. Fix it here and in `.env` |
+
 **Tests** never call Gemini: `e2e/fake-gemini.mjs` stands in for it, and the unit tests use a
 scripted model.
 

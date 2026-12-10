@@ -8,8 +8,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "dev": "node --watch --env-file-if-exists=../../.env dist/server.js",
-    "start": "node --env-file-if-exists=../../.env dist/server.js"
+    "dev": "node --watch --use-system-ca --use-env-proxy --env-file-if-exists=../../.env dist/server.js",
+    "start": "node --use-system-ca --use-env-proxy --env-file-if-exists=../../.env dist/server.js"
   },
   "dependencies": {
     "@apollo/server": "catalog:",

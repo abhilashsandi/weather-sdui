@@ -43,7 +43,11 @@ export function createGemini({ apiKey, models, baseUrl = 'https://generativelang
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
-      throw new SilentError(error instanceof Error && error.name === 'TimeoutError' ? `${model} did not answer in time.` : `${model} could not be reached.`);
+      if (error instanceof Error && error.name === 'TimeoutError') throw new SilentError(`${model} did not answer in time.`);
+      // Say why, such as ENOTFOUND (no DNS), ECONNREFUSED or ETIMEDOUT (blocked or a proxy is
+      // needed), or a certificate error (a company proxy that inspects TLS).
+      const cause = (error as { cause?: { code?: string; message?: string } }).cause;
+      throw new SilentError(`${model} could not be reached (${cause?.code ?? cause?.message ?? (error instanceof Error ? error.message : 'no detail')}).`);
     }
     const body = (await response.json().catch(() => undefined)) as
       | { candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[]; error?: { status?: string; message?: string } }

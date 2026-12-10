@@ -118,7 +118,10 @@ export function adminResolvers({ registry, store, fill, assistant }: Omit<Deps, 
           });
           return proposal;
         } catch (error) {
-          if (error instanceof ModelError) throw new GraphQLError(error.message, { extensions: { code: 'ASSISTANT_FAILED' } });
+          if (error instanceof ModelError) {
+            ctx.bff.log('assistant failed', { screenId: args.screenId, by: ctx.editor, reason: error.message });
+            throw new GraphQLError(error.message, { extensions: { code: 'ASSISTANT_FAILED' } });
+          }
           throw error;
         }
       },

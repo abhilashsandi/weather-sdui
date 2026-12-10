@@ -94,6 +94,12 @@ describe('Gemini client', () => {
     expect(send.mock.calls.map((call) => String(call[0]).match(/models\/([^:]+)/)![1])).toEqual(['first', 'first', 'second']);
   });
 
+  it('says why a model could not be reached', async () => {
+    const send = vi.fn().mockRejectedValue(Object.assign(new TypeError('fetch failed'), { cause: { code: 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY' } }));
+    const gemini = createGemini({ apiKey: 'k', models: ['m'], fetch: send as unknown as typeof fetch });
+    await expect(gemini.generate('hi', {})).rejects.toThrow('m could not be reached (UNABLE_TO_GET_ISSUER_CERT_LOCALLY)');
+  });
+
   it('moves straight to the next model when one does not answer', async () => {
     const send = vi.fn().mockRejectedValueOnce(Object.assign(new Error('timed out'), { name: 'TimeoutError' })).mockResolvedValueOnce(ok('{}'));
     const gemini = createGemini({ apiKey: 'k', models: ['slow', 'fast'], fetch: send as unknown as typeof fetch, retryDelayMs: 0 });
