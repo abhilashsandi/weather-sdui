@@ -6,6 +6,7 @@ import type { AppActions } from '@weather-sdui/sdui-renderer-core';
 import { ScreenRenderer } from '@weather-sdui/ui-web';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { CLIENT_HEADERS } from './client';
 import { moduleById } from './modules';
 
 interface Props {
@@ -37,7 +38,7 @@ export function ModulePage({ moduleId, widgets, initial }: Props) {
       try {
         const response = await fetch('/api/graphql', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', ...CLIENT_HEADERS },
           body: JSON.stringify({ query, variables }),
         });
         setLog(`POST /api/graphql ${name}, status ${response.status}`);
@@ -64,7 +65,7 @@ export function ModulePage({ moduleId, widgets, initial }: Props) {
         const Widget = module?.widgets[name];
         return Widget ? <Widget key={name} params={screen.params} /> : null;
       })}
-      <p className="call-log">{log ? `Last call from the browser: ${log}` : `Rendered on the server from the screen query, rev ${screen.rev}`}</p>
+      <p className="call-log">{log ? `Last call from the browser: ${log}` : `Rendered on the server from the screen query, rev ${screen.rev}${screen.minRenderer ? `, needs renderer ${screen.minRenderer}` : ''}`}</p>
       <div className="toast-region" role="status">
         {toast && <p className={`toast toast-${toast.tone ?? 'default'}`}>{toast.message}</p>}
       </div>

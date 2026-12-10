@@ -1,0 +1,207 @@
+directive @link(url: String, as: String, for: link__Purpose, import: [link__Import]) repeatable on SCHEMA
+
+directive @key(fields: federation__FieldSet!, resolvable: Boolean = true) repeatable on OBJECT | INTERFACE
+
+directive @federation__requires(fields: federation__FieldSet!) on FIELD_DEFINITION
+
+directive @federation__provides(fields: federation__FieldSet!) on FIELD_DEFINITION
+
+directive @federation__external on OBJECT | FIELD_DEFINITION
+
+directive @federation__extends on OBJECT | INTERFACE
+
+directive @federation__inaccessible on FIELD_DEFINITION | OBJECT | INTERFACE | UNION | ARGUMENT_DEFINITION | SCALAR | ENUM | ENUM_VALUE | INPUT_OBJECT | INPUT_FIELD_DEFINITION
+
+directive @federation__shareable repeatable on OBJECT | FIELD_DEFINITION
+
+directive @federation__override(from: String!, label: String) on FIELD_DEFINITION
+
+directive @federation__tag(name: String!) repeatable on FIELD_DEFINITION | INTERFACE | OBJECT | UNION | ARGUMENT_DEFINITION | SCALAR | ENUM | ENUM_VALUE | INPUT_OBJECT | INPUT_FIELD_DEFINITION | SCHEMA
+
+directive @federation__composeDirective(name: String) repeatable on SCHEMA
+
+directive @federation__interfaceObject on OBJECT
+
+directive @federation__authenticated on FIELD_DEFINITION | OBJECT | INTERFACE | SCALAR | ENUM
+
+directive @federation__requiresScopes(scopes: [[federation__Scope!]!]!) on FIELD_DEFINITION | OBJECT | INTERFACE | SCALAR | ENUM
+
+directive @federation__policy(policies: [[federation__Policy!]!]!) on FIELD_DEFINITION | OBJECT | INTERFACE | SCALAR | ENUM
+
+directive @federation__context(name: String!) repeatable on INTERFACE | OBJECT | UNION
+
+directive @federation__fromContext(field: federation__ContextFieldValue) on ARGUMENT_DEFINITION
+
+directive @federation__cost(weight: Int!) on ARGUMENT_DEFINITION | ENUM | FIELD_DEFINITION | INPUT_FIELD_DEFINITION | OBJECT | SCALAR
+
+directive @federation__listSize(assumedSize: Int, slicingArguments: [String!], sizedFields: [String!], requireOneSlicingArgument: Boolean = true) on FIELD_DEFINITION
+
+"""
+Any JSON value. Used for a screen's json-render spec, which Zod checks instead.
+"""
+scalar JSON
+
+"""
+A server-driven screen: metadata around a json-render spec (root, elements, state).
+"""
+type Screen {
+  schemaVersion: Int!
+  screenId: ID!
+  rev: String!
+
+  """The registry version this screen was built from."""
+  version: Int
+
+  """SHA-256 of that version's layout: the same hash means the same layout."""
+  hash: String
+
+  """The oldest renderer version that can draw it."""
+  minRenderer: String
+  maxAgeSec: Int!
+  source: String!
+  params: JSON!
+  spec: JSON!
+}
+
+"""What every mutation answers: a new screen, a message, or both."""
+type ActionReply {
+  screen: Screen
+  message: String
+  tone: String
+}
+
+"""
+What the app says about itself. The tenant comes from the session or token, never from here.
+"""
+input ClientContext {
+  platform: String
+  appVersion: String
+
+  """
+  Semver of the app's SDUI renderer; decides which screen version it gets.
+  """
+  rendererVersion: String
+  locale: String
+}
+
+type Query {
+  """
+  Builds a screen for the person asking: the layout picked for their renderer, with the data merged in. params are the screen's own inputs, such as { city }.
+  """
+  screen(id: ID!, ctx: ClientContext!, params: JSON): Screen!
+  weather(city: String!, units: TemperatureUnit = F): WeatherResult!
+  _entities(representations: [_Any!]!): [_Entity]!
+  _service: _Service!
+}
+
+type Mutation {
+  """Always true. Modules add the real mutations."""
+  ping: Boolean!
+
+  """Shows another city. Replies with the new screen."""
+  changeCity(city: String!, units: TemperatureUnit = F): ActionReply!
+
+  """Shows the same city in other units."""
+  changeUnits(city: String!, units: TemperatureUnit!): ActionReply!
+
+  """Gets fresh weather, skipping the cache."""
+  refreshWeather(city: String!, units: TemperatureUnit = F): ActionReply!
+}
+
+enum TemperatureUnit {
+  F
+  C
+}
+
+type City {
+  """The city as asked for, in lower case with hyphens, such as new-york."""
+  id: ID!
+  name: String
+  region: String
+  country: String
+}
+
+type CurrentConditions {
+  temperature: Float!
+  feelsLike: Float!
+  description: String!
+  humidity: Int!
+
+  """km/h for C, mph for F."""
+  windSpeed: Float!
+  windDirection: String!
+  uvIndex: Int!
+}
+
+type ForecastDay {
+  date: String!
+  high: Float!
+  low: Float!
+  description: String!
+  rainChance: Int!
+  sunrise: String!
+  sunset: String!
+}
+
+type HourlyForecast {
+  """Local time, such as 15:00."""
+  time: String!
+  temperature: Float!
+  rainChance: Int!
+  description: String!
+}
+
+type WeatherReport {
+  city: City!
+
+  """UTC, as the weather service gives it."""
+  observedAt: String!
+  units: TemperatureUnit!
+  current: CurrentConditions!
+  days: [ForecastDay!]!
+  hours: [HourlyForecast!]!
+}
+
+enum WeatherProblem {
+  INVALID_CITY
+  CITY_NOT_FOUND
+  UNAVAILABLE
+}
+
+"""An expected failure, in the reply instead of GraphQL errors."""
+type WeatherUnavailable {
+  problem: WeatherProblem!
+  message: String!
+}
+
+union WeatherResult = WeatherReport | WeatherUnavailable
+
+scalar link__Import
+
+enum link__Purpose {
+  """
+  `SECURITY` features provide metadata necessary to securely resolve fields.
+  """
+  SECURITY
+
+  """
+  `EXECUTION` features provide metadata necessary for operation execution.
+  """
+  EXECUTION
+}
+
+scalar federation__FieldSet
+
+scalar federation__Scope
+
+scalar federation__Policy
+
+scalar federation__ContextFieldValue
+
+type _Service {
+  sdl: String
+}
+
+scalar _Any
+
+union _Entity = City

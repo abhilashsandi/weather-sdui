@@ -5,7 +5,10 @@
   "type": "module",
   "description": "The web design system: React components, their json-render registry, and the screen renderer.",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
     "./styles.css": "./src/styles.css"
   },
   "scripts": {
@@ -19,7 +22,9 @@
     "@weather-sdui/sdui-renderer-core": "workspace:*",
     "@json-render/react": "catalog:"
   },
-  "peerDependencies": { "react": "catalog:" },
+  "peerDependencies": {
+    "react": "catalog:"
+  },
   "devDependencies": {
     "@testing-library/react": "catalog:",
     "@types/react": "catalog:",
@@ -29,5 +34,10 @@
     "react-dom": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "nx": {
+    "tags": [
+      "type:package"
+    ]
   }
 }

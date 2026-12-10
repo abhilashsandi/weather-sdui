@@ -38,7 +38,6 @@ export function JsonEditor({ value, onChange }: Props) {
     view.current = editor;
     return () => editor.destroy();
     // The editor is made once; new text arrives through the effect below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // New text from outside, such as another version opened from the history.

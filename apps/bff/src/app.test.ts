@@ -6,7 +6,7 @@ import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.js';
 
-const fixture = readFileSync(new URL('../../../modules/weather/src/bff/adapters/wttr/fixtures/dallas.json', import.meta.url), 'utf8');
+const fixture = readFileSync(new URL('../../../modules/weather/bff/adapters/wttr/fixtures/dallas.json', import.meta.url), 'utf8');
 
 /** wttr.in stand-in: Dallas works, "Atlantis" is not found, "Outage" is down. */
 const fakeFetch: typeof fetch = async (input) => {
@@ -49,7 +49,7 @@ async function setup(options: { rateLimit?: number; production?: boolean; adminT
   return { app, gql, admin, registry };
 }
 
-const SCREEN = 'query($params: JSON) { screen(id: "weather.home", params: $params) { schemaVersion screenId rev maxAgeSec source params spec } }';
+const SCREEN = 'query($params: JSON) { screen(id: "weather.home", ctx: { platform: "test" }, params: $params) { schemaVersion screenId rev maxAgeSec source params spec } }';
 const REPLY = 'screen { schemaVersion screenId rev maxAgeSec source params spec } message tone';
 
 describe('BFF host', () => {
@@ -110,7 +110,7 @@ describe('BFF host', () => {
 
   it('refuses an unknown screen and too many requests', async () => {
     const { gql } = await setup({ rateLimit: 3 });
-    expect((await gql('{ screen(id: "nope.screen") { rev } }')).body.errors?.[0]?.extensions?.code).toBe('NOT_FOUND');
+    expect((await gql('{ screen(id: "nope.screen", ctx: {}) { rev } }')).body.errors?.[0]?.extensions?.code).toBe('NOT_FOUND');
     const cookie = { cookie: 'sid=00000000-0000-4000-8000-000000000000' };
     for (let i = 0; i < 3; i += 1) await gql('{ __typename }', {}, cookie);
     expect((await gql('{ __typename }', {}, cookie)).status).toBe(429);
@@ -146,6 +146,43 @@ describe('BFF host', () => {
     expect((await gql(SCREEN)).body.data?.screen.rev).toBe('weather.home@v1');
     const { body: history } = await admin('{ audit(screenId: "weather.home") { action version by note } }');
     expect(history.data?.audit.map((a: any) => `${a.action} v${a.version} ${a.by}`)).toEqual(['publish v1 Ana', 'publish v2 Ana', 'save v2 Ana', 'seed v1 seed']);
+  });
+
+  it('serves each app the version its renderer can draw, from ctx or headers', async () => {
+    const { gql, admin } = await setup();
+    const PICK = 'query($ctx: ClientContext!) { screen(id: "weather.home", ctx: $ctx, params: { city: "Dallas" }) { version minRenderer hash rev } }';
+    // Version 1 has the hourly chart, which needs renderer 1.1.0.
+    expect((await gql(PICK, { ctx: { rendererVersion: '1.1.0' } })).body.data?.screen).toMatchObject({ version: 1, minRenderer: '1.1.0' });
+    expect((await gql(PICK, { ctx: { rendererVersion: '1.0.0' } })).body.errors?.[0]?.extensions?.code).toBe('UPDATE_REQUIRED');
+
+    const template = (await admin('{ version(screenId: "weather.home", version: 1) { template } }')).body.data?.version.template;
+    const noChart = structuredClone(template);
+    noChart.spec.elements.page.children = noChart.spec.elements.page.children.filter((id: string) => id !== 'hourly');
+    delete noChart.spec.elements.hourly;
+    const save = 'mutation($t: JSON!, $b: Int!) { saveDraft(screenId: "weather.home", template: $t, baseVersion: $b) { version { version status minRenderer } } }';
+    expect((await admin(save, { t: noChart, b: 1 })).body.data?.saveDraft.version).toEqual({ version: 2, status: 'draft', minRenderer: '1.0.0' });
+    await admin('mutation { publish(screenId: "weather.home", version: 2) { liveVersion } }');
+    await admin(save, { t: template, b: 2 });
+    await admin('mutation { publish(screenId: "weather.home", version: 3) { liveVersion } }');
+
+    // Live is version 3, with the chart; an older renderer gets version 2, which it can draw.
+    expect((await gql(PICK, { ctx: { rendererVersion: '1.1.0' } })).body.data?.screen.version).toBe(3);
+    const old = (await gql(PICK, { ctx: { rendererVersion: '1.0.0' } })).body.data?.screen;
+    expect(old).toMatchObject({ version: 2, minRenderer: '1.0.0', rev: 'weather.home@v2' });
+    expect(old.hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+    // Mutations that answer with a screen read the renderer from the request headers.
+    const reply = await gql('mutation { changeUnits(city: "Dallas", units: C) { screen { version } } }', {}, { 'x-sdui-renderer': '1.0.0' });
+    expect(reply.body.data?.changeUnits.screen.version).toBe(2);
+
+    // Retiring version 2 leaves the old renderer with nothing it can draw.
+    const retired = await admin('mutation { retire(screenId: "weather.home", version: 2) { status } }');
+    expect(retired.body.data?.retire.status).toBe('retired');
+    expect((await gql(PICK, { ctx: { rendererVersion: '1.0.0' } })).body.errors?.[0]?.extensions?.code).toBe('UPDATE_REQUIRED');
+    expect((await admin('mutation { retire(screenId: "weather.home", version: 3) { status } }')).body.errors?.[0]?.extensions?.code).toBe('INVALID');
+    const log = (await admin('{ audit(screenId: "weather.home", limit: 1) { action correlationId } }')).body.data?.audit[0];
+    expect(log).toMatchObject({ action: 'retire' });
+    expect(log.correlationId).toBeTruthy();
+    expect((await admin('{ renderer { current supported } }')).body.data?.renderer).toEqual({ current: '1.1.0', supported: ['1.0.0', '1.1.0'] });
   });
 
   it('checks layouts in the admin API: problems, conflicts and previews with real data', async () => {

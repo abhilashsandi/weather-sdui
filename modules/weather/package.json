@@ -3,18 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Weather module: wttr.in adapter, GraphQL subgraph part, stored screen layout, and a hand-built web widget.",
+  "description": "Weather module: wttr.in adapter, GraphQL types and resolvers, screen data, and its stored screen layouts.",
   "exports": {
     "./bff": {
-      "types": "./dist/src/bff/index.d.ts",
-      "default": "./dist/src/bff/index.js"
+      "types": "./dist/bff/index.d.ts",
+      "default": "./dist/bff/index.js"
     },
     "./web": {
-      "types": "./dist/src/web/index.d.ts",
-      "default": "./dist/src/web/index.js"
+      "types": "./dist/web/index.d.ts",
+      "default": "./dist/web/index.js"
     },
     "./module.json": "./module.json",
-    "./web.css": "./src/web/web.css"
+    "./web.css": "./web/web.css"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -36,5 +36,10 @@
     "react": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "nx": {
+    "tags": [
+      "type:module"
+    ]
   }
 }

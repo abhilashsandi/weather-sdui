@@ -1,0 +1,25 @@
+# Who must review changes to each folder. In a larger team each module and shared folder would
+# belong to a team (front end, BFF, a module team); in this POC one person owns everything.
+
+# Default
+*                         @abhilashsandi
+
+# Apps
+/apps/web/                @abhilashsandi
+/apps/bff/                @abhilashsandi
+/apps/studio/             @abhilashsandi
+
+# Shared packages: no business logic; changes affect every module
+/packages/                @abhilashsandi
+
+# Contracts: a change can break old apps or other repos
+/contracts/               @abhilashsandi
+
+# One line per module
+/modules/weather/         @abhilashsandi
+
+# Build and CI
+/.github/                 @abhilashsandi
+/nx.json                  @abhilashsandi
+/pnpm-workspace.yaml      @abhilashsandi
+/eslint.config.mjs        @abhilashsandi

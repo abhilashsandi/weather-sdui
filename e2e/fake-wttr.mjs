@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 
-const reply = readFileSync(new URL('../modules/weather/src/bff/adapters/wttr/fixtures/dallas.json', import.meta.url));
+const reply = readFileSync(new URL('../modules/weather/bff/adapters/wttr/fixtures/dallas.json', import.meta.url));
 const port = Number(process.env.FAKE_WTTR_PORT ?? 4291);
 
 createServer((request, response) => {

@@ -1,5 +1,5 @@
 import { RegistryError, templateProblems, type ScreenRegistry } from '@weather-sdui/screen-registry';
-import { ScreenTemplate, type BffContext } from '@weather-sdui/sdui-contract';
+import { RENDERER_VERSION, ScreenTemplate, SUPPORTED_RENDERERS, type BffContext } from '@weather-sdui/sdui-contract';
 import { GraphQLError } from 'graphql';
 import { proposeChange, ModelError, type JsonModel } from '../assistant/index.js';
 import { JSONScalar } from '../graphql/schema.js';
@@ -55,6 +55,7 @@ export function adminResolvers({ registry, store, fill, assistant }: Omit<Deps, 
   const resolvers = {
     JSON: JSONScalar,
     Query: {
+      renderer: () => ({ current: RENDERER_VERSION, supported: SUPPORTED_RENDERERS }),
       assistant: () => ({ enabled: Boolean(assistant), models: assistant?.models ?? [] }),
       screens: () => registry.list(),
       screen: (_: unknown, { id }: { id: string }) => registry.summary(id),
@@ -79,7 +80,7 @@ export function adminResolvers({ registry, store, fill, assistant }: Omit<Deps, 
     Mutation: {
       async saveDraft(_: unknown, args: { screenId: string; template: unknown; baseVersion: number; note?: string }, ctx: AdminContext) {
         try {
-          const saved = await registry.save({ ...args, by: ctx.editor });
+          const saved = await registry.save({ ...args, by: ctx.editor, correlationId: ctx.bff.requestId });
           ctx.bff.log('layout saved', { screenId: args.screenId, version: saved.version, by: saved.createdBy });
           return { version: { ...saved, live: false }, problems: [], conflict: false };
         } catch (error) {
@@ -126,11 +127,17 @@ export function adminResolvers({ registry, store, fill, assistant }: Omit<Deps, 
         }
       },
       async publish(_: unknown, args: { screenId: string; version: number; note?: string }, ctx: AdminContext) {
-        const summary = await registry.publish({ ...args, by: ctx.editor }).catch(toGraphQLError);
+        const summary = await registry.publish({ ...args, by: ctx.editor, correlationId: ctx.bff.requestId }).catch(toGraphQLError);
         // This BFF shows it at once; other copies within the cache time.
         store.forget(args.screenId);
         ctx.bff.log('layout published', { screenId: args.screenId, version: args.version, by: ctx.editor });
         return summary;
+      },
+      async retire(_: unknown, args: { screenId: string; version: number; note?: string }, ctx: AdminContext) {
+        const retired = await registry.retire({ ...args, by: ctx.editor, correlationId: ctx.bff.requestId }).catch(toGraphQLError);
+        store.forget(args.screenId);
+        ctx.bff.log('layout retired', { screenId: args.screenId, version: args.version, by: ctx.editor });
+        return { ...retired, live: false };
       },
     },
   };

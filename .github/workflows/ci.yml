@@ -1,0 +1,63 @@
+# Pull request checks: Nx affected typecheck and tests, the module boundary rules, the GraphQL
+# schema check, screen validation, then the browser tests.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # Nx compares with the base commit to find what changed
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Install pnpm and the workspace
+        run: |
+          npm install -g pnpm@12.26.0
+          pnpm install --frozen-lockfile
+
+      - name: Find the base commit for Nx affected
+        uses: nrwl/nx-set-shas@v5
+
+      # Typecheck and unit tests only for what changed. The tests include the GraphQL schema
+      # check (no breaking change against contracts/graphql/bff.graphql) and every screen in the
+      # modules' screens/ folders against each supported renderer version.
+      - name: Typecheck and test what changed
+        run: pnpm exec nx affected -t typecheck test --output-style=static
+
+      - name: Module boundary rules
+        run: pnpm exec eslint .
+
+      # The browser tests need every app built; Nx's cache skips what has not changed.
+      - name: Build everything
+        run: pnpm exec nx run-many -t build --output-style=static
+
+      - name: Browser tests (fake wttr.in, fake Gemini, screens in memory)
+        working-directory: e2e
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright test
+
+      - name: Keep Playwright traces of failures
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: e2e/test-results
+          retention-days: 7

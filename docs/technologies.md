@@ -75,7 +75,7 @@ exactly the fields it wants. Reading uses a **query**, changing uses a **mutatio
 
 Here it carries two kinds of data:
 
-- **Whole screens:** `screen(id, params)` returns a json-render spec as one `JSON` value.
+- **Whole screens:** `screen(id, ctx, params)` returns a json-render spec as one `JSON` value, the version picked for the app's renderer.
   GraphQL types the screen's metadata; Zod checks the spec.
 - **Typed data:** `weather(city, units)` returns fields that hand-built screens and agents pick from. Its result is
   a union, `WeatherReport | WeatherUnavailable`, so a failure is a typed answer, not an error.
@@ -136,7 +136,15 @@ fixes every external version in one place.
 
 **Nx** runs tasks across the workspace in the right order and caches results.
 `nx run-many -t build` sees that the BFF uses the weather module, which uses the contract, and
-builds them in that order, skipping anything unchanged.
+builds them in that order, skipping anything unchanged. `nx affected` runs only what a change
+touches, as CI does. Nx's module-boundary rule, run through **ESLint** (`npm run lint`), fails on
+an import that breaks the dependency rules between apps, modules and packages.
+
+### GitHub Actions
+
+`.github/workflows/ci.yml` runs on every pull request: typecheck and unit tests for what changed
+(including the GraphQL schema check and every screen file against the supported renderers), the
+boundary rules, a full build, and the browser tests with Playwright's own Chromium.
 
 ### Vitest and Playwright
 

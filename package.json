@@ -11,7 +11,9 @@
     "build": "nx run-many -t build",
     "typecheck": "nx run-many -t typecheck",
     "test": "nx run-many -t test",
-    "check": "nx run-many -t typecheck test",
+    "check": "nx run-many -t typecheck test && eslint .",
+    "lint": "eslint .",
+    "schema:update": "nx run @weather-sdui/bff:build && node scripts/schema-snapshot.mjs",
     "e2e": "nx run e2e:e2e",
     "start": "nx run-many -t start --projects=@weather-sdui/bff,@weather-sdui/web,@weather-sdui/studio --parallel=3 --outputStyle=stream",
     "start:bff": "nx run @weather-sdui/bff:start",
@@ -30,7 +32,10 @@
     "docker:cli:reset": "bash scripts/docker-down.sh --reset"
   },
   "devDependencies": {
+    "@nx/eslint-plugin": "catalog:",
+    "eslint": "catalog:",
     "nx": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:"
   }
 }

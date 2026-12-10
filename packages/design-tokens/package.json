@@ -4,12 +4,23 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
     "./tokens.css": "./src/tokens.css"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json"
   },
-  "devDependencies": { "typescript": "catalog:" }
+  "devDependencies": {
+    "typescript": "catalog:"
+  },
+  "nx": {
+    "tags": [
+      "type:package",
+      "scope:no-react"
+    ]
+  }
 }

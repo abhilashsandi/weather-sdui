@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,9 +33,9 @@ function behavesLikeARegistry(name: string, make: () => Promise<ScreenRegistry>,
   describe.runIf(run)(`${name} registry`, () => {
     it('seeds a screen once, as live version 1, without touching later edits', async () => {
       const registry = await make();
-      expect(await seedFromFiles(registry, [fileURLToPath(screensDir)])).toEqual([ID]);
+      expect((await seedFromFiles(registry, [fileURLToPath(screensDir)])).seeded).toEqual([ID]);
       await registry.save({ screenId: ID, template: reordered(), baseVersion: 1, by: 'Ana' });
-      expect(await seedFromFiles(registry, [fileURLToPath(screensDir)])).toEqual([]);
+      expect(await seedFromFiles(registry, [fileURLToPath(screensDir)])).toEqual({ seeded: [], drafted: [] });
       expect(await registry.summary(ID)).toMatchObject({ liveVersion: 1, latestVersion: 2 });
       expect((await registry.live(ID))?.template.rev).toBe('weather.home@v1');
     });
@@ -64,6 +64,43 @@ function behavesLikeARegistry(name: string, make: () => Promise<ScreenRegistry>,
         'seed v1 seed',
       ]);
       expect(await registry.list()).toEqual([expect.objectContaining({ screenId: ID, liveVersion: 1, latestVersion: 2 })]);
+    });
+
+    it('records a hash, the oldest renderer and a status; retires versions that are not live', async () => {
+      const registry = await make();
+      await registry.seed(layout, 'seed');
+      const first = (await registry.version(ID, 1))!;
+      expect(first).toMatchObject({ status: 'published', minRenderer: '1.1.0' });
+      expect(first.hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+      const noChart = structuredClone(layout);
+      noChart.spec.elements.page.children = noChart.spec.elements.page.children.filter((id: string) => id !== 'hourly');
+      delete noChart.spec.elements.hourly;
+      const draft = await registry.save({ screenId: ID, template: noChart, baseVersion: 1, by: 'Ana', correlationId: 'req-1' });
+      expect(draft).toMatchObject({ status: 'draft', minRenderer: '1.0.0' });
+      expect(draft.hash).not.toBe(first.hash);
+      // The same layout under another rev has the same hash.
+      expect((await registry.save({ screenId: ID, template: { ...noChart, rev: 'x' }, baseVersion: 2, by: 'Ana' })).hash).toBe(draft.hash);
+
+      await rejects(registry.retire({ screenId: ID, version: 1, by: 'Ana' }), 'INVALID');
+      expect(await registry.retire({ screenId: ID, version: 2, by: 'Ana', correlationId: 'req-2' })).toMatchObject({ status: 'retired' });
+      await rejects(registry.publish({ screenId: ID, version: 2, by: 'Ana' }), 'INVALID');
+      await registry.publish({ screenId: ID, version: 3, by: 'Ana' });
+      expect(await registry.version(ID, 3)).toMatchObject({ status: 'published', previous: 1 });
+      const log = await registry.audit(ID);
+      expect(log.map((a) => `${a.action} v${a.version}`)).toEqual(['publish v3', 'retire v2', 'save v3', 'save v2', 'seed v1']);
+      expect(log.find((a) => a.action === 'retire')?.correlationId).toBe('req-2');
+    });
+
+    it('adds a changed screen file as a draft, once, without publishing it', async () => {
+      const registry = await make();
+      const dir = mkdtempSync(join(tmpdir(), 'screens-'));
+      writeFileSync(join(dir, 'weather.home.json'), JSON.stringify(layout));
+      expect((await seedFromFiles(registry, [dir])).seeded).toEqual([ID]);
+      writeFileSync(join(dir, 'weather.home.json'), JSON.stringify(reordered()));
+      expect((await seedFromFiles(registry, [dir])).drafted).toEqual([{ screenId: ID, version: 2, file: 'weather.home.json' }]);
+      expect(await seedFromFiles(registry, [dir])).toEqual({ seeded: [], drafted: [] });
+      expect(await registry.summary(ID)).toMatchObject({ liveVersion: 1, latestVersion: 2 });
+      expect(await registry.version(ID, 2)).toMatchObject({ status: 'draft', source: 'file', createdBy: 'screens folder' });
     });
 
     it('refuses a save based on an old version, so two editors cannot overwrite each other', async () => {

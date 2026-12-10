@@ -1,3 +1,4 @@
+import type { ScreenVersion } from '@weather-sdui/screen-registry';
 import { missingState, Screen, SCHEMA_VERSION, type BffContext, type BffModule, type ScreenTemplate } from '@weather-sdui/sdui-contract';
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
@@ -8,14 +9,14 @@ export const ScreenParams = z.record(z.string().max(40), z.string().max(200)).de
 export type Filled = { screen: Screen; problems: [] } | { screen: undefined; problems: string[] };
 
 /**
- * Builds a screen: the live layout from the registry, with the owning module's data put into
- * its `state`. The result is checked against the contract before it leaves the BFF.
+ * Builds a screen: the layout the registry picks for the app's renderer version, with the
+ * owning module's data put into its `state`. The result is checked against the contract before it leaves the BFF.
  */
 export function createScreenBuilder(store: ScreenStore, modules: readonly BffModule[]) {
   const ownerOf = (screenId: string) => modules.find((module) => Object.hasOwn(module.screens, screenId));
 
   /** The merge: layout elements unchanged, module data over the layout's starting state. */
-  async function fill(template: ScreenTemplate, params: Record<string, string>, ctx: BffContext): Promise<Filled> {
+  async function fill(template: ScreenTemplate, params: Record<string, string>, ctx: BffContext, saved?: ScreenVersion): Promise<Filled> {
     const owner = ownerOf(template.screenId);
     if (!owner) return { screen: undefined, problems: [`screenId: no module owns "${template.screenId}"`] };
     const data = await owner.screens[template.screenId]!(params, ctx);
@@ -23,6 +24,7 @@ export function createScreenBuilder(store: ScreenStore, modules: readonly BffMod
       schemaVersion: SCHEMA_VERSION,
       screenId: template.screenId,
       rev: template.rev,
+      ...(saved && { version: saved.version, hash: saved.hash, minRenderer: saved.minRenderer }),
       maxAgeSec: data.maxAgeSec ?? template.maxAgeSec,
       params: data.params,
       source: 'template' as const,
@@ -41,9 +43,12 @@ export function createScreenBuilder(store: ScreenStore, modules: readonly BffMod
   }
 
   async function build(screenId: string, params: Record<string, string>, ctx: BffContext): Promise<Screen> {
-    const template = ownerOf(screenId) && (await store.get(screenId));
-    if (!template) throw new GraphQLError(`There is no screen "${screenId}".`, { extensions: { code: 'NOT_FOUND' } });
-    const filled = await fill(template, params, ctx);
+    const picked = ownerOf(screenId) ? await store.pick(screenId, ctx.client?.rendererVersion) : undefined;
+    if (!picked) throw new GraphQLError(`There is no screen "${screenId}".`, { extensions: { code: 'NOT_FOUND' } });
+    if (picked === 'update_required') {
+      throw new GraphQLError('Update the app to see this screen.', { extensions: { code: 'UPDATE_REQUIRED', screenId } });
+    }
+    const filled = await fill(picked.template, params, ctx, picked);
     if (!filled.screen) {
       ctx.log('screen failed the contract check', { screenId, problems: filled.problems.slice(0, 5) });
       throw new GraphQLError('This screen could not be built.', { extensions: { code: 'SCREEN_INVALID' } });

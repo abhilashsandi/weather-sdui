@@ -28,5 +28,10 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "typescript": "catalog:"
+  },
+  "nx": {
+    "tags": [
+      "type:app"
+    ]
   }
 }

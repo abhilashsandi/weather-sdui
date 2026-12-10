@@ -16,8 +16,8 @@ For where layouts are stored and how the studio edits them, see
 | Platform orchestration: BFF / API gateway | `apps/bff`: Hono does the gateway jobs (session cookie, rate limit, routing, health, the admin token). Apollo Server answers GraphQL at `/graphql`, and a second one the studio's admin API at `/admin/graphql` |
 | Screen registry | `packages/screen-registry`: layout versions in DynamoDB |
 | AI | `apps/bff/src/assistant`: Gemini proposes layout changes for the studio; the BFF checks them |
-| Domain logic | `modules/weather/src/bff`: GraphQL types and resolvers, and the screen's data |
-| Integration abstraction | `modules/weather/src/bff/adapters/wttr`: calls wttr.in, checks the reply with Zod, maps it to the module's own types |
+| Domain logic | `modules/weather/bff`: GraphQL types and resolvers, and the screen's data |
+| Integration abstraction | `modules/weather/bff/adapters/wttr`: calls wttr.in, checks the reply with Zod, maps it to the module's own types |
 
 The browser only talks to the website. `apps/web/app/api/graphql/route.ts` passes its GraphQL
 calls to the BFF, whose address is read at run time (`BFF_URL`).
@@ -30,8 +30,10 @@ calls to the BFF, whose address is read at run time (`BFF_URL`).
    `modules/weather/screens/weather.home.json` and is edited in the studio. It is a json-render spec: `root`, `elements` and starting `state`. Text that depends on the weather reads
    it from state, for example `{ "$state": "/weather/temperature" }`. Sections show or hide with
    json-render's `visible`, for example `{ "$state": "/status", "eq": "ok" }`.
-2. **The BFF loads the live version through a screen store,** which keeps it for 30 seconds
-   (`createRegistryStore`). Drafts are never shown. See
+2. **The BFF picks a version for the app's renderer** through a screen store, which keeps it for
+   30 seconds (`createRegistryStore`): the live version if the app's renderer can draw it, else
+   the newest older published version it can draw, else "update required". Drafts and retired
+   versions are never shown. See
    [registry-and-studio.md](registry-and-studio.md).
 3. **The module supplies the data.** `weatherHome` gets the weather and turns it into text ready to
    show ("62°F", "Sunny, feels like 54°F") plus a `status`.
@@ -116,8 +118,8 @@ A module brings everything for its area, and the apps load it without knowing it
 | --- | --- |
 | `module.json`: id, routes, screen per route, hand-built widgets if any | Both apps: the menu, the routes |
 | `screens/*.json`: starting layouts | Loaded into the screen registry when the BFF starts, once per screen |
-| `src/bff`: GraphQL types, resolvers, screen data, adapter | The BFF |
-| `src/web`: mutation documents, and any hand-built widgets | The website |
+| `bff/`: GraphQL types, resolvers, screen data, adapter | The BFF |
+| `web/`: mutation documents, and any hand-built widgets | The website |
 
 Each app names its modules in one place: `apps/bff/src/modules.ts`, and
 `apps/web/src/modules.ts` with `apps/web/app/modules.css`.
@@ -141,8 +143,11 @@ weather-sdui/
 │  └─ ui-web/                  React components, json-render registry, screen renderer
 ├─ modules/
 │  └─ weather/                 The weather area: adapter, GraphQL, starting layout
-├─ e2e/                        Browser tests against a fake wttr.in
+├─ contracts/graphql/bff.graphql  The public GraphQL schema; tests fail on a breaking change to it
+├─ e2e/                        Browser tests against a fake wttr.in and a fake Gemini
 ├─ docs/                       This document and its diagrams
+├─ .github/                    CODEOWNERS, and the CI workflow run on every pull request
+├─ eslint.config.mjs           The module-boundary rule
 ├─ Dockerfile, docker-compose.yml
 ├─ docker/no-gemini-key       An empty file: Compose's default Gemini key, which leaves AI edits off
 ├─ scripts/                   docker-up.sh and docker-down.sh: the same containers without Compose
@@ -172,11 +177,13 @@ apps/bff/src/
 ├─ graphql/             The app's GraphQL
 │  ├─ schema.ts         The host's part (Screen, ActionReply, screen(id), JSON), joined with the modules' parts into one Federation 2 subgraph
 │  ├─ context.ts        Each request's context: request id, session, logger, module contexts, screen()
-│  └─ limits.ts         Refuses queries nested more than 8 levels
+│  ├─ limits.ts         Refuses queries nested more than 8 levels
+│  └─ schema.test.ts    Fails on a breaking change against contracts/graphql/bff.graphql
 ├─ screens/             Building screens
-│  ├─ builder.ts        Finds the owning module, loads the live layout, merges in its data, checks the result; the studio's preview uses the same merge
-│  ├─ store.ts          Reads live layouts from the registry through a short cache, cleared on publish
-│  └─ registry.ts       Picks the storage: DynamoDB, a local file, or memory
+│  ├─ builder.ts        Finds the owning module, takes the picked version, merges in its data, checks the result; the studio's preview uses the same merge
+│  ├─ store.ts          Picks the version for the app's renderer, through a short cache cleared on publish and retire
+│  ├─ registry.ts       Picks the storage: DynamoDB, a local file, or memory
+│  └─ files.test.ts     Checks every module screen file against the contract and the supported renderers
 ├─ admin/               The studio's admin API at /admin/graphql
 │  ├─ schema.ts         Its types and operations
 │  ├─ resolvers.ts      Screens, versions, change log, preview, save draft, publish, propose change
@@ -241,6 +248,7 @@ apps/studio/
 | | `src/state.ts` | `$state`, `$bindState` and `visible`, limited to safe forms |
 | | `src/screen.ts` | The screen format, the stored layout format (`ScreenTemplate`), and the checks |
 | | `src/graph.ts` | Checks that the elements form a tree, so nothing loops |
+| | `src/renderer.ts` | The renderer version (semver), the supported versions, and `minRendererFor`: the oldest renderer that draws a spec |
 | | `src/modules.ts` | What a module provides: `module.json`'s shape and the BFF module interface |
 | `sdui-renderer-core` | `src/sanitize.ts` | Before drawing, leaves out what this app cannot draw and stops loops |
 | | `src/actions.ts` | json-render's action handlers: check params, then call the app |
@@ -253,7 +261,7 @@ apps/studio/
 | | `src/dynamo.ts` | The registry in DynamoDB: one table, a partition per screen |
 | | `src/file.ts` | The same in one local JSON file, for running without a database |
 | | `src/memory.ts` | The same in memory, for tests; the file version builds on it |
-| | `src/seed.ts`, `src/cache.ts` | Loading the starting layouts once; the short cache for live layouts |
+| | `src/seed.ts`, `src/cache.ts` | Screen files into the registry (new screens live, changed files as drafts); the short caches |
 
 ### modules/weather: one business area
 
@@ -261,36 +269,29 @@ apps/studio/
 modules/weather/
 ├─ module.json                 id, routes, screen per route, widgets
 ├─ screens/
-│  └─ weather.home.json        The starting layout, loaded into the registry once
-└─ src/
-   ├─ bff/                     Used by the BFF
-   │  ├─ adapters/wttr/
-   │  │  ├─ client.ts          Calls wttr.in, with a timeout and one retry
-   │  │  ├─ schema.ts          Zod check of wttr.in's reply
-   │  │  ├─ map.ts             Turns it into this module's own types
-   │  │  └─ fixtures/dallas.json  A real reply, for tests
-   │  ├─ source.ts             WeatherSource: the adapter behind a 10-minute cache
-   │  ├─ input.ts              Checks a city name and the units
-   │  ├─ screen-data.ts        The data for weather.home, as text ready to show
-   │  ├─ schema.ts             The module's GraphQL types, Query and Mutation fields
-   │  ├─ resolvers.ts          Answers them
-   │  └─ index.ts              The BFF module: everything above, for apps/bff
-   └─ web/                     Used by the website
-      ├─ mutations.ts          The GraphQL documents the screen's buttons may run
-      ├─ web.css               Styles for hand-built parts (none now)
-      └─ index.ts              The web module: everything above, for apps/web
+│  └─ weather.home.json        The screen's layout as a file: new screens go live, changes become drafts
+├─ bff/                        Used by the BFF
+│  ├─ adapters/wttr/
+│  │  ├─ client.ts             Calls wttr.in, with a timeout and one retry
+│  │  ├─ schema.ts             Zod check of wttr.in's reply
+│  │  ├─ map.ts                Turns it into this module's own types
+│  │  └─ fixtures/dallas.json  A real reply, for tests
+│  ├─ source.ts                WeatherSource: the adapter behind a 10-minute cache
+│  ├─ input.ts                 Checks a city name and the units
+│  ├─ screen-data.ts           The data for weather.home, as text ready to show
+│  ├─ schema.ts                The module's GraphQL types, Query and Mutation fields
+│  ├─ resolvers.ts             Answers them
+│  └─ index.ts                 The BFF module: everything above, for apps/bff
+└─ web/                        Used by the website
+   ├─ mutations.ts             The GraphQL documents the screen's buttons may run
+   ├─ web.css                  Styles for hand-built parts (none now)
+   └─ index.ts                 The web module: everything above, for apps/web
 ```
 
-**Why `screens/` is outside `src/`.** `src` holds code that TypeScript compiles into `dist`.
-`screens` holds data: the starting layouts, which the BFF loads into the screen registry the first
-time it starts. After that, layouts are edited in the studio, not in these files. Keeping them
-apart means one copy, and no build step for content. `module.json` sits at the root for the same
-reason.
-
-**A difference from the planned structure.** The planned layout puts `bff/` and `web/` at the
-module's root, next to `screens/`. Here they are under `src/` only because the TypeScript build
-compiles one source folder. Moving them up means changing the module's `tsconfig.build.json` and
-the paths in its `package.json` exports.
+Each part of a module sits at its root, side by side: `screens/` (data), `bff/` (code the BFF
+loads), `web/` (code the website loads), and `module.json`. A module could add `mobile/` and
+`agent-tools/` the same way. The build compiles `bff/` and `web/` into `dist/bff/` and `dist/web/`;
+`screens/` and `module.json` are data and are read as they are, with no build step.
 
 ### Dependency rules
 
@@ -302,12 +303,17 @@ the paths in its `package.json` exports.
 | `sdui-contract`, `sdui-renderer-core`, `design-tokens` | Each other, json-render, Zod | React components or the DOM, so a mobile app can share them |
 | The website and widgets | GraphQL through `/api/graphql` | The adapter or wttr.in directly |
 
-These are conventions in this POC. Nx's module boundary rules can enforce them later.
+`npm run lint` enforces them with Nx's module-boundary rule (`eslint.config.mjs`): each
+project's `package.json` carries tags (`type:app`, `type:module`, `type:package`, and
+`scope:no-react` for the contract, renderer core, tokens and registry), and lint fails on an import
+that breaks the table. An import of a package a project does not declare fails earlier: pnpm does
+not resolve it. `.github/CODEOWNERS` names who reviews each folder.
 
 ### Adding a component
 
-1. `packages/sdui-contract/src/components/<name>.ts`: its Zod props and description, then add it
-   to `components/index.ts`.
+1. `packages/sdui-contract/src/components/<name>.ts`: its Zod props, description, and `since`,
+   the renderer version that first draws it; then add it to `components/index.ts`. Raise
+   `RENDERER_VERSION` in `src/renderer.ts` and add it to `SUPPORTED_RENDERERS`.
 2. `packages/ui-web/src/components/<Name>.tsx`: its React component, then add it to
    `components/index.ts`. TypeScript fails until both sides have it.
 3. Its styles in `packages/ui-web/src/styles.css`, from token variables only.
@@ -316,11 +322,11 @@ The studio checks and previews the new component as soon as the BFF and studio a
 
 ### Adding a module
 
-1. Create `modules/<name>/` with `module.json`, `screens/`, `src/bff` and `src/web`, shaped like
+1. Create `modules/<name>/` with `module.json`, `screens/`, `bff/` and `web/`, shaped like
    the weather module.
-2. In `src/bff/index.ts`, export a `BffModule`: GraphQL types and resolvers, a data loader per
+2. In `bff/index.ts`, export a `BffModule`: GraphQL types and resolvers, a data loader per
    screen, and per-request context.
-3. In `src/web/index.ts`, export a `WebModule`: mutation documents and widgets.
+3. In `web/index.ts`, export a `WebModule`: mutation documents and widgets.
 4. Add it to `apps/bff/src/modules.ts`, `apps/web/src/modules.ts` and `apps/web/app/modules.css`.
 
 Nothing else in the apps changes: the menu, routes, schema and screens come from the module.

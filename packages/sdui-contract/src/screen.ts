@@ -46,14 +46,22 @@ const meta = {
   params: z.record(z.string(), z.string()),
 };
 
+/** Which registry version a screen was built from. Absent for previews of unsaved layouts. */
+const versionMeta = {
+  version: z.int().positive().optional(),
+  hash: z.string().regex(/^sha256:[0-9a-f]{64}$/).optional(),
+  minRenderer: z.string().optional(),
+};
+
 /** What the BFF sends: metadata around a json-render spec. Strict, for server output. */
 export const Screen = rejectProtoKeys(
-  z.strictObject({ ...meta, source: z.enum(['template', 'llm']), spec: ScreenSpec }),
+  z.strictObject({ ...meta, ...versionMeta, source: z.enum(['template', 'llm']), spec: ScreenSpec }),
 );
 
 /** Lenient, for clients: unknown types and props pass here and are left out later. */
 export const ScreenEnvelope = z.object({
   ...meta,
+  ...versionMeta,
   source: z.string(),
   spec: z.object({
     root: z.string().min(1),

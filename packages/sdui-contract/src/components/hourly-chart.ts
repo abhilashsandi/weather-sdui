@@ -15,6 +15,7 @@ export type HourPoint = z.infer<typeof HourPoint>;
 export const HourPoints = z.array(HourPoint).min(1).max(24);
 
 export const HourlyChart = defineComponent({
+  since: '1.1.0',
   description: 'A line chart of temperatures through the day, with a table of the same numbers for screen readers.',
   props: z.strictObject({
     title: Words.describe('The heading above the chart.'),

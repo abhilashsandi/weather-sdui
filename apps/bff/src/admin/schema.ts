@@ -26,18 +26,36 @@ export const typeDefs = /* GraphQL */ `
     createdAt: String!
     createdBy: String!
     note: String!
-    "seed (from the module's file) or studio"
+    "seed (the module's file, first load), file (a changed file) or studio"
     source: String!
     live: Boolean!
+    "draft, published or retired"
+    status: String!
+    "SHA-256 of the layout without its rev"
+    hash: String!
+    "The oldest renderer version that can draw it, from the components it uses"
+    minRenderer: String!
+    "The version that was live when this one was first published"
+    previous: Int
+  }
+
+  "The renderer versions screens are built for."
+  type RendererInfo {
+    "The newest renderer version."
+    current: String!
+    "Versions still in use, oldest first."
+    supported: [String!]!
   }
 
   type AuditEntry {
     at: String!
     by: String!
-    "seed, save or publish"
+    "seed, save, publish or retire"
     action: String!
     version: Int!
     note: String!
+    "The request that made the change"
+    correlationId: String
   }
 
   "A layout filled with real data, as the app would get it. problems is empty when it is valid."
@@ -76,6 +94,7 @@ export const typeDefs = /* GraphQL */ `
   }
 
   type Query {
+    renderer: RendererInfo!
     assistant: AssistantStatus!
     screens: [ScreenSummary!]!
     screen(id: ID!): ScreenSummary
@@ -93,6 +112,8 @@ export const typeDefs = /* GraphQL */ `
     saveDraft(screenId: ID!, template: JSON!, baseVersion: Int!, note: String): SaveResult!
     "Makes a saved version live. Publishing an older version is a rollback."
     publish(screenId: ID!, version: Int!, note: String): ScreenSummary!
+    "Takes a version out of use for good. The live version cannot be retired."
+    retire(screenId: ID!, version: Int!, note: String): ScreenVersion!
     "Asks Gemini to change the layout as described, for example: move the forecast above Right now."
     proposeChange(screenId: ID!, template: JSON!, instruction: String!): Proposal!
   }

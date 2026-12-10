@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { adminFromBrowser, pretty, PROPOSE, PUBLISH, SAVE_DRAFT, SCREEN_PAGE, type AssistantStatus, type AuditEntry, type Proposal, type ScreenSummary, type ScreenVersion } from '../admin';
+import { adminFromBrowser, pretty, PROPOSE, PUBLISH, RETIRE, SAVE_DRAFT, SCREEN_PAGE, type AssistantStatus, type RendererInfo, type AuditEntry, type Proposal, type ScreenSummary, type ScreenVersion } from '../admin';
 import { AssistantBox } from './AssistantBox';
 import { ChangeLog } from './ChangeLog';
 import { DiffView } from './DiffView';
@@ -12,6 +12,7 @@ import { usePreview, type Parsed } from './usePreview';
 import { VersionsTable } from './VersionsTable';
 
 export interface PageData {
+  renderer: RendererInfo;
   assistant: AssistantStatus;
   summary: ScreenSummary;
   versions: ScreenVersion[];
@@ -58,8 +59,12 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
   const canSave = !busy && !('error' in parsed) && preview.problems.length === 0 && !preview.checking;
 
   async function reload() {
-    const fresh = await adminFromBrowser<{ assistant: AssistantStatus; screen: ScreenSummary; versions: ScreenVersion[]; audit: AuditEntry[] }>(SCREEN_PAGE, { id: screenId }, editor);
-    const next = { assistant: fresh.assistant, summary: fresh.screen, versions: fresh.versions, audit: fresh.audit };
+    const fresh = await adminFromBrowser<{ renderer: RendererInfo; assistant: AssistantStatus; screen: ScreenSummary; versions: ScreenVersion[]; audit: AuditEntry[] }>(
+      SCREEN_PAGE,
+      { id: screenId },
+      editor,
+    );
+    const next = { renderer: fresh.renderer, assistant: fresh.assistant, summary: fresh.screen, versions: fresh.versions, audit: fresh.audit };
     setData(next);
     return next;
   }
@@ -105,6 +110,13 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
       await adminFromBrowser(PUBLISH, { id: screenId, v: version, note: rollback ? 'Rolled back' : '' }, editor);
       await reload();
       setStatus({ tone: 'success', text: rollback ? `Rolled back. The app now shows version ${version}.` : `Published. The app now shows version ${version}.` });
+    });
+
+  const retire = (version: number) =>
+    run(async () => {
+      await adminFromBrowser(RETIRE, { id: screenId, v: version }, editor);
+      await reload();
+      setStatus({ tone: 'success', text: `Retired version ${version}. No app is served it from now on.` });
     });
 
   const reloadNewest = () =>
@@ -164,7 +176,7 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
           <h1 className="studio-title">{screenId}</h1>
           <p className="studio-muted">
             Live: version {data.summary.liveVersion} · Newest: version {data.summary.latestVersion} · Editing a copy of version {openVersion}
-            {dirty && ' (changed)'}
+            {dirty && ' (changed)'} · Renderer {data.renderer.current}; apps on {data.renderer.supported.join(', ')} are supported
           </p>
         </div>
         <label className="studio-field">
@@ -223,6 +235,7 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
         onOpen={open}
         onCompare={(version) => setCompare({ label: `Version ${version.version}`, text: pretty(version.template) })}
         onPublish={publish}
+        onRetire={retire}
       />
       <ChangeLog entries={data.audit} />
     </>

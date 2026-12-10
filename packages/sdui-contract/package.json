@@ -32,5 +32,11 @@
     "react": {
       "optional": true
     }
+  },
+  "nx": {
+    "tags": [
+      "type:package",
+      "scope:no-react"
+    ]
   }
 }

@@ -9,7 +9,8 @@ import {
 } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, QueryCommand, ScanCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { ScreenTemplate } from '@weather-sdui/sdui-contract';
-import { checkTemplate, cleanName, cleanNote } from './check.js';
+import { checkTemplate, cleanCorrelation, cleanName, cleanNote, describeTemplate } from './check.js';
+import { upgradeVersion } from './memory.js';
 import { RegistryError, type AuditEntry, type ScreenRegistry, type ScreenSummary, type ScreenVersion } from './types.js';
 
 export interface DynamoRegistryOptions {
@@ -54,15 +55,20 @@ export function createDynamoRegistry(options: DynamoRegistryOptions): ScreenRegi
     updatedBy: item.updatedBy,
   });
   // What comes back from the database is checked again, like any other input.
-  const toVersion = (item: Record<string, any>): ScreenVersion => ({
-    screenId: item.screenId,
-    version: item.version,
-    template: ScreenTemplate.parse(item.template),
-    createdAt: item.createdAt,
-    createdBy: item.createdBy,
-    note: item.note ?? '',
-    source: item.source,
-  });
+  const toVersion = (item: Record<string, any>): ScreenVersion =>
+    upgradeVersion({
+      screenId: item.screenId,
+      version: item.version,
+      template: ScreenTemplate.parse(item.template),
+      ...(item.hash && { hash: item.hash }),
+      ...(item.minRenderer && { minRenderer: item.minRenderer }),
+      ...(item.status && { status: item.status }),
+      ...(item.previous && { previous: item.previous }),
+      createdAt: item.createdAt,
+      createdBy: item.createdBy,
+      note: item.note ?? '',
+      source: item.source,
+    });
   const toAudit = (item: Record<string, any>): AuditEntry => ({
     screenId: item.screenId,
     at: item.at,
@@ -70,6 +76,7 @@ export function createDynamoRegistry(options: DynamoRegistryOptions): ScreenRegi
     action: item.action,
     version: item.version,
     note: item.note ?? '',
+    ...(item.correlationId && { correlationId: item.correlationId }),
   });
   const auditItem = (entry: AuditEntry) => ({ Put: { TableName: table, Item: { pk: pk(entry.screenId), sk: auditKey(entry.at), ...entry } } });
 
@@ -165,18 +172,21 @@ export function createDynamoRegistry(options: DynamoRegistryOptions): ScreenRegi
 
     version: getVersion,
 
-    async save({ screenId, template, baseVersion, by, note }) {
+    async save({ screenId, template, baseVersion, by, note, correlationId, source = 'studio' }) {
       if (!(await meta(screenId))) throw new RegistryError('NOT_FOUND', `There is no screen "${screenId}".`);
       const version = baseVersion + 1;
       const at = now().toISOString();
+      const checked = checkTemplate(screenId, template, version);
       const saved: ScreenVersion = {
         screenId,
         version,
-        template: checkTemplate(screenId, template, version),
+        template: checked,
+        ...describeTemplate(checked),
+        status: 'draft',
         createdAt: at,
         createdBy: cleanName(by),
         note: cleanNote(note),
-        source: 'studio',
+        source,
       };
       await transact(
         [
@@ -191,7 +201,7 @@ export function createDynamoRegistry(options: DynamoRegistryOptions): ScreenRegi
             },
           },
           { Put: { TableName: table, Item: { pk: pk(screenId), sk: versionKey(version), ...saved }, ConditionExpression: 'attribute_not_exists(pk)' } },
-          auditItem({ screenId, at, by: saved.createdBy, action: 'save', version, note: saved.note }),
+          auditItem({ screenId, at, by: saved.createdBy, action: 'save', version, note: saved.note, correlationId: cleanCorrelation(correlationId) }),
         ],
         () => {
           throw new RegistryError('CONFLICT', `Another version was saved after version ${baseVersion}.`);
@@ -200,12 +210,31 @@ export function createDynamoRegistry(options: DynamoRegistryOptions): ScreenRegi
       return saved;
     },
 
-    async publish({ screenId, version, by, note }) {
+    async publish({ screenId, version, by, note, correlationId }) {
+      const target = await getVersion(screenId, version);
+      if (!target) throw new RegistryError('NOT_FOUND', `Screen "${screenId}" has no version ${version}.`);
+      if (target.status === 'retired') throw new RegistryError('INVALID', `Version ${version} is retired and cannot be published.`);
+      const current = (await meta(screenId))?.liveVersion;
       const at = now().toISOString();
       const name = cleanName(by);
       await transact(
         [
-          { ConditionCheck: { TableName: table, Key: { pk: pk(screenId), sk: versionKey(version) }, ConditionExpression: 'attribute_exists(pk)' } },
+          {
+            // Published from now on, unless someone retired it a moment ago.
+            Update: {
+              TableName: table,
+              Key: { pk: pk(screenId), sk: versionKey(version) },
+              // A first publish records the version it replaced, for rollback.
+              UpdateExpression: target.status === 'draft' && current && current !== version ? 'SET #status = :published, previous = :previous' : 'SET #status = :published',
+              ConditionExpression: 'attribute_exists(pk) AND (attribute_not_exists(#status) OR #status <> :retired)',
+              ExpressionAttributeNames: { '#status': 'status' },
+              ExpressionAttributeValues: {
+                ':published': 'published',
+                ':retired': 'retired',
+                ...(target.status === 'draft' && current && current !== version && { ':previous': current }),
+              },
+            },
+          },
           {
             Update: {
               TableName: table,
@@ -215,13 +244,50 @@ export function createDynamoRegistry(options: DynamoRegistryOptions): ScreenRegi
               ExpressionAttributeValues: { ':v': version, ':at': at, ':by': name },
             },
           },
-          auditItem({ screenId, at, by: name, action: 'publish', version, note: cleanNote(note) }),
+          auditItem({ screenId, at, by: name, action: 'publish', version, note: cleanNote(note), correlationId: cleanCorrelation(correlationId) }),
         ],
         () => {
           throw new RegistryError('NOT_FOUND', `Screen "${screenId}" has no version ${version}.`);
         },
       );
       return (await meta(screenId))!;
+    },
+
+    async retire({ screenId, version, by, note, correlationId }) {
+      const [summary, target] = await Promise.all([meta(screenId), getVersion(screenId, version)]);
+      if (!summary || !target) throw new RegistryError('NOT_FOUND', `Screen "${screenId}" has no version ${version}.`);
+      if (summary.liveVersion === version) throw new RegistryError('INVALID', `Version ${version} is live; publish another version first.`);
+      const at = now().toISOString();
+      const name = cleanName(by);
+      await transact(
+        [
+          {
+            // Only while it is not the live version.
+            Update: {
+              TableName: table,
+              Key: { pk: pk(screenId), sk: META },
+              UpdateExpression: 'SET updatedAt = :at, updatedBy = :by',
+              ConditionExpression: 'liveVersion <> :v',
+              ExpressionAttributeValues: { ':v': version, ':at': at, ':by': name },
+            },
+          },
+          {
+            Update: {
+              TableName: table,
+              Key: { pk: pk(screenId), sk: versionKey(version) },
+              UpdateExpression: 'SET #status = :retired',
+              ConditionExpression: 'attribute_exists(pk)',
+              ExpressionAttributeNames: { '#status': 'status' },
+              ExpressionAttributeValues: { ':retired': 'retired' },
+            },
+          },
+          auditItem({ screenId, at, by: name, action: 'retire', version, note: cleanNote(note), correlationId: cleanCorrelation(correlationId) }),
+        ],
+        () => {
+          throw new RegistryError('CONFLICT', `Version ${version} became live or changed; reload and try again.`);
+        },
+      );
+      return { ...target, status: 'retired' };
     },
 
     async audit(screenId, limit = 50) {
@@ -241,10 +307,13 @@ export function createDynamoRegistry(options: DynamoRegistryOptions): ScreenRegi
       const screenId = (value as { screenId?: unknown })?.screenId;
       if (typeof screenId !== 'string') throw new RegistryError('INVALID', 'The layout has no screenId.');
       const at = now().toISOString();
+      const checked = checkTemplate(screenId, value, 1);
       const first: ScreenVersion = {
         screenId,
         version: 1,
-        template: checkTemplate(screenId, value, 1),
+        template: checked,
+        ...describeTemplate(checked),
+        status: 'published',
         createdAt: at,
         createdBy: cleanName(by),
         note: 'Loaded from the module',

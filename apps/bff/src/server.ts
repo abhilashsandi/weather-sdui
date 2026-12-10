@@ -12,8 +12,9 @@ const hostname = process.env.HOST ?? 'localhost';
 
 const registry = await openRegistry(process.env, logger);
 // The modules' layout files fill the registry once; later edits come from the studio.
-const seeded = await seedFromFiles(registry, screenDirs);
+const { seeded, drafted } = await seedFromFiles(registry, screenDirs);
 if (seeded.length > 0) logger.info({ screens: seeded }, 'loaded starting layouts into the registry');
+for (const draft of drafted) logger.info(draft, 'a screen file changed: added as a draft, to publish in the studio');
 
 const assistant = await assistantFromEnv(process.env, logger);
 

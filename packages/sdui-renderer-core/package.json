@@ -23,5 +23,11 @@
   "devDependencies": {
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "nx": {
+    "tags": [
+      "type:package",
+      "scope:no-react"
+    ]
   }
 }

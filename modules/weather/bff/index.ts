@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { ModuleManifest, type BffModule } from '@weather-sdui/sdui-contract';
-import manifestJson from '../../module.json' with { type: 'json' };
+import manifestJson from '../module.json' with { type: 'json' };
 import { resolvers } from './resolvers.js';
 import { typeDefs } from './schema.js';
 import { weatherHome, type WeatherContext } from './screen-data.js';
@@ -19,7 +19,7 @@ export const weatherModule: BffModule = {
 };
 
 /** Where this module's stored screen layouts are, for the file-based screen store. */
-export const screensDir = fileURLToPath(new URL(import.meta.url.includes('/dist/') ? '../../../screens' : '../../screens', import.meta.url));
+export const screensDir = fileURLToPath(new URL(import.meta.url.includes('/dist/') ? '../../screens' : '../screens', import.meta.url));
 
 export { createWeatherSource, type WeatherSource } from './source.js';
 export type { WeatherContext } from './screen-data.js';

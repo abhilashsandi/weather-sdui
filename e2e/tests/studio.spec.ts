@@ -45,6 +45,13 @@ test('a layout edited in the studio reaches the app only when published, and rol
   await expect(page.getByText('Rolled back. The app now shows version 1.')).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'published version 1' })).toBeVisible();
   expect(await forecastFirst(page)).toBe(false);
+
+  // Version 2 is no longer wanted: retire it; it can then never be published again.
+  await page.goto(`${STUDIO}/screens/weather.home`);
+  await page.getByRole('button', { name: 'Retire version 2' }).click();
+  await expect(page.getByText('Retired version 2. No app is served it from now on.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Publish v2' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Roll back to v2' })).toHaveCount(0);
 });
 
 test('the studio will not save a layout that breaks the contract', async ({ page }) => {

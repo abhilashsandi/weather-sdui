@@ -30,13 +30,14 @@ Opening `http://localhost:3200/weather?city=Dallas`:
 
 1. Next.js matches `/weather` in the weather module's `module.json`, which names the screen
    `weather.home`.
-2. The query string becomes the screen's params: `{ "city": "Dallas" }`.
+2. The query string becomes the screen's params: `{ "city": "Dallas" }`. The app adds its
+   context: its platform and its renderer version, which decides which screen version it gets.
 3. The Next.js server (`apps/web/src/bff.ts`) posts this to `http://<BFF_URL>/graphql`:
 
 ```json
 {
-  "query": "query Screen($id: ID!, $params: JSON) { screen(id: $id, params: $params) { schemaVersion screenId rev maxAgeSec source params spec } }",
-  "variables": { "id": "weather.home", "params": { "city": "Dallas" } }
+  "query": "query Screen($id: ID!, $ctx: ClientContext!, $params: JSON) { screen(id: $id, ctx: $ctx, params: $params) { schemaVersion screenId rev version hash minRenderer maxAgeSec source params spec } }",
+  "variables": { "id": "weather.home", "ctx": { "platform": "web", "rendererVersion": "1.1.0" }, "params": { "city": "Dallas" } }
 }
 ```
 
@@ -165,7 +166,7 @@ A city that cannot be found comes back as an answer, not an error:
 
 ## Call 3: wttr.in
 
-The weather source (`modules/weather/src/bff/source.ts`) asks the adapter only when it has no fresh
+The weather source (`modules/weather/bff/source.ts`) asks the adapter only when it has no fresh
 copy. The adapter (`adapters/wttr/client.ts`) calls:
 
 ```
@@ -243,7 +244,7 @@ every request, so an edit shows on the next load.
 
 ### Piece 2: the data
 
-The module's data loader (`modules/weather/src/bff/screen-data.ts`) gets the weather and turns it
+The module's data loader (`modules/weather/bff/screen-data.ts`) gets the weather and turns it
 into text ready to show. Three steps change the values:
 
 | wttr.in field | After the adapter (`map.ts`) | In state (`screen-data.ts`) |

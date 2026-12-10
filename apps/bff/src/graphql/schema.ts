@@ -1,6 +1,7 @@
 import { buildSubgraphSchema } from '@apollo/subgraph';
 import type { BffModule } from '@weather-sdui/sdui-contract';
 import { GraphQLError, GraphQLScalarType, Kind, parse, type ValueNode } from 'graphql';
+import { z } from 'zod';
 import { ScreenParams } from '../screens/builder.js';
 
 /**
@@ -18,6 +19,12 @@ const typeDefs = parse(/* GraphQL */ `
     schemaVersion: Int!
     screenId: ID!
     rev: String!
+    "The registry version this screen was built from."
+    version: Int
+    "SHA-256 of that version's layout: the same hash means the same layout."
+    hash: String
+    "The oldest renderer version that can draw it."
+    minRenderer: String
     maxAgeSec: Int!
     source: String!
     params: JSON!
@@ -31,9 +38,18 @@ const typeDefs = parse(/* GraphQL */ `
     tone: String
   }
 
+  "What the app says about itself. The tenant comes from the session or token, never from here."
+  input ClientContext {
+    platform: String
+    appVersion: String
+    "Semver of the app's SDUI renderer; decides which screen version it gets."
+    rendererVersion: String
+    locale: String
+  }
+
   type Query {
-    "Builds a screen for the person asking: its stored layout with the data merged in."
-    screen(id: ID!, params: JSON): Screen!
+    "Builds a screen for the person asking: the layout picked for their renderer, with the data merged in. params are the screen's own inputs, such as { city }."
+    screen(id: ID!, ctx: ClientContext!, params: JSON): Screen!
   }
 
   type Mutation {
@@ -68,16 +84,26 @@ export const JSONScalar = new GraphQLScalarType({
 });
 
 interface HostContext {
-  screen(id: string, params: Record<string, string>): Promise<unknown>;
+  screen(id: string, params: Record<string, string>, client?: Record<string, string>): Promise<unknown>;
 }
+
+const ClientInput = z.strictObject({
+  platform: z.string().max(40).optional(),
+  appVersion: z.string().max(40).optional(),
+  rendererVersion: z.string().max(40).optional(),
+  locale: z.string().max(35).optional(),
+});
 
 const resolvers = {
   JSON: JSONScalar,
   Query: {
-    screen(_: unknown, args: { id: string; params?: unknown }, ctx: HostContext) {
+    screen(_: unknown, args: { id: string; ctx?: unknown; params?: unknown }, ctx: HostContext) {
       const params = ScreenParams.safeParse(args.params ?? {});
       if (!params.success) throw new GraphQLError('params must be an object of short strings.', { extensions: { code: 'BAD_USER_INPUT' } });
-      return ctx.screen(args.id, params.data);
+      const client = ClientInput.safeParse(Object.fromEntries(Object.entries(args.ctx ?? {}).filter(([, value]) => value != null)));
+      if (!client.success) throw new GraphQLError('ctx fields must be short strings.', { extensions: { code: 'BAD_USER_INPUT' } });
+      // What the query says wins over the request headers.
+      return ctx.screen(args.id, params.data, client.data);
     },
   },
   Mutation: { ping: () => true },

@@ -40,7 +40,9 @@ Node.js 24 to 26. pnpm comes through npx; nothing is installed globally.
 | `npm start` | Starts the BFF (4200), the app (3200) and the studio (3300) together. Ctrl+C stops them |
 | `npm run start:bff`, `start:web`, `start:studio` | Starts one of them, for one terminal each |
 | `npm run dev` | The same, rebuilding as files change |
-| `npm run check` | Type checks and unit tests |
+| `npm run check` | Type checks, unit tests and the boundary rules |
+| `npm run lint` | The boundary rules alone: which apps, modules and packages may import which |
+| `npm run schema:update` | Rewrites `contracts/graphql/bff.graphql` after an intended, additive GraphQL change |
 | `npm run e2e` | Browser tests, with a fake wttr.in and a fake Gemini. Set `PW_CHANNEL=msedge` or `chrome` to use an installed browser |
 | `npm run reset:local` | Deletes `.data/`, the screens kept without a database, so the next start loads the starting layouts |
 | `npm run docker:up` | Builds and starts everything in Docker Compose, with DynamoDB Local |
@@ -82,7 +84,7 @@ registry, start DynamoDB Local (`docker compose up -d dynamodb`) and run
 | `apps/studio/src/editor/` | The studio: JSON editor, live preview, save, compare, publish, roll back |
 | `apps/bff/src/admin/` | The studio's admin GraphQL API: schema and resolvers |
 | `apps/bff/src/assistant/` | Asking Gemini for a change: the prompt, the client, JSON Patch, the checks |
-| `modules/weather/src/bff/screen-data.ts` | The data merged into the layout's `state` |
+| `modules/weather/bff/screen-data.ts` | The data merged into the layout's `state` |
 | `apps/bff/src/screens/builder.ts` | The merge and the contract check |
 | `apps/bff/src/screens/registry.ts` | Where screens are stored: DynamoDB, or a local file without a database |
 | `apps/bff/src/app.ts` | Hono around Apollo Server; the middleware is in `src/http/` |
@@ -104,15 +106,17 @@ admin API, and the studio.
 ```
 apps/web/              Next.js shell: routes and menu from module.json, draws screens
 apps/bff/              Hono + Apollo host: loads modules, builds screens, /graphql, /admin/graphql, /health
-apps/studio/           Next.js studio: edit layout JSON, preview, save, publish, roll back
+apps/studio/           Next.js studio: edit layout JSON, preview, save, publish, roll back, retire, ask Gemini
 packages/design-tokens/  Token names and their CSS values
-packages/sdui-contract/  json-render catalog, actions, screen format, Zod checks
+packages/sdui-contract/  json-render catalog, actions, screen format, renderer versions, Zod checks
 packages/sdui-renderer-core/  Checks a screen before drawing, runs its actions (no UI)
-packages/screen-registry/  Layout versions, live pointer and change log: DynamoDB, a local file, or memory
+packages/screen-registry/  Layout versions (status, hash, minRenderer), live pointer, change log: DynamoDB, a file, or memory
 packages/ui-web/       React components, json-render registry, screen renderer
 modules/weather/       The weather module: adapter, GraphQL, starting layout
-e2e/                   Playwright tests with a fake wttr.in
+contracts/graphql/      The public GraphQL schema snapshot; tests fail on breaking changes
+e2e/                   Playwright tests with a fake wttr.in and a fake Gemini
 docs/                  Architecture and diagrams
+.github/               CI workflow and CODEOWNERS
 ```
 
 The weather data is cached in memory for 10 minutes per city. There is no sign-in: every visitor

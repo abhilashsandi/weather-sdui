@@ -7,10 +7,16 @@ interface Props {
   onOpen(version: ScreenVersion): void;
   onCompare(version: ScreenVersion): void;
   onPublish(version: number): void;
+  onRetire(version: number): void;
 }
 
-/** Every saved version, newest first, with Open, Compare and Publish (Roll back for older ones). */
-export function VersionsTable({ versions, liveVersion, busy, onOpen, onCompare, onPublish }: Props) {
+const BADGE: Record<ScreenVersion['status'], string> = { draft: 'Draft', published: 'Published', retired: 'Retired' };
+
+/**
+ * Every saved version, newest first: its status, the oldest renderer that can draw it, and
+ * Open, Compare, Publish (Roll back for older ones) and Retire.
+ */
+export function VersionsTable({ versions, liveVersion, busy, onOpen, onCompare, onPublish, onRetire }: Props) {
   return (
     <section aria-labelledby="versions-heading" className="studio-section">
       <h2 id="versions-heading">Versions</h2>
@@ -18,6 +24,7 @@ export function VersionsTable({ versions, liveVersion, busy, onOpen, onCompare, 
         <thead>
           <tr>
             <th scope="col">Version</th>
+            <th scope="col">Needs renderer</th>
             <th scope="col">Saved</th>
             <th scope="col">Note</th>
             <th scope="col">
@@ -27,11 +34,15 @@ export function VersionsTable({ versions, liveVersion, busy, onOpen, onCompare, 
         </thead>
         <tbody>
           {versions.map((version) => (
-            <tr key={version.version} aria-current={version.live ? 'true' : undefined}>
+            <tr key={version.version} aria-current={version.live ? 'true' : undefined} className={version.status === 'retired' ? 'row-retired' : undefined}>
               <td>
                 v{version.version}
-                {version.live ? <span className="badge badge-live">Live</span> : version.version > liveVersion && <span className="badge badge-draft">Draft</span>}
+                {version.live ? <span className="badge badge-live">Live</span> : <span className={`badge badge-${version.status}`}>{BADGE[version.status]}</span>}
+                <span className="hash" title={`Content hash ${version.hash}`}>
+                  {version.hash.slice(7, 15)}
+                </span>
               </td>
+              <td>{version.minRenderer}</td>
               <td>
                 {when(version.createdAt)} by {version.createdBy}
               </td>
@@ -41,12 +52,17 @@ export function VersionsTable({ versions, liveVersion, busy, onOpen, onCompare, 
                   Open<span className="visually-hidden"> version {version.version}</span>
                 </button>
                 {!version.live && (
+                  <button type="button" className="link-button" onClick={() => onCompare(version)}>
+                    Compare<span className="visually-hidden"> version {version.version}</span>
+                  </button>
+                )}
+                {!version.live && version.status !== 'retired' && (
                   <>
-                    <button type="button" className="link-button" onClick={() => onCompare(version)}>
-                      Compare<span className="visually-hidden"> version {version.version}</span>
-                    </button>
                     <button type="button" className="button button-small" disabled={busy} onClick={() => onPublish(version.version)}>
                       {version.version < liveVersion ? `Roll back to v${version.version}` : `Publish v${version.version}`}
+                    </button>
+                    <button type="button" className="link-button" disabled={busy} onClick={() => onRetire(version.version)}>
+                      Retire<span className="visually-hidden"> version {version.version}</span>
                     </button>
                   </>
                 )}

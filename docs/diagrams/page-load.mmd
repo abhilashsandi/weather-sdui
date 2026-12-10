@@ -7,9 +7,9 @@ sequenceDiagram
   participant W as Weather module
   participant X as wttr.in
   B->>N: GET /weather?city=Dallas
-  N->>H: POST /graphql screen(id: "weather.home", params)
-  H->>S: get("weather.home")
-  S-->>H: stored layout (no data)
+  N->>H: POST /graphql screen(id, ctx with renderer 1.1.0, params)
+  H->>S: pick("weather.home", renderer 1.1.0)
+  S-->>H: the live version, or the newest older one it can draw (layout, no data)
   H->>W: screen data for { city, units }
   W->>X: GET /Dallas?format=j1 (if not cached)
   X-->>W: weather JSON

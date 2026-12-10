@@ -43,7 +43,6 @@ export function usePreview(parsed: Parsed, city: string, editor: string): Previe
       clearTimeout(timer);
     };
     // `editor` only labels the call; a new name should not run the preview again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parsed, city]);
 
   return preview;

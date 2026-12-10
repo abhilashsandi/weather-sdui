@@ -11,19 +11,32 @@ export interface ScreenSummary {
   updatedBy: string;
 }
 
-/** A saved layout. Versions never change once saved; publishing only moves the live pointer. */
+/** Where a version is in its life: saved, then published (live now or before), then retired. */
+export type VersionStatus = 'draft' | 'published' | 'retired';
+
+/**
+ * A saved layout. Its layout never changes once saved; publishing moves the live pointer and
+ * marks it published, and retiring takes it out of use for good.
+ */
 export interface ScreenVersion {
   screenId: string;
   version: number;
   template: ScreenTemplate;
+  /** `sha256:` and the SHA-256 of the layout without its `rev`: the same layout, the same hash. */
+  hash: string;
+  /** The oldest renderer version that can draw it, from the components it uses. */
+  minRenderer: string;
+  status: VersionStatus;
+  /** The version that was live when this one was first published: where a rollback goes. */
+  previous?: number;
   createdAt: string;
   createdBy: string;
   note: string;
   /** `seed`: loaded from the module's JSON file. `studio`: saved by a person. */
-  source: 'seed' | 'studio';
+  source: 'seed' | 'studio' | 'file';
 }
 
-export type AuditAction = 'seed' | 'save' | 'publish';
+export type AuditAction = 'seed' | 'save' | 'publish' | 'retire';
 
 /** Who did what, kept for every change. */
 export interface AuditEntry {
@@ -33,6 +46,8 @@ export interface AuditEntry {
   action: AuditAction;
   version: number;
   note: string;
+  /** The request that made the change, to find it in the logs. */
+  correlationId?: string;
 }
 
 export interface SaveInput {
@@ -43,6 +58,9 @@ export interface SaveInput {
   baseVersion: number;
   by: string;
   note?: string;
+  correlationId?: string;
+  /** `file`: a changed layout file from a module's `screens/` folder. Default `studio`. */
+  source?: 'studio' | 'file';
 }
 
 export interface PublishInput {
@@ -50,7 +68,11 @@ export interface PublishInput {
   version: number;
   by: string;
   note?: string;
+  correlationId?: string;
 }
+
+/** Retiring takes a version out of use; the live version cannot be retired. */
+export type RetireInput = PublishInput;
 
 /**
  * The screen registry. The BFF reads the live layout from it; the studio saves versions,
@@ -66,8 +88,10 @@ export interface ScreenRegistry {
   version(screenId: string, version: number): Promise<ScreenVersion | undefined>;
   /** Saves a new version as a draft. Throws CONFLICT if someone saved since `baseVersion`. */
   save(input: SaveInput): Promise<ScreenVersion>;
-  /** Makes a saved version live. Publishing an older version is a rollback. */
+  /** Makes a saved version live. Publishing an older version is a rollback. Retired ones cannot be. */
   publish(input: PublishInput): Promise<ScreenSummary>;
+  /** Marks a version retired: never served again. Refused for the live version. */
+  retire(input: RetireInput): Promise<ScreenVersion>;
   /** Changes, newest first. */
   audit(screenId: string, limit?: number): Promise<AuditEntry[]>;
   /** Adds a screen as version 1, live, if the registry does not have it yet. */

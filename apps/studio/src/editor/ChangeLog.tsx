@@ -1,6 +1,6 @@
 import { when, type AuditEntry } from '../admin';
 
-const VERB: Record<string, string> = { save: 'saved', publish: 'published', seed: 'loaded' };
+const VERB: Record<string, string> = { save: 'saved', publish: 'published', seed: 'loaded', retire: 'retired' };
 
 /** Who did what, newest first. */
 export function ChangeLog({ entries }: { entries: AuditEntry[] }) {

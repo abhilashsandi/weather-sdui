@@ -15,6 +15,15 @@ export interface ScreenVersion {
   note: string;
   source: string;
   live: boolean;
+  status: 'draft' | 'published' | 'retired';
+  hash: string;
+  minRenderer: string;
+  previous: number | null;
+}
+
+export interface RendererInfo {
+  current: string;
+  supported: string[];
 }
 
 export interface AuditEntry {
@@ -40,10 +49,11 @@ export interface Proposal {
 }
 
 export const SUMMARY = 'screenId liveVersion latestVersion updatedAt updatedBy';
-export const VERSION = 'version template createdAt createdBy note source live';
-export const AUDIT = 'at by action version note';
+export const VERSION = 'version template createdAt createdBy note source live status hash minRenderer previous';
+export const AUDIT = 'at by action version note correlationId';
 
 export const SCREEN_PAGE = `query Page($id: ID!) {
+  renderer { current supported }
   assistant { enabled models }
   screen(id: $id) { ${SUMMARY} }
   versions(screenId: $id) { ${VERSION} }
@@ -93,3 +103,5 @@ export const PUBLISH = `mutation Publish($id: ID!, $v: Int!, $note: String) { pu
 export const PROPOSE = `mutation Propose($id: ID!, $t: JSON!, $instruction: String!) {
   proposeChange(screenId: $id, template: $t, instruction: $instruction) { template operations summary problems attempts model }
 }`;
+
+export const RETIRE = `mutation Retire($id: ID!, $v: Int!) { retire(screenId: $id, version: $v) { ${VERSION} } }`;

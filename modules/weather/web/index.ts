@@ -1,6 +1,6 @@
 import { ModuleManifest } from '@weather-sdui/sdui-contract';
 import type { WebModule } from '@weather-sdui/ui-web';
-import manifestJson from '../../module.json' with { type: 'json' };
+import manifestJson from '../module.json' with { type: 'json' };
 import { mutations } from './mutations.js';
 
 /**

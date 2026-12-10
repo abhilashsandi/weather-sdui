@@ -15,11 +15,37 @@ The registry is one DynamoDB table, `sdui-screens`, with one partition per scree
 | pk | sk | Holds |
 | --- | --- | --- |
 | `SCREEN#weather.home` | `META` | `liveVersion`, `latestVersion`, `updatedAt`, `updatedBy` |
-| `SCREEN#weather.home` | `V#0000000002` | One saved version: the layout as a JSON document (`template`), who saved it, when, a note, and `source` (`seed` or `studio`) |
-| `SCREEN#weather.home` | `AUDIT#2026-12-10T10:02:11.000Z#k3j9a1` | One change: `seed`, `save` or `publish`, the version, who, when, the note |
+| `SCREEN#weather.home` | `V#0000000002` | One saved version: the layout as a JSON document (`template`), `status`, `hash`, `minRenderer`, `previous`, who saved it, when, a note, and `source` (`seed`, `file` or `studio`) |
+| `SCREEN#weather.home` | `AUDIT#2026-12-10T10:02:11.000Z#k3j9a1` | One change: `seed`, `save`, `publish` or `retire`, the version, who, when, the note, and the request's `correlationId` |
 
-- **Versions never change once saved.** Publishing only moves `liveVersion`. A rollback is
-  publishing an older version, so nothing is ever lost.
+A version's registry record, as the admin API returns it (the layout itself is left out here):
+
+```json
+{
+  "screenId": "weather.home",
+  "version": 3,
+  "status": "published",
+  "minRenderer": "1.1.0",
+  "hash": "sha256:a37ea121205f095df37f354dcf280d3039d2515bd06c970848a6b474a756d9b9",
+  "previous": 2,
+  "source": "studio",
+  "createdBy": "Ana",
+  "note": "Hourly chart from the layout"
+}
+```
+
+- **A layout never changes once saved.** A change makes a new version. Publishing moves
+  `liveVersion`, and a rollback is publishing an older version, so nothing is ever lost.
+- **Each version has a status:** `draft` when saved, `published` once it has been live, and
+  `retired` when someone takes it out of use. A retired version is never served or published
+  again, and the live version cannot be retired.
+- **`hash`** is `sha256:` and the SHA-256 of the layout without its `rev`, with object keys
+  sorted: the same layout always has the same hash, whoever saved it.
+- **`minRenderer`** is the oldest renderer version that can draw the layout. The registry works
+  it out from the components it uses: each component in the contract records the renderer
+  version that first draws it (`since`), and `minRenderer` is the newest of those.
+- **`previous`** is the version that was live when this one was first published: where a rollback
+  goes.
 - **The layout is stored as a document,** exactly as the studio shows it, and checked against the
   contract (Zod) when saved and again when read.
 - **`rev` is set by the registry:** version 2 of `weather.home` is `weather.home@v2`, whatever
@@ -34,27 +60,42 @@ The code is in `packages/screen-registry`: the `ScreenRegistry` interface, the D
 an in-memory version (`memory.ts`) for tests. All three behave the same and pass the same tests
 (`registry.test.ts`).
 
-### Where the starting layouts come from
+### Screen files in the modules' `screens/` folders
 
-The files in `modules/<name>/screens/*.json` are **starting data**. When the BFF starts, it loads
-each one into the registry as live version 1, but only for screens the registry does not have yet
-(`seedFromFiles`). Studio edits are never overwritten. So a changed starting file does not reach a registry that
-already has the screen: paste it into the studio and publish it as a new version, or start over
-by removing the database volume (`docker compose down -v`) or the `.data` file.
+Module teams can also change a screen as a file in `modules/<name>/screens/*.json`, reviewed in a
+pull request. When the BFF starts (`seedFromFiles`):
 
-## How the BFF reads it
+- a screen the registry does not have becomes **live version 1**;
+- a file whose layout matches no saved version, by `hash`, becomes a **new draft** (`source:
+  file`), for a person to publish in the studio;
+- a file that matches a saved version changes nothing. Studio edits are never overwritten.
+
+CI checks every file against the contract and the supported renderer versions
+(`apps/bff/src/screens/files.test.ts`).
+
+## How the BFF picks a version
+
+The app says which renderer it has: `screen(id, ctx)` takes a `ClientContext` with `platform`,
+`appVersion`, `rendererVersion` and `locale`. Calls from the browser, such as mutations that answer
+with a new screen, send the same as headers (`x-sdui-renderer`, `x-sdui-platform`, ...). The
+tenant is never taken from the app: it comes from the session (a token, once there is sign-in).
 
 ```
-screen(id) ──▶ screen store ──▶ 30-second cache ──▶ registry.live(id) ──▶ DynamoDB
-                                    ▲
-             publish (this BFF) ────┘ clears the entry at once
+screen(id, ctx) ──▶ screen store ──▶ 30-second cache ──▶ registry ──▶ DynamoDB
+                         │
+                         ├─ renderer ≥ live version's minRenderer → the live version
+                         ├─ else the newest older published version it can draw
+                         └─ else UPDATE_REQUIRED ("Update the app to see this screen.")
 ```
 
-- Each request reads the live layout through a short cache (`SCREEN_CACHE_MS`, 30 seconds), so
-  most requests do not touch the database.
-- A publish through this BFF clears that screen's entry, so the app changes on the next request.
-  With several BFF copies, the others follow within the cache time.
-- Drafts never reach the app; only `liveVersion` is read.
+- The renderer version lives in the contract (`RENDERER_VERSION`, now `1.1.0`, with
+  `SUPPORTED_RENDERERS` `1.0.0` and `1.1.0`). `1.1.0` added the hourly chart, so a `1.0.0` app gets
+  a version without it, or is asked to update.
+- The answer says which version it is: `version`, `hash` and `minRenderer` beside `rev`.
+- Each request goes through a short cache (`SCREEN_CACHE_MS`, 30 seconds), so most requests do
+  not touch the database. A publish or retire through this BFF clears that screen's entries; other
+  BFF copies follow within the cache time.
+- Drafts and retired versions never reach an app.
 
 ## The admin API
 
@@ -68,7 +109,9 @@ part of the app's federated graph.
 | `audit(screenId)` | The change log, newest first |
 | `preview(template, params)` | Checks a layout and fills it with real data, as the app would get it, without saving |
 | `saveDraft(screenId, template, baseVersion, note)` | Saves a new version as a draft. Answers `problems` when the layout breaks the contract and `conflict` when someone saved first |
-| `publish(screenId, version, note)` | Makes a version live. An older version is a rollback |
+| `publish(screenId, version, note)` | Makes a version live. An older version is a rollback. A retired version is refused |
+| `retire(screenId, version, note)` | Takes a version out of use for good. The live version is refused |
+| `renderer` | The current renderer version and the supported ones |
 | `assistant` | Whether Gemini is on, and the models it tries |
 | `proposeChange(screenId, template, instruction)` | Asks Gemini for a change in words. Answers the changed layout, the edits, a summary and any problems. Saves nothing |
 
@@ -100,8 +143,10 @@ On a screen's page:
 4. **Save as draft** creates the next version, with an optional note. The app is unchanged.
 5. **Compare** shows the line-by-line difference between the live version and the editor or any
    saved version.
-6. **Publish** makes a version live. On an older version the button says **Roll back**.
-7. **Ask Gemini**: describe a change, such as "Move the forecast above Right now". The proposal
+6. **Publish** makes a version live. On an older version the button says **Roll back**. Each
+   version shows its status, the renderer it needs and the start of its hash.
+7. **Retire** takes a version that is not live out of use for good.
+8. **Ask Gemini**: describe a change, such as "Move the forecast above Right now". The proposal
    replaces the editor's text, the comparison shows before and after, the preview shows the
    result, and the note is filled in. **Undo** puts your text back. Nothing is saved until you
    save it.
@@ -222,5 +267,10 @@ several BFF copies need DynamoDB.
 - A per-person AI limit: studio calls share one admin token and no session, so the limit is for
   the whole studio.
 - Several environments (dev, prod): today there is one live version per screen.
+- Rollout by tenant, flag and percentage, and AppConfig.
+- Component fallback chains (such as HourlyChart → Stat): an app that cannot draw a component
+  gets an older version or an update request, not a version with that component swapped.
+- "Not modified" answers with an ETag, and the cache keyed by tenant.
+- The screen tree in S3: the layout sits in the DynamoDB record.
 - Sign-in, roles and approval by a second person.
 - An index for listing screens: `screens` scans the table, which is fine for a few screens.

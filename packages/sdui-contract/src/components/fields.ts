@@ -13,6 +13,8 @@ export interface ComponentDefinition<P extends z.ZodType = z.ZodType> {
   description: string;
   /** Containers take children in json-render's default slot. */
   container?: true;
+  /** The first renderer version that can draw it (semver). Leave out for 1.0.0. */
+  since?: string;
 }
 
 export const defineComponent = <P extends z.ZodType>(definition: ComponentDefinition<P>) => definition;

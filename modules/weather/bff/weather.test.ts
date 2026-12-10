@@ -6,7 +6,7 @@ import { weatherHome } from './screen-data.js';
 import { createWeatherSource, type WeatherSource } from './source.js';
 
 const fixture = readFileSync(new URL('./adapters/wttr/fixtures/dallas.json', import.meta.url), 'utf8');
-const template = ScreenTemplate.parse(JSON.parse(readFileSync(new URL('../../screens/weather.home.json', import.meta.url), 'utf8')));
+const template = ScreenTemplate.parse(JSON.parse(readFileSync(new URL('../screens/weather.home.json', import.meta.url), 'utf8')));
 
 /** A fetch that answers from a list, in order. */
 const answering = (...replies: (Response | Error)[]) =>

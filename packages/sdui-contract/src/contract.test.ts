@@ -138,3 +138,17 @@ describe('ModuleManifest', () => {
     expect(ModuleManifest.safeParse({ id: 'weather', title: 'W', routes: [{ path: 'weather', title: 'W', screen: 's' }] }).success).toBe(false);
   });
 });
+
+describe('renderer versions', () => {
+  it('compares semver and finds the oldest renderer a spec needs', async () => {
+    const { compareVersions, minRendererFor, canDraw } = await import('./renderer.js');
+    expect(compareVersions('1.10.0', '1.9.3')).toBeGreaterThan(0);
+    expect(compareVersions('1.0.0', '1.0.0')).toBe(0);
+    const plain = { elements: { a: { type: 'Stack' }, b: { type: 'Text' } } };
+    const withChart = { elements: { ...plain.elements, c: { type: 'HourlyChart' } } };
+    expect(minRendererFor(plain)).toBe('1.0.0');
+    expect(minRendererFor(withChart)).toBe('1.1.0');
+    expect(canDraw('1.0.0', withChart)).toBe(false);
+    expect(canDraw('1.1.0', withChart)).toBe(true);
+  });
+});

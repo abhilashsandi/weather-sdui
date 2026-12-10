@@ -22,14 +22,31 @@ export const ModuleManifest = z.strictObject({
 export type ModuleManifest = z.infer<typeof ModuleManifest>;
 
 /** What every request carries, set by the BFF host. Taken from the request, so a subgraph behind a router sees the same. */
+/**
+ * The app's side of `screen(id, ctx)`. The tenant is not here: it comes from the session or
+ * token, never from what the client says.
+ */
+export interface ClientContext {
+  platform?: string;
+  appVersion?: string;
+  /** The semver of the app's SDUI renderer; decides which screen version it gets. */
+  rendererVersion?: string;
+  locale?: string;
+}
+
 export interface BffContext {
   requestId: string;
   session: { id: string; tenant: string; role: string };
+  /** What the app said about itself: renderer version, platform, app version, locale. */
+  client?: ClientContext;
   log(message: string, data?: Record<string, unknown>): void;
   /** Each module's per-request data access, under its id. */
   modules: Record<string, unknown>;
-  /** Builds a full screen: the stored layout with this module's data merged in. */
-  screen(screenId: string, params: Record<string, string>): Promise<Screen>;
+  /**
+   * Builds a full screen: the stored layout with this module's data merged in. `client`
+   * overrides what the request headers said about the app.
+   */
+  screen(screenId: string, params: Record<string, string>, client?: ClientContext): Promise<Screen>;
 }
 
 /**
