@@ -6,8 +6,8 @@
   "description": "The Next.js shell: layout and routes from module manifests, server-driven screens, hand-built widgets.",
   "scripts": {
     "build": "next build",
-    "dev": "next dev -p 3200",
-    "start": "next start -p 3200",
+    "dev": "node --env-file-if-exists=../../.env node_modules/next/dist/bin/next dev -p 3200",
+    "start": "node --env-file-if-exists=../../.env node_modules/next/dist/bin/next start -p 3200",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

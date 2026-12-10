@@ -1,7 +1,7 @@
 import { buildSubgraphSchema } from '@apollo/subgraph';
 import type { BffModule } from '@weather-sdui/sdui-contract';
 import { GraphQLError, GraphQLScalarType, Kind, parse, type ValueNode } from 'graphql';
-import { ScreenParams } from './screens.js';
+import { ScreenParams } from '../screens/builder.js';
 
 /**
  * The host's own part of the subgraph: screens and mutation replies, shared by every module.
@@ -60,7 +60,7 @@ const literal = (node: ValueNode): unknown => {
   }
 };
 
-const JSONScalar = new GraphQLScalarType({
+export const JSONScalar = new GraphQLScalarType({
   name: 'JSON',
   serialize: (value) => value,
   parseValue: (value) => value,

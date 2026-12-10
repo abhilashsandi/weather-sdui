@@ -25,10 +25,18 @@ describe('catalog', () => {
     Text: { text: 'Hi', tone: 'muted' },
     Stat: { label: 'Humidity', value: '37%' },
     ForecastCard: { day: 'Today', date: 'Dec 9', high: '68°F', low: '49°F', summary: 'Sunny', rainChance: '16%' },
+    HourlyChart: { title: 'Today, hour by hour', unit: { $state: '/weather/unit' }, hours: [{ time: '15:00', temperature: 61, rainChance: 0, description: 'Sunny' }] },
     TextField: { label: 'City', value: { $bindState: '/form/city' } },
     Button: { label: 'Go', emphasis: 'secondary' },
     Alert: { tone: 'warning', title: 'Weather unavailable' },
   };
+
+  it('takes HourlyChart points from state or written in, and refuses bad points', () => {
+    expect(validateProps('HourlyChart', { title: 'Hours', unit: '°F', hours: { $state: '/weather/hourly' } }).success).toBe(true);
+    expect(validateProps('HourlyChart', { title: 'Hours', unit: '°F', hours: [] }).success).toBe(false);
+    expect(validateProps('HourlyChart', { title: 'Hours', unit: '°F', hours: [{ time: '15:00', temperature: 'hot', rainChance: 0, description: '' }] }).success).toBe(false);
+    expect(validateProps('HourlyChart', { title: 'Hours', unit: '°F', hours: { $state: '/__proto__/x' } }).success).toBe(false);
+  });
 
   it.each(COMPONENT_TYPES)('accepts valid %s props', (type) => {
     expect(validateProps(type, valid[type]).success).toBe(true);

@@ -6,7 +6,7 @@
       "path": "/weather",
       "title": "Weather",
       "screen": "weather.home",
-      "widgets": ["hourly"]
+      "widgets": []
     }
   ],
   "flags": []

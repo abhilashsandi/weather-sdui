@@ -1,0 +1,99 @@
+/**
+ * The admin API's schema, for the studio. Separate from the app's graph: it is not part of the
+ * federated schema, and only the admin token gets to it.
+ */
+export const typeDefs = /* GraphQL */ `
+  "Any JSON value: a stored layout, or a built screen."
+  scalar JSON
+
+  "A screen in the registry."
+  type ScreenSummary {
+    screenId: ID!
+    "The version the app shows."
+    liveVersion: Int!
+    "The newest saved version."
+    latestVersion: Int!
+    updatedAt: String!
+    updatedBy: String!
+  }
+
+  "A saved layout. Never changed after saving."
+  type ScreenVersion {
+    screenId: ID!
+    version: Int!
+    "The layout JSON, exactly as stored."
+    template: JSON!
+    createdAt: String!
+    createdBy: String!
+    note: String!
+    "seed (from the module's file) or studio"
+    source: String!
+    live: Boolean!
+  }
+
+  type AuditEntry {
+    at: String!
+    by: String!
+    "seed, save or publish"
+    action: String!
+    version: Int!
+    note: String!
+  }
+
+  "A layout filled with real data, as the app would get it. problems is empty when it is valid."
+  type Preview {
+    screen: JSON
+    problems: [String!]!
+  }
+
+  type SaveResult {
+    version: ScreenVersion
+    "What is wrong with the layout. Nothing is saved when there are problems."
+    problems: [String!]!
+    "True when someone saved a newer version since the editor loaded its base version."
+    conflict: Boolean!
+  }
+
+  "Whether Gemini can propose layout changes, and which models it tries, in order."
+  type AssistantStatus {
+    enabled: Boolean!
+    models: [String!]!
+  }
+
+  "A change Gemini proposes. Nothing is saved: a person reviews it, then saves it as a draft."
+  type Proposal {
+    "The layout with the change applied, checked against the contract."
+    template: JSON
+    "The JSON Patch operations Gemini gave."
+    operations: JSON!
+    "What Gemini says it changed, or why it changed nothing."
+    summary: String!
+    "Empty when the changed layout passes the contract check."
+    problems: [String!]!
+    attempts: Int!
+    "The model that answered."
+    model: String!
+  }
+
+  type Query {
+    assistant: AssistantStatus!
+    screens: [ScreenSummary!]!
+    screen(id: ID!): ScreenSummary
+    "Every version, newest first."
+    versions(screenId: ID!): [ScreenVersion!]!
+    version(screenId: ID!, version: Int!): ScreenVersion
+    "Changes, newest first."
+    audit(screenId: ID!, limit: Int): [AuditEntry!]!
+    "Checks a layout and fills it with real data, without saving it."
+    preview(template: JSON!, params: JSON): Preview!
+  }
+
+  type Mutation {
+    "Saves a new version as a draft. The app keeps showing the live version."
+    saveDraft(screenId: ID!, template: JSON!, baseVersion: Int!, note: String): SaveResult!
+    "Makes a saved version live. Publishing an older version is a rollback."
+    publish(screenId: ID!, version: Int!, note: String): ScreenSummary!
+    "Asks Gemini to change the layout as described, for example: move the forecast above Right now."
+    proposeChange(screenId: ID!, template: JSON!, instruction: String!): Proposal!
+  }
+`;

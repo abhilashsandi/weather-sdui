@@ -8,18 +8,17 @@ For the layers and folders, see [architecture.md](architecture.md). For the tech
 
 ## Who calls whom
 
-There are four kinds of call. All GraphQL goes through Hono to Apollo Server in the BFF.
+There are three kinds of call. All GraphQL goes through Hono to Apollo Server in the BFF.
 
 | # | When | From | To | What |
 | --- | --- | --- | --- | --- |
 | 1 | A page opens | Next.js server | BFF `/graphql` | `screen` query |
 | 2 | A button is pressed | Browser | Next.js `/api/graphql`, then BFF `/graphql` | A mutation, such as `changeCity` |
-| 3 | The hourly widget loads | Browser | Next.js `/api/graphql`, then BFF `/graphql` | `weather` query |
-| 4 | The BFF needs weather it has not cached | BFF | `https://wttr.in/<city>?format=j1` | Plain HTTP GET |
+| 3 | The BFF needs weather it has not cached | BFF | `https://wttr.in/<city>?format=j1` | Plain HTTP GET |
 
 ```
 Page open:     Next.js server ───────────────────────────────▶ BFF ──▶ wttr.in
-Button/widget: Browser ──▶ Next.js /api/graphql ──(forward)──▶ BFF ──▶ wttr.in
+Button:        Browser ──▶ Next.js /api/graphql ──(forward)──▶ BFF ──▶ wttr.in
 ```
 
 The browser never calls the BFF or wttr.in itself. `apps/web/app/api/graphql/route.ts` passes
@@ -49,7 +48,7 @@ Opening `http://localhost:3200/weather?city=Dallas`:
     "screen": {
       "schemaVersion": 1,
       "screenId": "weather.home",
-      "rev": "weather-home-1",
+      "rev": "weather.home@v1",
       "maxAgeSec": 600,
       "source": "template",
       "params": { "city": "Dallas", "units": "F" },
@@ -113,7 +112,7 @@ When it is pressed:
       "message": "Showing °C",
       "tone": "success",
       "screen": {
-        "rev": "weather-home-1",
+        "rev": "weather.home@v1",
         "params": { "city": "Dallas", "units": "C" },
         "spec": { "state": { "status": "ok", "query": { "city": "Dallas", "units": "C" }, "weather": { "temperature": "12°C", "...": "..." } }, "...": "..." }
       }
@@ -128,9 +127,25 @@ When it is pressed:
 The reply decides what happens next. The screen JSON says *which* mutation to run; the BFF says
 *what* to show afterwards. That is why actions have no `onSuccess` or `onError`.
 
-## Call 3: the hourly widget
+## The hourly chart: no call of its own
 
-The chart is hand-built, so it asks GraphQL for exactly the fields it draws:
+The chart is part of the screen, so it needs no call. Its points arrive in the screen's state with
+everything else, as numbers in the chosen unit:
+
+```json
+"weather": {
+  "unit": "°F",
+  "hourly": [
+    { "time": "00:00", "temperature": 51, "rainChance": 0, "description": "Clear" },
+    { "time": "03:00", "temperature": 52, "rainChance": 0, "description": "Clear" }
+  ]
+}
+```
+
+The layout's `HourlyChart` element reads them with `{ "$state": "/weather/hourly" }`. Changing the
+city or the units is one mutation, whose new screen carries new points.
+
+Hand-built screens and agents can still ask for the same data as typed GraphQL fields:
 
 ```graphql
 query HourlyWeather($city: String!, $units: TemperatureUnit) {
@@ -142,14 +157,13 @@ query HourlyWeather($city: String!, $units: TemperatureUnit) {
 }
 ```
 
-It gets the city and units from the screen's `params`, so it follows every change above it. A
-city that cannot be found comes back as an answer, not an error:
+A city that cannot be found comes back as an answer, not an error:
 
 ```json
 { "data": { "weather": { "__typename": "WeatherUnavailable", "problem": "CITY_NOT_FOUND", "message": "We could not find that city." } } }
 ```
 
-## Call 4: wttr.in
+## Call 3: wttr.in
 
 The weather source (`modules/weather/src/bff/source.ts`) asks the adapter only when it has no fresh
 copy. The adapter (`adapters/wttr/client.ts`) calls:
@@ -180,17 +194,18 @@ A session over 120 requests a minute gets `429 Too many requests`.
 ## How the stored layout is merged with live data
 
 The weather page is built fresh on every request from two pieces that never mix in storage: the
-**layout** (a file) and the **data** (from wttr.in).
+**layout** (a document in the screen registry) and the **data** (from wttr.in).
 
 ### Piece 1: the stored layout
 
-`modules/weather/screens/weather.home.json` is a json-render spec with no weather in it. Text that
-depends on the weather says where to find it:
+The live version of `weather.home` in the screen registry is a json-render spec with no weather in
+it. It starts as `modules/weather/screens/weather.home.json` and is edited in the studio; the
+registry sets `rev` to the version. Text that depends on the weather says where to find it:
 
 ```json
 {
   "screenId": "weather.home",
-  "rev": "weather-home-1",
+  "rev": "weather.home@v1",
   "maxAgeSec": 600,
   "spec": {
     "root": "page",
@@ -275,7 +290,7 @@ text, so it needs no logic.
 
 ### Step 3: the BFF merges them
 
-`apps/bff/src/screens.ts` puts the data into the layout's state:
+`apps/bff/src/screens/builder.ts` puts the data into the layout's state:
 
 ```ts
 spec: { ...template.spec, state: { ...template.spec.state, ...data.state } }
@@ -330,7 +345,7 @@ is involved: this is an expected answer.
 
 | `status` | Cause | The page shows |
 | --- | --- | --- |
-| `ok` | Weather found | Hero, details, forecast, hourly chart |
+| `ok` | Weather found | Hero, details, forecast, hourly chart (all from the layout) |
 | `invalid` | The city has characters that are not allowed, or is empty | "Check the city name", with the reason |
 | `not_found` | wttr.in does not know the place | "We could not find that city" |
 | `unavailable` | wttr.in failed twice or timed out | "Weather is unavailable right now" |
@@ -355,7 +370,7 @@ contract check.
 | What | Where | For how long |
 | --- | --- | --- |
 | Weather per city | The BFF's weather source, in memory | 10 minutes; "not found" 1 minute; failures not kept |
-| The stored layout | Not cached | Read on every request |
+| The stored layout | In the BFF, per screen | 30 seconds, cleared at once when this BFF publishes a new version |
 | The finished screen | Not cached | Built on every request |
 
 `maxAgeSec` (600, or 0 when there is no weather) says how long a client could reuse a screen; this

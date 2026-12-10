@@ -3,6 +3,8 @@
 How the parts fit together. For what each technology does and how they connect, such as Hono
 and Apollo Server, see [technologies.md](technologies.md). For the calls and the JSON at each
 step, including how the layout is merged with live data, see [calls-and-merge.md](calls-and-merge.md).
+For where layouts are stored and how the studio edits them, see
+[registry-and-studio.md](registry-and-studio.md).
 
 ## Layers
 
@@ -10,8 +12,10 @@ step, including how the layout is merged with live data, see [calls-and-merge.md
 
 | Layer | Here |
 | --- | --- |
-| Experience | `apps/web`: Next.js. It renders each page on the server, then json-render takes over in the browser |
-| Platform orchestration: BFF / API gateway | `apps/bff`: Hono does the gateway jobs (session cookie, rate limit, routing, health). Apollo Server answers GraphQL at `/graphql` |
+| Experience | `apps/web`: Next.js. It renders each page on the server, then json-render takes over in the browser. `apps/studio`: edits the stored layouts |
+| Platform orchestration: BFF / API gateway | `apps/bff`: Hono does the gateway jobs (session cookie, rate limit, routing, health, the admin token). Apollo Server answers GraphQL at `/graphql`, and a second one the studio's admin API at `/admin/graphql` |
+| Screen registry | `packages/screen-registry`: layout versions in DynamoDB |
+| AI | `apps/bff/src/assistant`: Gemini proposes layout changes for the studio; the BFF checks them |
 | Domain logic | `modules/weather/src/bff`: GraphQL types and resolvers, and the screen's data |
 | Integration abstraction | `modules/weather/src/bff/adapters/wttr`: calls wttr.in, checks the reply with Zod, maps it to the module's own types |
 
@@ -22,21 +26,21 @@ calls to the BFF, whose address is read at run time (`BFF_URL`).
 
 ![Screen merge](diagrams/screen-merge.png)
 
-1. **The layout is stored, without data.** `modules/weather/screens/weather.home.json` is a
-   json-render spec: `root`, `elements` and starting `state`. Text that depends on the weather reads
+1. **The layout is stored, without data,** in the screen registry (DynamoDB). It starts as
+   `modules/weather/screens/weather.home.json` and is edited in the studio. It is a json-render spec: `root`, `elements` and starting `state`. Text that depends on the weather reads
    it from state, for example `{ "$state": "/weather/temperature" }`. Sections show or hide with
    json-render's `visible`, for example `{ "$state": "/status", "eq": "ok" }`.
-2. **The BFF loads it through a screen store.** `createFileScreenStore` reads the module's
-   `screens` folder on each request. A database store (S3 for each version, DynamoDB for the
-   live one) can replace it behind the same `ScreenStore` interface.
+2. **The BFF loads the live version through a screen store,** which keeps it for 30 seconds
+   (`createRegistryStore`). Drafts are never shown. See
+   [registry-and-studio.md](registry-and-studio.md).
 3. **The module supplies the data.** `weatherHome` gets the weather and turns it into text ready to
    show ("62°F", "Sunny, feels like 54°F") plus a `status`.
 4. **The BFF merges them.** It puts the data into the layout's `state` and checks the whole screen
    against the contract with Zod before sending it.
 5. **json-render draws it,** filling in each `$state` and applying `visible`.
 
-So the layout can change without a code change, and the data can change without touching the
-layout.
+So the layout can change without a code change or a deploy, and the data can change without
+touching the layout.
 
 ### The screen format
 
@@ -69,16 +73,38 @@ invalid props and invalid actions, and stops loops.
 an `ActionReply`: a new screen, a message, or both. Expected failures (an unknown city, the
 service down) come back as a screen with a notice, not as GraphQL errors.
 
-## Data for hand-built screens
+## The hourly chart, also from the screen JSON
 
-The hourly chart is not server-driven: a chart is a poor fit for screen JSON. It asks GraphQL for
-exactly what it needs:
+The whole page is server-driven, the chart included. `HourlyChart` is a catalog component like
+the others: the layout places it, and its points come from state.
+
+```json
+"hourly": {
+  "type": "HourlyChart",
+  "props": { "title": "Today, hour by hour", "unit": { "$state": "/weather/unit" }, "hours": { "$state": "/weather/hourly" } },
+  "visible": { "$state": "/status", "eq": "ok" }
+}
+```
+
+- The weather module puts `hourly` into state as **numbers** (`{ time, temperature, rainChance,
+  description }`), in the unit asked for, because the chart scales them. Other text stays ready to
+  show.
+- The contract allows the points written into the layout or read from state, at most 24 of them.
+  The component checks the values it gets again before drawing, because state comes from data.
+- Changing the city is one call: the mutation's new screen carries the chart's points too.
+- The studio can move, retitle or remove the chart like any other element.
+
+### Data for hand-built screens
+
+A part that is not server-driven can still ask GraphQL for typed data, through the same BFF:
 
 ```graphql
 query { weather(city: "Dallas", units: F) { ... on WeatherReport { hours { time temperature } } } }
 ```
 
-`weather` returns a union, `WeatherReport | WeatherUnavailable`, so failures are typed.
+`weather` returns a union, `WeatherReport | WeatherUnavailable`, so failures are typed. Nothing on
+the weather page uses it now; it is there for hand-built screens and for agents. A module can
+still add hand-built parts as `widgets` in `module.json`; the website draws them below the screen.
 
 ## Modules
 
@@ -88,10 +114,10 @@ A module brings everything for its area, and the apps load it without knowing it
 
 | In `modules/weather` | Used by |
 | --- | --- |
-| `module.json`: id, routes, screen per route, widgets | Both apps: the menu, the routes |
-| `screens/*.json`: stored layouts | The BFF's screen store |
+| `module.json`: id, routes, screen per route, hand-built widgets if any | Both apps: the menu, the routes |
+| `screens/*.json`: starting layouts | Loaded into the screen registry when the BFF starts, once per screen |
 | `src/bff`: GraphQL types, resolvers, screen data, adapter | The BFF |
-| `src/web`: mutation documents, hand-built widgets | The website |
+| `src/web`: mutation documents, and any hand-built widgets | The website |
 
 Each app names its modules in one place: `apps/bff/src/modules.ts`, and
 `apps/web/src/modules.ts` with `apps/web/app/modules.css`.
@@ -105,17 +131,22 @@ are shared code with no business logic. **modules** are business areas that plug
 weather-sdui/
 ├─ apps/
 │  ├─ bff/                     The BFF: Hono + Apollo Server, port 4200
+│  ├─ studio/                  The screen studio: Next.js, port 3300
 │  └─ web/                     The website: Next.js, port 3200
 ├─ packages/
 │  ├─ design-tokens/           Token names and their CSS values
 │  ├─ sdui-contract/           What a screen may contain, and its checks
 │  ├─ sdui-renderer-core/      Checks a screen before drawing it, runs its actions (no UI)
+│  ├─ screen-registry/         Layout versions, live pointer, change log: DynamoDB, file or memory
 │  └─ ui-web/                  React components, json-render registry, screen renderer
 ├─ modules/
-│  └─ weather/                 The weather area: adapter, GraphQL, stored screen, widget
+│  └─ weather/                 The weather area: adapter, GraphQL, starting layout
 ├─ e2e/                        Browser tests against a fake wttr.in
 ├─ docs/                       This document and its diagrams
 ├─ Dockerfile, docker-compose.yml
+├─ docker/no-gemini-key       An empty file: Compose's default Gemini key, which leaves AI edits off
+├─ scripts/                   docker-up.sh and docker-down.sh: the same containers without Compose
+├─ .env.example               Local settings to copy to .env: the Gemini key file, the admin token
 ├─ nx.json                     Nx: build order, caching
 ├─ pnpm-workspace.yaml         The workspace's folders, and every external version
 └─ tsconfig.base.json          TypeScript settings shared by all
@@ -127,16 +158,37 @@ so `nx run-many -t build` builds the contract before the code that uses it.
 
 ### apps/bff: the BFF host
 
-| File | What it does |
-| --- | --- |
-| `src/server.ts` | Starts the server on port 4200, and stops it cleanly on Ctrl+C or a container stop |
-| `src/app.ts` | The Hono app: request id, session cookie, rate limit, `/health`, and `/graphql` handed to Apollo Server through its integration API. Builds each request's context |
-| `src/schema.ts` | The host's part of the GraphQL schema (`Screen`, `ActionReply`, `screen(id)`, the `JSON` scalar), joined with every module's part into one Federation 2 subgraph |
-| `src/screens.ts` | Builds a screen: finds the module that owns it, loads the stored layout, merges in the module's data, checks the result |
-| `src/screen-store.ts` | Where stored layouts come from. Today: JSON files. Later: the screen registry |
-| `src/limits.ts` | Refuses GraphQL queries nested more than 8 levels |
-| `src/modules.ts` | The list of modules this BFF serves: the only place a module is named |
-| `src/*.test.ts` | Tests that call the app in memory, with a fake weather service |
+```
+apps/bff/src/
+├─ server.ts            Opens the screen registry, loads the starting layouts, starts on port 4200
+├─ app.ts               Puts the app together: middleware, /health, /graphql, /admin/graphql
+├─ modules.ts           The modules this BFF serves: the only place a module is named
+├─ http/                Hono middleware, one job per file
+│  ├─ env.ts            What the middleware puts on each request
+│  ├─ session.ts        The anonymous session cookie
+│  ├─ rate-limit.ts     Requests per minute for one session
+│  ├─ admin-auth.ts     The admin token check for /admin/*
+│  └─ graphql.ts        Hands a request to an Apollo Server and replies through Hono
+├─ graphql/             The app's GraphQL
+│  ├─ schema.ts         The host's part (Screen, ActionReply, screen(id), JSON), joined with the modules' parts into one Federation 2 subgraph
+│  ├─ context.ts        Each request's context: request id, session, logger, module contexts, screen()
+│  └─ limits.ts         Refuses queries nested more than 8 levels
+├─ screens/             Building screens
+│  ├─ builder.ts        Finds the owning module, loads the live layout, merges in its data, checks the result; the studio's preview uses the same merge
+│  ├─ store.ts          Reads live layouts from the registry through a short cache, cleared on publish
+│  └─ registry.ts       Picks the storage: DynamoDB, a local file, or memory
+├─ admin/               The studio's admin API at /admin/graphql
+│  ├─ schema.ts         Its types and operations
+│  ├─ resolvers.ts      Screens, versions, change log, preview, save draft, publish, propose change
+│  └─ index.ts          Its own Apollo Server
+├─ assistant/           Asking Gemini for a layout change
+│  ├─ config.ts         Gemini from the environment: key, models, limit
+│  ├─ gemini.ts         generateContent over REST with structured output; busy models fall back
+│  ├─ prompt.ts         The rules, the catalog as JSON Schema, the layout, the data path names
+│  ├─ patch.ts          JSON Patch, limited to /spec
+│  └─ index.ts          Propose: ask, apply, check, ask once more if refused
+└─ *.test.ts            Tests next to the code they cover; app.test.ts calls the whole app in memory with a fake weather service
+```
 
 ### apps/web: the website
 
@@ -154,13 +206,37 @@ so `nx run-many -t build` builds the contract before the code that uses it.
 | `src/modules.ts` | The list of modules this site shows: the only place a module is named |
 | `next.config.ts` | Next.js settings for the workspace |
 
+### apps/studio: the screen studio
+
+```
+apps/studio/
+├─ app/
+│  ├─ page.tsx                 The list of screens, from the admin API
+│  ├─ screens/[id]/page.tsx    One screen's page, loaded on the server
+│  └─ api/admin/route.ts       Passes the editor's calls to /admin/graphql, adding the admin token, which the browser never sees
+└─ src/
+   ├─ admin.ts                 The admin API calls and documents, from the server and from the browser
+   └─ editor/
+      ├─ ScreenEditor.tsx      The page's state and actions: save, publish, roll back, reload, ask Gemini
+      ├─ AssistantBox.tsx      "Ask Gemini": describe a change, propose it
+      ├─ LayoutPane.tsx        The JSON, the note, Save, Compare, and the problems
+      ├─ JsonEditor.tsx        CodeMirror for JSON
+      ├─ usePreview.ts         Checks the layout and fills it with live data as you type
+      ├─ PreviewPane.tsx       The app's own renderer, drawing that preview
+      ├─ VersionsTable.tsx     Versions with Open, Compare, Publish and Roll back
+      ├─ DiffView.tsx          The line-by-line comparison of two versions
+      ├─ ChangeLog.tsx         Who did what
+      └─ StatusLine.tsx        The result of the last action
+```
+
 ### packages: shared, no business logic
 
 | Package | File | What it does |
 | --- | --- | --- |
 | `design-tokens` | `src/index.ts` | The token names a screen may use: spaces, tones, emphasis |
 | | `src/tokens.css` | Their values for the web, as CSS variables |
-| `sdui-contract` | `src/catalog.ts` | The props of each component, and the json-render catalog made with `defineCatalog` |
+| `sdui-contract` | `src/components/*.ts` | One file per component: its Zod props, description, and whether it holds children |
+| | `src/catalog.ts` | The json-render catalog, made with `defineCatalog` from those files |
 | | `src/actions.ts` | The actions (`navigate`, `toast`, `callMutation`) and their params |
 | | `src/state.ts` | `$state`, `$bindState` and `visible`, limited to safe forms |
 | | `src/screen.ts` | The screen format, the stored layout format (`ScreenTemplate`), and the checks |
@@ -168,10 +244,16 @@ so `nx run-many -t build` builds the contract before the code that uses it.
 | | `src/modules.ts` | What a module provides: `module.json`'s shape and the BFF module interface |
 | `sdui-renderer-core` | `src/sanitize.ts` | Before drawing, leaves out what this app cannot draw and stops loops |
 | | `src/actions.ts` | json-render's action handlers: check params, then call the app |
-| `ui-web` | `src/registry.tsx` | The React component for each catalog type, registered with `defineRegistry` |
+| `ui-web` | `src/components/*.tsx` | One React component per catalog type, typed from the catalog, including `HourlyChart` |
+| | `src/registry.tsx` | Registers them with `defineRegistry`, which fails the build if one is missing |
 | | `src/ScreenRenderer.tsx` | Draws a screen with json-render's `JSONUIProvider` and `Renderer` |
 | | `src/modules.ts` | What a module provides to the website: mutations and widgets |
 | | `src/styles.css` | The components' styles, from token variables only |
+| `screen-registry` | `src/types.ts` | The `ScreenRegistry` interface: live, versions, save, publish, audit, seed |
+| | `src/dynamo.ts` | The registry in DynamoDB: one table, a partition per screen |
+| | `src/file.ts` | The same in one local JSON file, for running without a database |
+| | `src/memory.ts` | The same in memory, for tests; the file version builds on it |
+| | `src/seed.ts`, `src/cache.ts` | Loading the starting layouts once; the short cache for live layouts |
 
 ### modules/weather: one business area
 
@@ -179,7 +261,7 @@ so `nx run-many -t build` builds the contract before the code that uses it.
 modules/weather/
 ├─ module.json                 id, routes, screen per route, widgets
 ├─ screens/
-│  └─ weather.home.json        The stored layout: a json-render spec without data
+│  └─ weather.home.json        The starting layout, loaded into the registry once
 └─ src/
    ├─ bff/                     Used by the BFF
    │  ├─ adapters/wttr/
@@ -195,14 +277,13 @@ modules/weather/
    │  └─ index.ts              The BFF module: everything above, for apps/bff
    └─ web/                     Used by the website
       ├─ mutations.ts          The GraphQL documents the screen's buttons may run
-      ├─ HourlyChart.tsx       A hand-built widget that asks GraphQL for its own data
-      ├─ web.css               Its styles
+      ├─ web.css               Styles for hand-built parts (none now)
       └─ index.ts              The web module: everything above, for apps/web
 ```
 
 **Why `screens/` is outside `src/`.** `src` holds code that TypeScript compiles into `dist`.
-`screens` holds data: JSON that the BFF reads from disk on every request, so an edit shows on
-the next load without a rebuild, and that will move into the screen registry later. Keeping it
+`screens` holds data: the starting layouts, which the BFF loads into the screen registry the first
+time it starts. After that, layouts are edited in the studio, not in these files. Keeping them
 apart means one copy, and no build step for content. `module.json` sits at the root for the same
 reason.
 
@@ -222,6 +303,16 @@ the paths in its `package.json` exports.
 | The website and widgets | GraphQL through `/api/graphql` | The adapter or wttr.in directly |
 
 These are conventions in this POC. Nx's module boundary rules can enforce them later.
+
+### Adding a component
+
+1. `packages/sdui-contract/src/components/<name>.ts`: its Zod props and description, then add it
+   to `components/index.ts`.
+2. `packages/ui-web/src/components/<Name>.tsx`: its React component, then add it to
+   `components/index.ts`. TypeScript fails until both sides have it.
+3. Its styles in `packages/ui-web/src/styles.css`, from token variables only.
+
+The studio checks and previews the new component as soon as the BFF and studio are rebuilt.
 
 ### Adding a module
 
@@ -251,7 +342,9 @@ for the Router features you need first.
 ## Limits of the POC
 
 - In-memory weather cache and rate limit: several BFF copies would share them through Redis.
-- No sign-in: every visitor gets an anonymous session.
+- No sign-in: every visitor gets an anonymous session. The studio is protected only by a shared
+  admin token, and listens on this computer only.
+- One environment: each screen has one live version. Listing screens scans the table.
 - wttr.in reports its observation time in UTC, and names its nearest weather station, which can
   be another town: the page names the city as typed, and the station in the small print.
 - The chart's labels are small on a phone; "Show as a table" gives the same numbers.

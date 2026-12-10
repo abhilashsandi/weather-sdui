@@ -41,6 +41,14 @@ export function weatherState(report: WeatherReport, units: Units, asked: string)
     visibility: metric ? `${current.visibilityKm} km` : `${current.visibilityMiles} mi`,
     sunrise: today?.sunrise ?? '',
     sunset: today ? `Sunset ${today.sunset}` : '',
+    unit: metric ? '°C' : '°F',
+    // Numbers, not text: the chart scales them. Every three hours, today.
+    hourly: report.hours.map((hour) => ({
+      time: hour.time,
+      temperature: metric ? hour.tempC : hour.tempF,
+      rainChance: hour.rainChance,
+      description: hour.description,
+    })),
     days: report.days.slice(0, 3).map((day, index) => ({
       day: dayName(day.date, index),
       date: dateLabel(day.date),

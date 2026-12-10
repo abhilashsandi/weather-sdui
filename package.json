@@ -4,14 +4,30 @@
   "type": "module",
   "packageManager": "pnpm@12.26.0",
   "engines": {
-    "node": ">=24"
+    "node": ">=24 <27"
   },
   "scripts": {
+    "setup": "npx -y pnpm@12.26.0 install && nx run-many -t build",
     "build": "nx run-many -t build",
     "typecheck": "nx run-many -t typecheck",
     "test": "nx run-many -t test",
+    "check": "nx run-many -t typecheck test",
+    "e2e": "nx run e2e:e2e",
+    "start": "nx run-many -t start --projects=@weather-sdui/bff,@weather-sdui/web,@weather-sdui/studio --parallel=3 --outputStyle=stream",
+    "start:bff": "nx run @weather-sdui/bff:start",
+    "start:web": "nx run @weather-sdui/web:start",
+    "start:studio": "nx run @weather-sdui/studio:start",
     "dev": "nx run-many -t dev --parallel=10 --outputStyle=stream",
-    "e2e": "nx run e2e:e2e"
+    "reset:local": "node -e \"require('node:fs').rmSync('.data',{recursive:true,force:true});console.log('Removed .data: the next start loads the starting layouts')\"",
+    "docker:up": "docker compose up -d --build",
+    "docker:tools": "docker compose --profile tools up -d --build",
+    "docker:down": "docker compose --profile tools down",
+    "docker:reset": "docker compose --profile tools down -v",
+    "docker:logs": "docker compose logs -f bff",
+    "docker:cli:up": "bash scripts/docker-up.sh",
+    "docker:cli:tools": "bash scripts/docker-up.sh --tools",
+    "docker:cli:down": "bash scripts/docker-down.sh",
+    "docker:cli:reset": "bash scripts/docker-down.sh --reset"
   },
   "devDependencies": {
     "nx": "catalog:",

@@ -7,8 +7,11 @@ packages:
 # Every external version lives here, so the workspace has exactly one of each.
 catalog:
   "@apollo/server": 5.5.4
+  "@aws-sdk/client-dynamodb": 3.1188.0
+  "@aws-sdk/lib-dynamodb": 3.1188.0
   "@apollo/subgraph": 2.17.0
   "@codemirror/lang-json": 6.0.2
+  "@codemirror/lint": 6.9.8
   "@hono/node-server": 2.1.11
   "@json-render/core": 0.23.2
   "@json-render/react": 0.23.2
@@ -17,6 +20,8 @@ catalog:
   "@types/node": 26.6.4
   "@types/react": 19.3.3
   "@types/react-dom": 19.3.0
+  codemirror: 6.0.2
+  diff: 9.0.0
   graphql: 16.11.0
   hono: 4.13.24
   jsdom: 31.0.1
@@ -37,3 +42,20 @@ allowBuilds:
   nx: true
   # Apollo usage reporting; its install script is not needed here.
   "@apollo/protobufjs": false
+
+minimumReleaseAgeExclude:
+  - "@aws-sdk/client-dynamodb@3.1188.0"
+  - "@aws-sdk/core@3.981.4"
+  - "@aws-sdk/credential-provider-env@3.972.88"
+  - "@aws-sdk/credential-provider-http@3.972.91"
+  - "@aws-sdk/credential-provider-ini@3.973.35"
+  - "@aws-sdk/credential-provider-login@3.972.96"
+  - "@aws-sdk/credential-provider-node@3.972.102"
+  - "@aws-sdk/credential-provider-process@3.972.88"
+  - "@aws-sdk/credential-provider-sso@3.973.32"
+  - "@aws-sdk/credential-provider-web-identity@3.972.94"
+  - "@aws-sdk/dynamodb-codec@3.973.64"
+  - "@aws-sdk/lib-dynamodb@3.1188.0"
+  - "@aws-sdk/nested-clients@3.998.7"
+  - "@aws-sdk/token-providers@3.1188.0"
+  - "@aws-sdk/xml-builder@3.972.45"

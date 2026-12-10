@@ -1,0 +1,32 @@
+{
+  "name": "@weather-sdui/studio",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The screen studio: edit stored layouts as JSON, preview them with real data, save versions, publish and roll back.",
+  "scripts": {
+    "build": "next build",
+    "dev": "node --env-file-if-exists=../../.env node_modules/next/dist/bin/next dev -p 3300",
+    "start": "node --env-file-if-exists=../../.env node_modules/next/dist/bin/next start -p 3300",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@codemirror/lang-json": "catalog:",
+    "@codemirror/lint": "catalog:",
+    "@weather-sdui/design-tokens": "workspace:*",
+    "@weather-sdui/sdui-contract": "workspace:*",
+    "@weather-sdui/sdui-renderer-core": "workspace:*",
+    "@weather-sdui/ui-web": "workspace:*",
+    "codemirror": "catalog:",
+    "diff": "catalog:",
+    "next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "typescript": "catalog:"
+  }
+}

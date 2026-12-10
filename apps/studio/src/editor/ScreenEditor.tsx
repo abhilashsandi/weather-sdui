@@ -1,0 +1,230 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { adminFromBrowser, pretty, PROPOSE, PUBLISH, SAVE_DRAFT, SCREEN_PAGE, type AssistantStatus, type AuditEntry, type Proposal, type ScreenSummary, type ScreenVersion } from '../admin';
+import { AssistantBox } from './AssistantBox';
+import { ChangeLog } from './ChangeLog';
+import { DiffView } from './DiffView';
+import { LayoutPane } from './LayoutPane';
+import { PreviewPane } from './PreviewPane';
+import { StatusLine, type Status } from './StatusLine';
+import { usePreview, type Parsed } from './usePreview';
+import { VersionsTable } from './VersionsTable';
+
+export interface PageData {
+  assistant: AssistantStatus;
+  summary: ScreenSummary;
+  versions: ScreenVersion[];
+  audit: AuditEntry[];
+}
+
+const NAME_KEY = 'studio-editor-name';
+
+/**
+ * The editor for one screen: the layout JSON beside the app's real renderer filled with live
+ * data, then versions, a comparison and the change log. This file holds the state and the
+ * admin calls; the parts it draws are in this folder.
+ */
+export function ScreenEditor({ initial }: { initial: PageData }) {
+  const screenId = initial.summary.screenId;
+  const [data, setData] = useState(initial);
+  const [text, setText] = useState(() => pretty(initial.versions[0]?.template ?? {}));
+  // The newest version when the text was loaded; a save checks that nobody saved since.
+  const [base, setBase] = useState(initial.summary.latestVersion);
+  const [openVersion, setOpenVersion] = useState(initial.versions[0]?.version ?? 1);
+  const [note, setNote] = useState('');
+  const [name, setName] = useState('');
+  const [city, setCity] = useState('Dallas');
+  const [status, setStatus] = useState<Status>();
+  const [busy, setBusy] = useState(false);
+  // What the comparison shows: a version or the editor against live, or the editor before and after a proposal.
+  const [compare, setCompare] = useState<{ label: string; text: string; before?: { label: string; text: string } } | undefined>();
+  const [asking, setAsking] = useState(false);
+
+  useEffect(() => setName(localStorage.getItem(NAME_KEY) ?? ''), []);
+  const editor = name.trim() || 'studio user';
+
+  const live = data.versions.find((v) => v.live);
+  const liveText = useMemo(() => pretty(live?.template ?? {}), [live]);
+  const parsed = useMemo<Parsed>(() => {
+    try {
+      return { value: JSON.parse(text) as unknown };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'The JSON cannot be read.' };
+    }
+  }, [text]);
+  const preview = usePreview(parsed, city, editor);
+  const dirty = text !== pretty(data.versions.find((v) => v.version === openVersion)?.template ?? {});
+  const canSave = !busy && !('error' in parsed) && preview.problems.length === 0 && !preview.checking;
+
+  async function reload() {
+    const fresh = await adminFromBrowser<{ assistant: AssistantStatus; screen: ScreenSummary; versions: ScreenVersion[]; audit: AuditEntry[] }>(SCREEN_PAGE, { id: screenId }, editor);
+    const next = { assistant: fresh.assistant, summary: fresh.screen, versions: fresh.versions, audit: fresh.audit };
+    setData(next);
+    return next;
+  }
+
+  async function run(work: () => Promise<void>) {
+    setBusy(true);
+    try {
+      await work();
+    } catch (error) {
+      setStatus({ tone: 'danger', text: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const save = () =>
+    run(async () => {
+      if ('error' in parsed) throw new Error('Fix the JSON before saving.');
+      const { saveDraft } = await adminFromBrowser<{ saveDraft: { version: ScreenVersion | null; problems: string[]; conflict: boolean } }>(
+        SAVE_DRAFT,
+        { id: screenId, t: parsed.value, base, note },
+        editor,
+      );
+      if (saveDraft.conflict) {
+        setStatus({ tone: 'danger', text: 'Someone saved a newer version while you were editing. Reload to see it; your text stays in the editor.', action: { label: 'Reload versions', run: reloadNewest } });
+        return;
+      }
+      if (!saveDraft.version) {
+        setStatus({ tone: 'danger', text: `Not saved. Fix these first: ${saveDraft.problems.join('; ')}` });
+        return;
+      }
+      const next = await reload();
+      setBase(next.summary.latestVersion);
+      setOpenVersion(saveDraft.version.version);
+      setText(pretty(saveDraft.version.template));
+      setNote('');
+      setStatus({ tone: 'success', text: `Saved version ${saveDraft.version.version} as a draft. The app still shows version ${next.summary.liveVersion}.` });
+    });
+
+  const publish = (version: number) =>
+    run(async () => {
+      const rollback = version < (live?.version ?? 0);
+      await adminFromBrowser(PUBLISH, { id: screenId, v: version, note: rollback ? 'Rolled back' : '' }, editor);
+      await reload();
+      setStatus({ tone: 'success', text: rollback ? `Rolled back. The app now shows version ${version}.` : `Published. The app now shows version ${version}.` });
+    });
+
+  const reloadNewest = () =>
+    run(async () => {
+      const next = await reload();
+      setBase(next.summary.latestVersion);
+      setStatus({ tone: 'info', text: `Version ${next.summary.latestVersion} is the newest. Your text is still in the editor; save again to make version ${next.summary.latestVersion + 1}.` });
+    });
+
+  async function propose(instruction: string) {
+    if ('error' in parsed) return;
+    const before = text;
+    setAsking(true);
+    setStatus({ tone: 'info', text: 'Asking Gemini…' });
+    try {
+      const { proposeChange: proposal } = await adminFromBrowser<{ proposeChange: Proposal }>(PROPOSE, { id: screenId, t: parsed.value, instruction }, editor);
+      if (proposal.problems.length > 0) {
+        setStatus({ tone: 'danger', text: `Gemini's proposal was refused by the contract check, so the editor is unchanged: ${proposal.problems.slice(0, 3).join('; ')}` });
+      } else if (proposal.operations.length === 0) {
+        setStatus({ tone: 'info', text: `Gemini made no change: ${proposal.summary}` });
+      } else {
+        const after = pretty(proposal.template);
+        setText(after);
+        setCompare({ label: `Gemini's proposal`, text: after, before: { label: 'Before', text: before } });
+        setNote(`Gemini: ${instruction}`.slice(0, 200));
+        setStatus({
+          tone: 'success',
+          text: `${proposal.summary} (${proposal.operations.length} ${proposal.operations.length === 1 ? 'edit' : 'edits'} by ${proposal.model}). Check the preview and the comparison, then save it as a draft.`,
+          action: {
+            label: 'Undo',
+            run: () => {
+              setText(before);
+              setCompare(undefined);
+              setNote('');
+              setStatus({ tone: 'info', text: 'Gemini\'s change was undone.' });
+            },
+          },
+        });
+      }
+    } catch (error) {
+      setStatus({ tone: 'danger', text: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  const open = (version: ScreenVersion) => {
+    setText(pretty(version.template));
+    setOpenVersion(version.version);
+    setStatus({ tone: 'info', text: `Opened version ${version.version}. Saving creates a new version from it.` });
+  };
+
+  return (
+    <>
+      <div className="editor-head">
+        <div>
+          <h1 className="studio-title">{screenId}</h1>
+          <p className="studio-muted">
+            Live: version {data.summary.liveVersion} · Newest: version {data.summary.latestVersion} · Editing a copy of version {openVersion}
+            {dirty && ' (changed)'}
+          </p>
+        </div>
+        <label className="studio-field">
+          Your name, for the history
+          <input
+            value={name}
+            maxLength={60}
+            placeholder="studio user"
+            onChange={(event) => {
+              setName(event.target.value);
+              localStorage.setItem(NAME_KEY, event.target.value);
+            }}
+          />
+        </label>
+      </div>
+
+      <AssistantBox status={data.assistant} busy={asking || busy} ready={!('error' in parsed)} onPropose={propose} />
+
+      <StatusLine status={status} />
+
+      <div className="editor-grid">
+        <LayoutPane
+          text={text}
+          onText={setText}
+          note={note}
+          onNote={setNote}
+          problems={preview.problems}
+          canSave={canSave}
+          onSave={save}
+          onCompare={() => setCompare({ label: 'Editor', text })}
+        />
+        <PreviewPane preview={preview} city={city} onCity={setCity} onNotice={(message) => setStatus({ tone: 'info', text: message })} />
+      </div>
+
+      {compare && (
+        <section aria-labelledby="compare-heading" className="studio-section">
+          <div className="section-head">
+            <h2 id="compare-heading">{compare.before ? `${compare.label} compared with the editor before it` : `${compare.label} compared with live (version ${data.summary.liveVersion})`}</h2>
+            <button type="button" className="link-button" onClick={() => setCompare(undefined)}>
+              Close
+            </button>
+          </div>
+          <DiffView
+            before={compare.before?.text ?? liveText}
+            after={compare.label === 'Editor' ? text : compare.text}
+            beforeLabel={compare.before?.label ?? `Live, version ${data.summary.liveVersion}`}
+            afterLabel={compare.label}
+          />
+        </section>
+      )}
+
+      <VersionsTable
+        versions={data.versions}
+        liveVersion={data.summary.liveVersion}
+        busy={busy}
+        onOpen={open}
+        onCompare={(version) => setCompare({ label: `Version ${version.version}`, text: pretty(version.template) })}
+        onPublish={publish}
+      />
+      <ChangeLog entries={data.audit} />
+    </>
+  );
+}

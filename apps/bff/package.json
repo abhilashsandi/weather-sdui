@@ -8,19 +8,24 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "dev": "node --watch dist/server.js",
-    "start": "node dist/server.js"
+    "dev": "node --watch --env-file-if-exists=../../.env dist/server.js",
+    "start": "node --env-file-if-exists=../../.env dist/server.js"
   },
   "dependencies": {
     "@apollo/server": "catalog:",
     "@apollo/subgraph": "catalog:",
+    "@hono/node-server": "catalog:",
+    "@weather-sdui/screen-registry": "workspace:*",
     "@weather-sdui/sdui-contract": "workspace:*",
     "@weather-sdui/weather": "workspace:*",
-    "@hono/node-server": "catalog:",
     "graphql": "catalog:",
     "hono": "catalog:",
     "pino": "catalog:",
     "zod": "catalog:"
   },
-  "devDependencies": { "@types/node": "catalog:", "typescript": "catalog:", "vitest": "catalog:" }
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
 }

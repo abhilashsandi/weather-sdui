@@ -1,0 +1,22 @@
+{
+  "name": "@weather-sdui/screen-registry",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Where screen layouts live: versions, the live pointer and an audit log, in DynamoDB (or in memory for tests and dev).",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "catalog:",
+    "@aws-sdk/lib-dynamodb": "catalog:",
+    "@weather-sdui/sdui-contract": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": { "@types/node": "catalog:", "typescript": "catalog:", "vitest": "catalog:" }
+}

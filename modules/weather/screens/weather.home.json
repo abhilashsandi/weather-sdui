@@ -1,6 +1,6 @@
 {
   "screenId": "weather.home",
-  "rev": "weather-home-1",
+  "rev": "weather-home-2",
   "maxAgeSec": 600,
   "spec": {
     "root": "page",
@@ -14,7 +14,7 @@
       "page": {
         "type": "Stack",
         "props": { "gap": "lg" },
-        "children": ["hero", "controls", "notice", "now", "forecast"]
+        "children": ["hero", "controls", "notice", "now", "forecast", "hourly"]
       },
       "hero": {
         "type": "Hero",
@@ -145,6 +145,15 @@
           "summary": { "$state": "/weather/days/2/summary" },
           "rainChance": { "$state": "/weather/days/2/rain" }
         }
+      },
+      "hourly": {
+        "type": "HourlyChart",
+        "props": {
+          "title": "Today, hour by hour",
+          "unit": { "$state": "/weather/unit" },
+          "hours": { "$state": "/weather/hourly" }
+        },
+        "visible": { "$state": "/status", "eq": "ok" }
       }
     }
   }

@@ -1,12 +1,10 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { createMemoryRegistry, seedFromFiles } from '@weather-sdui/screen-registry';
 import { Screen } from '@weather-sdui/sdui-contract';
 import { createWeatherSource, screensDir, weatherModule } from '@weather-sdui/weather/bff';
 import pino from 'pino';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.js';
-import { createFileScreenStore } from './screen-store.js';
 
 const fixture = readFileSync(new URL('../../../modules/weather/src/bff/adapters/wttr/fixtures/dallas.json', import.meta.url), 'utf8');
 
@@ -18,12 +16,17 @@ const fakeFetch: typeof fetch = async (input) => {
   return new Response(fixture, { status: 200 });
 };
 
-async function setup(options: { dirs?: string[]; rateLimit?: number; production?: boolean } = {}) {
+const ADMIN_TOKEN = 'test-admin-token-0123456789';
+
+async function setup(options: { rateLimit?: number; production?: boolean; adminToken?: string; assistant?: Parameters<typeof createApp>[0]['assistant'] } = {}) {
   const source = createWeatherSource({ fetch: fakeFetch });
   const module = { ...weatherModule, context: () => ({ source }) };
+  const registry = createMemoryRegistry();
+  await seedFromFiles(registry, [screensDir]);
   const { app } = await createApp({
     modules: [module],
-    store: createFileScreenStore(options.dirs ?? [screensDir]),
+    registry,
+    adminToken: ADMIN_TOKEN,
     logger: pino({ level: 'silent' }),
     ...options,
   });
@@ -35,7 +38,15 @@ async function setup(options: { dirs?: string[]; rateLimit?: number; production?
     });
     return { status: response.status, body: (await response.json()) as { data?: Record<string, any>; errors?: { message: string; extensions?: { code?: string } }[] }, response };
   };
-  return { app, gql };
+  const admin = async (query: string, variables: object = {}, headers: Record<string, string> = { authorization: `Bearer ${ADMIN_TOKEN}`, 'x-editor': 'Ana' }) => {
+    const response = await app.request('/admin/graphql', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify({ query, variables }),
+    });
+    return { status: response.status, body: (await response.json()) as { data?: Record<string, any>; errors?: { message: string; extensions?: { code?: string } }[] } };
+  };
+  return { app, gql, admin, registry };
 }
 
 const SCREEN = 'query($params: JSON) { screen(id: "weather.home", params: $params) { schemaVersion screenId rev maxAgeSec source params spec } }';
@@ -62,7 +73,7 @@ describe('BFF host', () => {
     const { gql } = await setup();
     const { body } = await gql(SCREEN, { params: { city: 'Dallas' } });
     const screen = Screen.parse(body.data?.screen);
-    expect(screen).toMatchObject({ screenId: 'weather.home', rev: 'weather-home-1', params: { city: 'Dallas', units: 'F' } });
+    expect(screen).toMatchObject({ screenId: 'weather.home', rev: 'weather.home@v1', params: { city: 'Dallas', units: 'F' } });
     expect(screen.spec.state).toMatchObject({ status: 'ok', weather: { place: 'Dallas, Texas', temperature: '62°F' } });
     expect(Object.keys(screen.spec.elements)).toContain('forecast-grid');
   });
@@ -110,13 +121,93 @@ describe('BFF host', () => {
     expect((await gql('{ __schema { types { name } } }')).body.errors?.[0]?.message).toMatch(/introspection/i);
   });
 
-  it('shows an edited layout on the next request, without a restart', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'screens-'));
-    const layout = JSON.parse(readFileSync(join(screensDir, 'weather.home.json'), 'utf8'));
-    writeFileSync(join(dir, 'weather.home.json'), JSON.stringify(layout));
-    const { gql } = await setup({ dirs: [dir] });
-    expect((await gql(SCREEN)).body.data?.screen.rev).toBe('weather-home-1');
-    writeFileSync(join(dir, 'weather.home.json'), JSON.stringify({ ...layout, rev: 'weather-home-2' }));
-    expect((await gql(SCREEN)).body.data?.screen.rev).toBe('weather-home-2');
+  it('serves the live layout from the registry, and a published edit on the next request', async () => {
+    const { gql, admin } = await setup();
+    expect((await gql(SCREEN)).body.data?.screen.rev).toBe('weather.home@v1');
+
+    const { body: loaded } = await admin('{ versions(screenId: "weather.home") { version live template } }');
+    const template = loaded.data?.versions[0].template;
+    template.spec.elements.page.children = ['hero', 'controls', 'notice', 'forecast', 'now'];
+    const { body: saved } = await admin(
+      'mutation($t: JSON!) { saveDraft(screenId: "weather.home", template: $t, baseVersion: 1, note: "Forecast first") { version { version live createdBy } problems conflict } }',
+      { t: template },
+    );
+    expect(saved.data?.saveDraft).toEqual({ version: { version: 2, live: false, createdBy: 'Ana' }, problems: [], conflict: false });
+    // A draft does not change the app.
+    expect((await gql(SCREEN)).body.data?.screen.rev).toBe('weather.home@v1');
+
+    await admin('mutation { publish(screenId: "weather.home", version: 2) { liveVersion } }');
+    const live = (await gql(SCREEN)).body.data?.screen;
+    expect(live.rev).toBe('weather.home@v2');
+    expect(live.spec.elements.page.children).toEqual(['hero', 'controls', 'notice', 'forecast', 'now']);
+
+    // Rolling back is publishing the older version.
+    await admin('mutation { publish(screenId: "weather.home", version: 1, note: "Roll back") { liveVersion } }');
+    expect((await gql(SCREEN)).body.data?.screen.rev).toBe('weather.home@v1');
+    const { body: history } = await admin('{ audit(screenId: "weather.home") { action version by note } }');
+    expect(history.data?.audit.map((a: any) => `${a.action} v${a.version} ${a.by}`)).toEqual(['publish v1 Ana', 'publish v2 Ana', 'save v2 Ana', 'seed v1 seed']);
+  });
+
+  it('checks layouts in the admin API: problems, conflicts and previews with real data', async () => {
+    const { admin } = await setup();
+    const { body } = await admin('{ version(screenId: "weather.home", version: 1) { template } }');
+    const good = body.data?.version.template;
+    const bad = structuredClone(good);
+    bad.spec.elements.hero.type = 'Marquee';
+
+    const invalid = await admin('mutation($t: JSON!) { saveDraft(screenId: "weather.home", template: $t, baseVersion: 1) { version { version } problems conflict } }', { t: bad });
+    expect(invalid.body.data?.saveDraft.version).toBeNull();
+    expect(invalid.body.data?.saveDraft.problems.join(' ')).toMatch(/hero/);
+
+    await admin('mutation($t: JSON!) { saveDraft(screenId: "weather.home", template: $t, baseVersion: 1) { problems } }', { t: good });
+    const stale = await admin('mutation($t: JSON!) { saveDraft(screenId: "weather.home", template: $t, baseVersion: 1) { version { version } conflict } }', { t: good });
+    expect(stale.body.data?.saveDraft).toEqual({ version: null, conflict: true });
+
+    const preview = await admin('query($t: JSON!) { preview(template: $t, params: { city: "Dallas" }) { screen problems } }', { t: good });
+    expect(preview.body.data?.preview.problems).toEqual([]);
+    expect(preview.body.data?.preview.screen.spec.state).toMatchObject({ status: 'ok', weather: { place: 'Dallas, Texas' } });
+    expect((await admin('query($t: JSON!) { preview(template: $t) { screen problems } }', { t: bad })).body.data?.preview.screen).toBeNull();
+  });
+
+  it('proposes a change with Gemini, checked but not saved, and says when AI edits are off', async () => {
+    const generate = vi.fn(async (prompt: string) => {
+      void prompt;
+      return {
+        text: JSON.stringify({
+          summary: 'Moved the forecast above Right now.',
+          operations: [{ op: 'replace', path: '/spec/elements/page/children', valueJson: JSON.stringify(['hero', 'controls', 'notice', 'forecast', 'now', 'hourly']) }],
+        }),
+        model: 'fake-gemini',
+      };
+    });
+    const { admin, registry } = await setup({ assistant: { model: { generate }, models: ['fake-gemini'], perMinute: 2 } });
+    const template = (await registry.live('weather.home'))!.template;
+    const ask = () =>
+      admin('mutation($t: JSON!) { proposeChange(screenId: "weather.home", template: $t, instruction: "Move the forecast above Right now") { template summary problems model operations } }', { t: template });
+
+    const { body } = await ask();
+    expect(body.data?.proposeChange).toMatchObject({ summary: 'Moved the forecast above Right now.', problems: [], model: 'fake-gemini' });
+    expect(body.data?.proposeChange.template.spec.elements.page.children).toEqual(['hero', 'controls', 'notice', 'forecast', 'now', 'hourly']);
+    // The prompt names the data paths, from the screen filled with real data, but not their values.
+    expect(generate.mock.calls[0]![0]).toContain('/weather/temperature');
+    expect(generate.mock.calls[0]![0]).not.toContain('62°F');
+    // Nothing was saved.
+    expect((await registry.summary('weather.home'))?.latestVersion).toBe(1);
+    expect((await admin('{ assistant { enabled models } }')).body.data?.assistant).toEqual({ enabled: true, models: ['fake-gemini'] });
+
+    await ask();
+    expect((await ask()).body.errors?.[0]?.extensions?.code).toBe('RATE_LIMITED');
+
+    const off = await setup();
+    expect((await off.admin('{ assistant { enabled } }')).body.data?.assistant.enabled).toBe(false);
+    expect((await off.admin('mutation { proposeChange(screenId: "weather.home", template: {}, instruction: "Move it") { summary } }')).body.errors?.[0]?.extensions?.code).toBe('ASSISTANT_OFF');
+  });
+
+  it('keeps the admin API closed without the admin token, and off when there is none', async () => {
+    const { admin } = await setup();
+    expect((await admin('{ screens { screenId } }', {}, {})).status).toBe(401);
+    expect((await admin('{ screens { screenId } }', {}, { authorization: 'Bearer wrong-token-0123456789x' })).status).toBe(401);
+    const off = await setup({ adminToken: undefined });
+    expect((await off.admin('{ screens { screenId } }')).status).toBe(404);
   });
 });

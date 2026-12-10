@@ -7,5 +7,5 @@ import { screensDir as weatherScreens, weatherModule } from '@weather-sdui/weath
  */
 export const modules: BffModule[] = [weatherModule];
 
-/** Where each module's stored screen layouts are, for the file-based screen store. */
+/** Where each module keeps its starting layouts, loaded into the screen registry once. */
 export const screenDirs: string[] = [weatherScreens];

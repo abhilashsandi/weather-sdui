@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { missingState, Screen, ScreenTemplate, type BffContext } from '@weather-sdui/sdui-contract';
+import { HourPoints, missingState, Screen, ScreenTemplate, type BffContext } from '@weather-sdui/sdui-contract';
 import { describe, expect, it, vi } from 'vitest';
 import { fetchWeather } from './adapters/wttr/client.js';
 import { weatherHome } from './screen-data.js';
@@ -99,6 +99,16 @@ describe('weather.home', () => {
     expect(Screen.safeParse(screen).success).toBe(true);
     expect(missingState(screen.spec)).toEqual([]);
     expect(screen.spec.state).toMatchObject({ status: 'ok', form: { city: 'Dallas' }, weather: { place: 'Dallas, Texas', temperature: '62°F' } });
+  });
+
+  it('puts the hourly points in state as numbers, in the chosen unit, for the chart', async () => {
+    const f = (await filled({ city: 'Dallas', units: 'F' })).spec.state as { weather: { unit: string; hourly: { time: string; temperature: number }[] } };
+    expect(f.weather.unit).toBe('°F');
+    expect(f.weather.hourly).toHaveLength(8);
+    expect(HourPoints.safeParse(f.weather.hourly).success).toBe(true);
+    const c = (await filled({ city: 'Dallas', units: 'C' })).spec.state as typeof f;
+    expect(c.weather.unit).toBe('°C');
+    expect(c.weather.hourly[0]!.temperature).toBeLessThan(f.weather.hourly[0]!.temperature);
   });
 
   it('heads the page with the city as asked for, and names a different station in the small print', async () => {

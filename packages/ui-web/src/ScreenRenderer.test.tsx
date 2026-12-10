@@ -58,3 +58,27 @@ describe('ScreenRenderer', () => {
     expect(telemetry).toHaveBeenCalledWith(expect.objectContaining({ type: 'node_unsupported', nodeId: 'gone' }));
   });
 });
+
+describe('HourlyChart', () => {
+  const chartSpec = (hours: unknown) => ({
+    root: 'chart',
+    state: { weather: { unit: '°F', hourly: hours } },
+    elements: { chart: { type: 'HourlyChart', props: { title: 'Today, hour by hour', unit: { $state: '/weather/unit' }, hours: { $state: '/weather/hourly' } } } },
+  });
+
+  it('draws the points from state, with a table of the same numbers', () => {
+    const hours = [
+      { time: '09:00', temperature: 50, rainChance: 0, description: 'Sunny' },
+      { time: '15:00', temperature: 61.4, rainChance: 10, description: 'Cloudy' },
+    ];
+    render(<ScreenRenderer spec={chartSpec(hours)} app={app()} />);
+    expect(screen.getByRole('heading', { name: 'Today, hour by hour' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Temperature today, from 50 to 61 °F' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: '61°F' })).toBeTruthy();
+  });
+
+  it('draws nothing when the points in state are not valid', () => {
+    const { container } = render(<ScreenRenderer spec={chartSpec([{ time: '09:00', temperature: 'hot' }])} app={app()} />);
+    expect(container.querySelector('.ui-hourly')).toBeNull();
+  });
+});

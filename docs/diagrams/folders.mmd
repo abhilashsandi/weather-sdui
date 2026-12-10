@@ -2,20 +2,24 @@ flowchart LR
   subgraph apps
     web["apps/web<br/>Next.js shell"]
     bff["apps/bff<br/>Hono + Apollo host"]
+    studio["apps/studio<br/>layout editor"]
   end
   subgraph packages ["packages: no business logic"]
     tokens["design-tokens"]
     contract["sdui-contract<br/>json-render catalog, Zod"]
     core["sdui-renderer-core<br/>check screens, run actions"]
     ui["ui-web<br/>components, registry, renderer"]
+    registry["screen-registry<br/>DynamoDB, file or memory"]
   end
   subgraph modules
-    weather["modules/weather<br/>adapter, GraphQL, screens, widget"]
+    weather["modules/weather<br/>adapter, GraphQL, starting layout"]
   end
   web --> ui
   web --> weather
   bff --> weather
   bff --> contract
+  bff --> registry --> contract
+  studio --> ui
   weather --> contract
   weather --> ui
   ui --> core --> contract --> tokens

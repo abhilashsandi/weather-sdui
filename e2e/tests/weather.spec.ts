@@ -15,9 +15,17 @@ test('the page is rendered on the server from the stored layout and the weather 
 
 test('buttons call the BFF, which answers with a new screen', async ({ page }) => {
   await page.goto('/weather');
+  const calls: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/graphql')) calls.push(request.postDataJSON()?.query ?? '');
+  });
   await field(page).fill('Austin');
   await button(page, 'Show weather').click();
   await expect(page.getByRole('heading', { name: 'Austin, Texas' })).toBeVisible();
+  // One call: the mutation's new screen carries the hourly chart too, so nothing else is asked.
+  await expect(page.getByRole('img', { name: /Temperature today/ })).toBeVisible();
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toContain('changeCity');
   await expect(page.getByText('Showing Austin')).toBeVisible();
   await expect(page).toHaveURL(/city=Austin/);
   await expect(page.getByText('Last call from the browser: POST /api/graphql changeCity, status 200')).toBeVisible();

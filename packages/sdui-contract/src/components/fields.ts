@@ -1,0 +1,18 @@
+import { z } from 'zod';
+import { textOrState } from '../state.js';
+
+/** Text written in the layout itself, such as a button label. */
+export const Fixed = z.string().min(1).max(200);
+
+/** Display text: fixed, or read from the screen's state with `{ "$state": "/path" }`. */
+export const Words = textOrState(Fixed);
+
+/** What each component file exports: its props, a description, and whether it holds children. */
+export interface ComponentDefinition<P extends z.ZodType = z.ZodType> {
+  props: P;
+  description: string;
+  /** Containers take children in json-render's default slot. */
+  container?: true;
+}
+
+export const defineComponent = <P extends z.ZodType>(definition: ComponentDefinition<P>) => definition;

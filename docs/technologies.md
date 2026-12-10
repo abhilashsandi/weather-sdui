@@ -17,10 +17,10 @@ Hono  ── session, rate limit, routing, /health
   │  hands /graphql over
   ▼
 Apollo Server  ── runs GraphQL; schema built as a Federation subgraph
-  │  calls resolvers and screen data
-  ▼
-Weather module  ── Zod checks, cache
-  │  HTTP
+  │  calls resolvers and screen data          live layout ──▶ screen registry (DynamoDB)
+  ▼                                                                   ▲
+Weather module  ── Zod checks, cache                                  │ save, publish
+  │  HTTP                                    Studio (Next.js) ──▶ /admin/graphql
   ▼
 wttr.in
 ```
@@ -57,8 +57,8 @@ It has three parts, all used here:
 
 | Part | What it is | Here |
 | --- | --- | --- |
-| Catalog | The components and actions a spec may use, with Zod schemas | `defineCatalog` in `packages/sdui-contract/src/catalog.ts` |
-| Registry | The React component for each catalog type | `defineRegistry` in `packages/ui-web/src/registry.tsx` |
+| Catalog | The components and actions a spec may use, with Zod schemas | `defineCatalog` in `packages/sdui-contract/src/catalog.ts`, one file per component in `src/components/` |
+| Registry | The React component for each catalog type | `defineRegistry` in `packages/ui-web/src/registry.tsx`, one file per component in `src/components/` |
 | Renderer | Walks the spec and draws it | `JSONUIProvider` and `Renderer` in `packages/ui-web/src/ScreenRenderer.tsx` |
 
 While drawing, json-render:
@@ -77,7 +77,7 @@ Here it carries two kinds of data:
 
 - **Whole screens:** `screen(id, params)` returns a json-render spec as one `JSON` value.
   GraphQL types the screen's metadata; Zod checks the spec.
-- **Typed data:** `weather(city, units)` returns fields the hourly chart picks from. Its result is
+- **Typed data:** `weather(city, units)` returns fields that hand-built screens and agents pick from. Its result is
   a union, `WeatherReport | WeatherUnavailable`, so a failure is a typed answer, not an error.
 
 ### Apollo Server
@@ -143,10 +143,33 @@ builds them in that order, skipping anything unchanged.
 **Vitest** runs the unit tests: the contract, the renderer, the adapter, the BFF. **Playwright**
 drives a real browser through the website (`e2e/`), against a fake wttr.in.
 
+### DynamoDB
+
+The screen registry's database: a key-value and document store from AWS. Each saved layout is one
+item holding the layout as a JSON document. Transactions with conditions make a save fail when
+someone saved first. Locally it runs as DynamoDB Local in Docker; the BFF uses the AWS SDK
+(`@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb`), so pointing it at AWS needs only settings.
+See [registry-and-studio.md](registry-and-studio.md).
+
+### CodeMirror
+
+The text editor in the studio, with JSON highlighting, folding, and broken JSON underlined as you
+type (`codemirror`, `@codemirror/lang-json`, `@codemirror/lint`). The `diff` package compares two
+versions line by line.
+
+### Gemini
+
+Google's model, used by the studio to turn a request in words into a layout change. The BFF calls
+its REST API (`generateContent`) directly, without an SDK, with **structured output**: the request
+carries a JSON Schema made from a Zod schema (`z.toJSONSchema`), and Gemini's answer must match
+it. The answer is a list of **JSON Patch** operations, which the BFF applies and checks with the
+same Zod contract as everything else. See [registry-and-studio.md](registry-and-studio.md#ask-gemini).
+
 ### Docker
 
-Packs the built workspace into one image. `docker-compose.yml` runs it twice: as the BFF and as
-the website, on a private network where the website reaches the BFF as `http://bff:4200`.
+Packs the built workspace into one image. `docker-compose.yml` runs it three times, as the BFF,
+the website and the studio, next to DynamoDB Local, on a private network where the website and
+the studio reach the BFF as `http://bff:4200`.
 
 ## How they work together
 
@@ -164,7 +187,7 @@ Request ─▶ Hono
                  └─ handler ─▶ Apollo Server ─▶ resolvers
 ```
 
-There is no ready-made Hono adapter for Apollo Server, so `apps/bff/src/app.ts` uses Apollo's
+There is no ready-made Hono adapter for Apollo Server, so `apps/bff/src/http/graphql.ts` uses Apollo's
 documented integration API, in about 30 lines:
 
 1. **Request in.** Hono's request becomes Apollo's `HTTPGraphQLRequest`: method, headers (as
@@ -215,7 +238,7 @@ Next.js talks to the BFF in two ways:
 | When | Who calls | How |
 | --- | --- | --- |
 | Opening a page | The Next.js server | `fetch` to `BFF_URL/graphql`, inside the server component |
-| Pressing a button, or a widget loading data | The browser | `fetch('/api/graphql')`, which the route handler passes on to `BFF_URL/graphql` |
+| Pressing a button | The browser | `fetch('/api/graphql')`, which the route handler passes on to `BFF_URL/graphql` |
 
 The browser never needs the BFF's address, and needs no CORS, because it only talks to the
 website. The route handler reads `BFF_URL` at run time, so one build works locally and in Docker.
@@ -259,4 +282,4 @@ Pressing **Show weather** with "Austin" typed:
 8. The BFF merges the weather into the layout's `state`, checks the screen with **Zod**, and
    Apollo Server replies `{ screen, message: "Showing Austin" }`.
 9. The website shows the new screen through **json-render**, a toast with the message, and
-   updates the address. The hourly widget sees the new city and runs its own `weather` query.
+   updates the address. The hourly chart is part of that screen, so nothing else is asked.

@@ -1,0 +1,22 @@
+sequenceDiagram
+  autonumber
+  actor Editor
+  participant Studio as apps/studio
+  participant Admin as BFF /admin/graphql
+  participant Weather as Weather module
+  participant Gemini as Gemini API
+
+  Editor->>Studio: "Move the forecast above Right now"
+  Studio->>Admin: proposeChange(screenId, editor JSON, request)
+  Admin->>Weather: fill the live layout with real data
+  Weather-->>Admin: state, used only for its path names
+  Admin->>Gemini: rules, catalog as JSON Schema, layout, path names, request (key in a header)
+  Gemini-->>Admin: summary + JSON Patch operations (structured output)
+  Admin->>Admin: apply to a copy (only /spec), check against the contract
+  alt refused
+    Admin->>Gemini: same request, with the problems
+    Gemini-->>Admin: new operations
+  end
+  Admin-->>Studio: changed layout, edits, summary, problems
+  Studio-->>Editor: editor text, before/after comparison, preview, note filled in
+  Note over Editor,Studio: Nothing is saved. The editor saves a draft, then publishes.

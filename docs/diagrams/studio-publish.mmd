@@ -1,0 +1,33 @@
+sequenceDiagram
+  autonumber
+  actor Editor
+  participant Studio as apps/studio
+  participant Hono as BFF: Hono
+  participant Admin as /admin/graphql
+  participant Registry as Screen registry (DynamoDB)
+  participant App as apps/web
+
+  Editor->>Studio: Opens weather.home
+  Studio->>Hono: versions, audit (admin token added on the server)
+  Hono->>Admin: token checked
+  Admin->>Registry: read versions
+  Registry-->>Studio: layout JSON, newest version 1, live 1
+
+  Editor->>Studio: Moves "forecast" above "now" in the JSON
+  Studio->>Admin: preview(template, city)
+  Admin->>Admin: contract check, merge with live weather
+  Admin-->>Studio: filled screen, no problems
+  Studio-->>Editor: live preview with the app's renderer
+
+  Editor->>Studio: Save as draft
+  Studio->>Admin: saveDraft(template, baseVersion 1)
+  Admin->>Registry: transaction: META latest 1 to 2, put version 2, audit
+  Registry-->>Studio: version 2 saved (the app still shows version 1)
+
+  Editor->>Studio: Publish v2
+  Studio->>Admin: publish(version 2)
+  Admin->>Registry: liveVersion = 2, audit
+  Admin->>Admin: clear the cached layout
+  App->>Hono: screen(weather.home) on the next page load
+  Hono->>Registry: live layout: version 2
+  Note over Editor,App: Roll back = publish version 1. Nothing is ever deleted.
