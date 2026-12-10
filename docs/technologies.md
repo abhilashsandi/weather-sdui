@@ -1,0 +1,262 @@
+# Technologies and how they work together
+
+What each technology in this project does, why it is here, and how it connects to the others.
+For the layers and the folders, see [architecture.md](architecture.md). For the calls and the JSON
+at each step, see [calls-and-merge.md](calls-and-merge.md).
+
+## The whole picture
+
+```
+Browser
+  │  HTML, then clicks
+  ▼
+Next.js (React)  ── json-render draws screens with our React components
+  │  GraphQL over HTTP
+  ▼
+Hono  ── session, rate limit, routing, /health
+  │  hands /graphql over
+  ▼
+Apollo Server  ── runs GraphQL; schema built as a Federation subgraph
+  │  calls resolvers and screen data
+  ▼
+Weather module  ── Zod checks, cache
+  │  HTTP
+  ▼
+wttr.in
+```
+
+Zod runs through every layer. Nx and pnpm build and wire the parts. Docker runs them.
+
+## The technologies
+
+### TypeScript
+
+JavaScript with types. Every part of the project is written in it, so a mistake such as a
+missing prop or a wrong field name shows while building, not in front of a user.
+
+### Next.js and React
+
+**React** builds web pages from components. **Next.js** is a framework around React that
+renders pages on the server, handles routes and serves the site.
+
+Here:
+
+- `app/[...path]/page.tsx` is a **server component**. It runs only on the server, asks the BFF
+  for the screen, and sends finished HTML, so the page shows before any JavaScript runs.
+- `src/module-page.tsx` is a **client component** (`'use client'`). It is rendered to HTML on the
+  server too, then runs in the browser, where it handles clicks.
+- `app/api/graphql/route.ts` is a **route handler**: a small server endpoint inside Next.js that
+  passes the browser's GraphQL calls on to the BFF.
+
+### json-render (Vercel)
+
+A library that turns JSON into React components. Its JSON is a **spec**: `root`, a flat list of
+`elements` (each with `type`, `props`, `children`, `on`), and `state`.
+
+It has three parts, all used here:
+
+| Part | What it is | Here |
+| --- | --- | --- |
+| Catalog | The components and actions a spec may use, with Zod schemas | `defineCatalog` in `packages/sdui-contract/src/catalog.ts` |
+| Registry | The React component for each catalog type | `defineRegistry` in `packages/ui-web/src/registry.tsx` |
+| Renderer | Walks the spec and draws it | `JSONUIProvider` and `Renderer` in `packages/ui-web/src/ScreenRenderer.tsx` |
+
+While drawing, json-render:
+
+- fills in `{ "$state": "/weather/temperature" }` from the spec's `state`;
+- shows or hides elements by their `visible` condition;
+- keeps typed text in state through `{ "$bindState": "/form/city" }`;
+- runs an element's `on.press` action when a component calls `emit('press')`.
+
+### GraphQL
+
+A query language for APIs. The server publishes a **schema** of types, and each client asks for
+exactly the fields it wants. Reading uses a **query**, changing uses a **mutation**.
+
+Here it carries two kinds of data:
+
+- **Whole screens:** `screen(id, params)` returns a json-render spec as one `JSON` value.
+  GraphQL types the screen's metadata; Zod checks the spec.
+- **Typed data:** `weather(city, units)` returns fields the hourly chart picks from. Its result is
+  a union, `WeatherReport | WeatherUnavailable`, so a failure is a typed answer, not an error.
+
+### Apollo Server
+
+A GraphQL server: it reads a query, checks it against the schema, calls the **resolvers** (the
+functions that fetch each field), and builds the reply. It knows nothing about HTTP routing,
+cookies or health checks.
+
+### Apollo Federation (subgraph)
+
+Federation splits one big GraphQL API into **subgraphs** that different teams own, and **Apollo
+Router** joins them back into one graph for clients. An **entity** such as
+`City @key(fields: "id")` is a type other subgraphs can refer to by its key.
+
+Here the schema is already a Federation 2 subgraph (`buildSubgraphSchema` from
+`@apollo/subgraph`). It runs alone today; no router is needed until there is a second subgraph.
+
+### Hono
+
+A small, fast web framework built on the web's standard `Request` and `Response`. It handles HTTP:
+routes, middleware, cookies. It runs on Node.js, Bun, Deno or Cloudflare Workers.
+
+Here it does the gateway jobs from the architecture: a request id, the session cookie, the rate
+limit, `/health`, and routing `/graphql` to Apollo Server. On Node.js it runs through
+`@hono/node-server`.
+
+### Zod
+
+A library that describes the shape of data and checks real data against it. One Zod schema
+gives a TypeScript type, a check that never throws (`safeParse`), and readable error messages.
+
+| Where | What it checks |
+| --- | --- |
+| The wttr.in adapter | The reply has the fields we use. It turns wttr.in's numbers-as-text into numbers |
+| The contract | Each component's props and each action's params; the screen format |
+| json-render's catalog | The same Zod schemas, passed to `defineCatalog` |
+| The BFF | Every screen, before it is sent |
+| The website | Every screen and action again, before drawing or running |
+| Inputs | City names and units |
+
+### pino
+
+A fast logger that writes JSON lines. The BFF tags each line with the request id, so one
+request's lines can be found together.
+
+### wttr.in
+
+A free weather service. `https://wttr.in/Dallas?format=j1` returns the current weather, three days
+of forecast and three-hourly readings as JSON. It is the "external adapter" of this POC.
+
+### Nx and pnpm
+
+**pnpm** installs packages and links the workspace's own packages together, so `apps/bff` can
+import `@weather-sdui/weather` like any package. `pnpm-workspace.yaml` lists the folders and
+fixes every external version in one place.
+
+**Nx** runs tasks across the workspace in the right order and caches results.
+`nx run-many -t build` sees that the BFF uses the weather module, which uses the contract, and
+builds them in that order, skipping anything unchanged.
+
+### Vitest and Playwright
+
+**Vitest** runs the unit tests: the contract, the renderer, the adapter, the BFF. **Playwright**
+drives a real browser through the website (`e2e/`), against a fake wttr.in.
+
+### Docker
+
+Packs the built workspace into one image. `docker-compose.yml` runs it twice: as the BFF and as
+the website, on a private network where the website reaches the BFF as `http://bff:4200`.
+
+## How they work together
+
+### Hono and Apollo Server
+
+Hono receives every request. Apollo Server only ever sees GraphQL.
+
+```
+Request ─▶ Hono
+            ├─ request id middleware      adds X-Request-Id
+            ├─ session middleware         reads or sets the "sid" cookie
+            ├─ GET /health                answered by Hono alone
+            └─ /graphql
+                 ├─ rate-limit middleware  per session, 429 when over
+                 └─ handler ─▶ Apollo Server ─▶ resolvers
+```
+
+There is no ready-made Hono adapter for Apollo Server, so `apps/bff/src/app.ts` uses Apollo's
+documented integration API, in about 30 lines:
+
+1. **Request in.** Hono's request becomes Apollo's `HTTPGraphQLRequest`: method, headers (as
+   Apollo's `HeaderMap`), query string and the parsed JSON body.
+2. **Run.** `apollo.executeHTTPGraphQLRequest()` runs it. Its `context` function builds the
+   request's context from what Hono already worked out: request id, session, a logger, each
+   module's data access, and the screen builder.
+3. **Response out.** Apollo's status, headers and body become a standard `Response` for Hono.
+
+So each does one job. Anything HTTP stays in Hono, and every resolver gets a ready context.
+
+### Apollo Server and the modules
+
+At start-up the BFF builds one schema from several parts with `buildSubgraphSchema`:
+
+- the host's own types: `Screen`, `ActionReply`, `screen(id)`, the `JSON` scalar;
+- each module's types and resolvers, which extend `Query` and `Mutation`.
+
+The host imports modules from `apps/bff/src/modules.ts` and never names their types or
+resolvers. A new module adds its fields to the same graph.
+
+### Zod and json-render
+
+json-render's catalog is made of Zod schemas. `defineCatalog` takes our `componentProps` and
+`ACTION_PARAMS`, so the same definitions:
+
+- check screens in the BFF;
+- check screens again in the browser;
+- type each component in the registry (`defineRegistry` reads the catalog);
+- describe the catalog to an AI model through `catalog.prompt()`, if wanted later.
+
+### json-render and React
+
+`ScreenRenderer` wraps json-render's `Renderer` in a `JSONUIProvider` that holds three things:
+
+- **the registry:** our React components, by type;
+- **a state store:** made from the spec's `state`, read by `$state` and written by `$bindState`;
+- **the action handlers:** one function per action name, from `sdui-renderer-core`.
+
+When a button is pressed, the component calls `emit('press')`. json-render finds `on.press`,
+fills in `$state` values, and calls the handler. The handler checks the params with Zod, then
+calls the website: `runMutation` for `callMutation`, the router for `navigate`.
+
+### Next.js and the BFF
+
+Next.js talks to the BFF in two ways:
+
+| When | Who calls | How |
+| --- | --- | --- |
+| Opening a page | The Next.js server | `fetch` to `BFF_URL/graphql`, inside the server component |
+| Pressing a button, or a widget loading data | The browser | `fetch('/api/graphql')`, which the route handler passes on to `BFF_URL/graphql` |
+
+The browser never needs the BFF's address, and needs no CORS, because it only talks to the
+website. The route handler reads `BFF_URL` at run time, so one build works locally and in Docker.
+
+### Apollo Federation later
+
+When a second team owns a domain, Apollo Router goes between Hono and the subgraphs:
+
+```
+Browser ─▶ Next.js ─▶ Hono (edge) ─▶ Apollo Router ─▶ experience subgraph (screens)
+                                                   ├─▶ weather subgraph
+                                                   └─▶ other subgraphs
+```
+
+Hono keeps the gateway jobs. Each subgraph is still an Apollo Server, hosted the same way.
+
+### Nx, pnpm and TypeScript
+
+- pnpm links the workspace packages through `workspace:*`.
+- TypeScript compiles each package's `src` into `dist`.
+- Nx runs those builds in dependency order: tokens, then contract, then renderer core and
+  components, then the module, then the apps.
+
+## One request, end to end
+
+Pressing **Show weather** with "Austin" typed:
+
+1. **React** button → `emit('press')` → **json-render** reads `on.press`, puts `"Austin"` in place
+   of `{ "$state": "/form/city" }`.
+2. **sdui-renderer-core** checks the params with **Zod** and calls `runMutation('changeCity', …)`.
+3. The browser posts the `ChangeCity` mutation to `/api/graphql`. The **Next.js** route handler
+   passes it on to the BFF.
+4. **Hono** adds a request id, reads the session cookie, checks the rate limit, and hands
+   `/graphql` to **Apollo Server**.
+5. Apollo Server checks the mutation against the schema and the depth limit, and calls the weather
+   module's `changeCity` resolver.
+6. The resolver asks the BFF to build `weather.home`. The **screen store** loads the stored layout,
+   and the module's screen data asks the **weather source**.
+7. The source answers from its cache, or the adapter calls **wttr.in** and checks the reply with
+   **Zod**.
+8. The BFF merges the weather into the layout's `state`, checks the screen with **Zod**, and
+   Apollo Server replies `{ screen, message: "Showing Austin" }`.
+9. The website shows the new screen through **json-render**, a toast with the message, and
+   updates the address. The hourly widget sees the new city and runs its own `weather` query.

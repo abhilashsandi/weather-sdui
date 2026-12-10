@@ -63,7 +63,11 @@ service. Set `PW_CHANNEL` to `chrome`, or leave it out to use Playwright's own b
 | `packages/ui-web/src/registry.tsx` | The React components, registered with `defineRegistry` |
 | `modules/weather/src/web/HourlyChart.tsx` | A hand-built widget that asks GraphQL for its own data |
 
-[docs/architecture.md](docs/architecture.md) explains how it fits together, with diagrams.
+[docs/architecture.md](docs/architecture.md) explains how it fits together, with diagrams, and
+what every folder and file does ([Folder structure](docs/architecture.md#folder-structure)).
+[docs/technologies.md](docs/technologies.md) explains each technology and how they work together,
+such as Hono and Apollo Server. [docs/calls-and-merge.md](docs/calls-and-merge.md) follows real
+requests and shows, step by step, how the stored layout is merged with live weather data.
 
 ## Folders
 

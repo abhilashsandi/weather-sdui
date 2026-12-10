@@ -1,0 +1,362 @@
+# How calls are made, and how the layout is merged with live data
+
+This document follows real requests through the system and shows the JSON at each step. The
+weather values come from a real run, so yours will differ.
+
+For the layers and folders, see [architecture.md](architecture.md). For the technologies, see
+[technologies.md](technologies.md).
+
+## Who calls whom
+
+There are four kinds of call. All GraphQL goes through Hono to Apollo Server in the BFF.
+
+| # | When | From | To | What |
+| --- | --- | --- | --- | --- |
+| 1 | A page opens | Next.js server | BFF `/graphql` | `screen` query |
+| 2 | A button is pressed | Browser | Next.js `/api/graphql`, then BFF `/graphql` | A mutation, such as `changeCity` |
+| 3 | The hourly widget loads | Browser | Next.js `/api/graphql`, then BFF `/graphql` | `weather` query |
+| 4 | The BFF needs weather it has not cached | BFF | `https://wttr.in/<city>?format=j1` | Plain HTTP GET |
+
+```
+Page open:     Next.js server ───────────────────────────────▶ BFF ──▶ wttr.in
+Button/widget: Browser ──▶ Next.js /api/graphql ──(forward)──▶ BFF ──▶ wttr.in
+```
+
+The browser never calls the BFF or wttr.in itself. `apps/web/app/api/graphql/route.ts` passes
+browser calls on, and reads the BFF's address (`BFF_URL`) at run time.
+
+## Call 1: opening a page
+
+Opening `http://localhost:3200/weather?city=Dallas`:
+
+1. Next.js matches `/weather` in the weather module's `module.json`, which names the screen
+   `weather.home`.
+2. The query string becomes the screen's params: `{ "city": "Dallas" }`.
+3. The Next.js server (`apps/web/src/bff.ts`) posts this to `http://<BFF_URL>/graphql`:
+
+```json
+{
+  "query": "query Screen($id: ID!, $params: JSON) { screen(id: $id, params: $params) { schemaVersion screenId rev maxAgeSec source params spec } }",
+  "variables": { "id": "weather.home", "params": { "city": "Dallas" } }
+}
+```
+
+4. The BFF answers with the whole screen (shortened here; the merge section shows `spec` in full):
+
+```json
+{
+  "data": {
+    "screen": {
+      "schemaVersion": 1,
+      "screenId": "weather.home",
+      "rev": "weather-home-1",
+      "maxAgeSec": 600,
+      "source": "template",
+      "params": { "city": "Dallas", "units": "F" },
+      "spec": { "root": "page", "elements": { "...": "..." }, "state": { "...": "..." } }
+    }
+  }
+}
+```
+
+5. Next.js renders it to HTML with json-render and sends the page. In the browser, React takes
+   over the same screen, so the buttons work.
+
+`params` comes back filled in: `units` defaulted to `F`. The page keeps these params, and puts them
+in the address after every change, so a reload or a shared link shows the same thing.
+
+## Call 2: pressing a button
+
+The "Show in °C" button is stored like this in the layout:
+
+```json
+"to-celsius": {
+  "type": "Button",
+  "props": { "label": "Show in °C", "emphasis": "secondary" },
+  "visible": { "$state": "/query/units", "eq": "F" },
+  "on": {
+    "press": {
+      "action": "callMutation",
+      "params": {
+        "name": "changeUnits",
+        "variables": { "city": { "$state": "/query/city" }, "units": "C" }
+      }
+    }
+  }
+}
+```
+
+When it is pressed:
+
+1. The button calls `emit('press')`. json-render reads `on.press` and fills in each `$state` from the
+   screen's state: `{ "$state": "/query/city" }` becomes `"Dallas"`.
+2. json-render calls our `callMutation` handler (`packages/sdui-renderer-core/src/actions.ts`) with
+   `{ "name": "changeUnits", "variables": { "city": "Dallas", "units": "C" } }`. The handler checks
+   it with Zod and refuses a second identical call while the first is running.
+3. The website looks up `changeUnits` in the weather module's `mutations.ts` and posts to
+   `/api/graphql`:
+
+```json
+{
+  "query": "mutation ChangeUnits($city: String!, $units: TemperatureUnit!) { changeUnits(city: $city, units: $units) { screen { schemaVersion screenId rev maxAgeSec source params spec } message tone } }",
+  "variables": { "city": "Dallas", "units": "C" }
+}
+```
+
+4. The route handler forwards it, with the browser's cookie, to the BFF. The resolver builds the
+   screen again for the new params, and the BFF answers with an `ActionReply`:
+
+```json
+{
+  "data": {
+    "changeUnits": {
+      "message": "Showing °C",
+      "tone": "success",
+      "screen": {
+        "rev": "weather-home-1",
+        "params": { "city": "Dallas", "units": "C" },
+        "spec": { "state": { "status": "ok", "query": { "city": "Dallas", "units": "C" }, "weather": { "temperature": "12°C", "...": "..." } }, "...": "..." }
+      }
+    }
+  }
+}
+```
+
+5. The website shows the new screen, shows the message as a toast, and changes the address to
+   `?city=Dallas&units=C`. Now `/query/units` is `"C"`, so the "Show in °F" button shows instead.
+
+The reply decides what happens next. The screen JSON says *which* mutation to run; the BFF says
+*what* to show afterwards. That is why actions have no `onSuccess` or `onError`.
+
+## Call 3: the hourly widget
+
+The chart is hand-built, so it asks GraphQL for exactly the fields it draws:
+
+```graphql
+query HourlyWeather($city: String!, $units: TemperatureUnit) {
+  weather(city: $city, units: $units) {
+    __typename
+    ... on WeatherReport { units hours { time temperature rainChance description } }
+    ... on WeatherUnavailable { message }
+  }
+}
+```
+
+It gets the city and units from the screen's `params`, so it follows every change above it. A
+city that cannot be found comes back as an answer, not an error:
+
+```json
+{ "data": { "weather": { "__typename": "WeatherUnavailable", "problem": "CITY_NOT_FOUND", "message": "We could not find that city." } } }
+```
+
+## Call 4: wttr.in
+
+The weather source (`modules/weather/src/bff/source.ts`) asks the adapter only when it has no fresh
+copy. The adapter (`adapters/wttr/client.ts`) calls:
+
+```
+GET https://wttr.in/Dallas?format=j1
+User-Agent: weather-sdui/0.1
+```
+
+| wttr.in answers | The adapter returns | Kept in the cache |
+| --- | --- | --- |
+| JSON that passes the Zod check | `{ ok: true, report }` | 10 minutes |
+| Text such as `location not found`, even with status 500 | `{ ok: false, reason: 'not_found' }` | 1 minute |
+| Another error, a timeout (4 s), or JSON in another shape | Tries once more, then `{ ok: false, reason: 'unavailable' }` | Not kept |
+
+Several requests for the same city at once share one call.
+
+## Headers on every call
+
+| Header | Set by | What it is for |
+| --- | --- | --- |
+| `content-type: application/json` | The caller | Apollo Server refuses GraphQL posts without it, which blocks cross-site form attacks |
+| `cookie: sid=...` / `set-cookie: sid=...` | Hono | An anonymous session. The rate limit counts per session. `HttpOnly`, and `Secure` in production |
+| `x-request-id` | Hono | One id per request, also in every BFF log line for it |
+
+A session over 120 requests a minute gets `429 Too many requests`.
+
+## How the stored layout is merged with live data
+
+The weather page is built fresh on every request from two pieces that never mix in storage: the
+**layout** (a file) and the **data** (from wttr.in).
+
+### Piece 1: the stored layout
+
+`modules/weather/screens/weather.home.json` is a json-render spec with no weather in it. Text that
+depends on the weather says where to find it:
+
+```json
+{
+  "screenId": "weather.home",
+  "rev": "weather-home-1",
+  "maxAgeSec": 600,
+  "spec": {
+    "root": "page",
+    "state": {
+      "status": "loading",
+      "form": { "city": "" },
+      "query": { "city": "", "units": "F" },
+      "notice": { "title": "", "message": "" }
+    },
+    "elements": {
+      "page": { "type": "Stack", "props": { "gap": "lg" }, "children": ["hero", "controls", "notice", "now", "forecast"] },
+      "hero": {
+        "type": "Hero",
+        "props": {
+          "title": { "$state": "/weather/place" },
+          "value": { "$state": "/weather/temperature" },
+          "summary": { "$state": "/weather/summary" },
+          "caption": { "$state": "/weather/observed" }
+        },
+        "visible": { "$state": "/status", "eq": "ok" }
+      },
+      "notice": {
+        "type": "Alert",
+        "props": { "tone": "warning", "title": { "$state": "/notice/title" }, "message": { "$state": "/notice/message" } },
+        "visible": { "$state": "/status", "neq": "ok" }
+      },
+      "...": "the controls, details and forecast cards"
+    }
+  }
+}
+```
+
+The `state` here holds starting values only. The BFF reads this file through the screen store on
+every request, so an edit shows on the next load.
+
+### Piece 2: the data
+
+The module's data loader (`modules/weather/src/bff/screen-data.ts`) gets the weather and turns it
+into text ready to show. Three steps change the values:
+
+| wttr.in field | After the adapter (`map.ts`) | In state (`screen-data.ts`) |
+| --- | --- | --- |
+| `current_condition[0].temp_F: "53"` | `current.tempF: 53` | `weather.temperature: "53°F"` (or `"12°C"`) |
+| `weatherDesc[0].value: "Clear"` and `FeelsLikeF: "49"` | `description`, `feelsLikeF: 49` | `weather.summary: "Clear, feels like 49°F"` |
+| `nearest_area[0].region: "Texas"`, plus the city asked for | `city.region: "Texas"` | `weather.place: "Dallas, Texas"` |
+| `weather[0].maxtempF: "62"`, `date: "2026-12-09"` | `days[0].highF: 62` | `weather.days[0]: { "day": "Today", "high": "62°F", ... }` |
+
+It returns this, for Dallas in °F:
+
+```json
+{
+  "params": { "city": "Dallas", "units": "F" },
+  "state": {
+    "status": "ok",
+    "form": { "city": "Dallas" },
+    "query": { "city": "Dallas", "units": "F" },
+    "notice": { "title": "", "message": "" },
+    "weather": {
+      "place": "Dallas, Texas",
+      "temperature": "53°F",
+      "summary": "Clear, feels like 49°F",
+      "observed": "Measured at 02:19 AM UTC",
+      "humidity": "49%",
+      "wind": "6 mph",
+      "windDirection": "From the WNW",
+      "uv": "0",
+      "visibility": "6 mi",
+      "sunrise": "07:18 AM",
+      "sunset": "Sunset 05:21 PM",
+      "days": [
+        { "day": "Today", "date": "Dec 9", "high": "62°F", "low": "46°F", "summary": "Sunny", "rain": "16%" },
+        { "day": "Tomorrow", "date": "Dec 10", "high": "61°F", "low": "49°F", "summary": "Sunny", "rain": "2%" },
+        { "day": "Friday", "date": "Dec 11", "high": "67°F", "low": "46°F", "summary": "Sunny", "rain": "4%" }
+      ]
+    }
+  }
+}
+```
+
+All formatting happens here, on the server: units, rounding, day names. The screen only shows
+text, so it needs no logic.
+
+### Step 3: the BFF merges them
+
+`apps/bff/src/screens.ts` puts the data into the layout's state:
+
+```ts
+spec: { ...template.spec, state: { ...template.spec.state, ...data.state } }
+```
+
+- **Elements are not touched.** They are exactly what the file says.
+- **State is merged one level deep.** Each top-level key from the data (`status`, `form`, `query`,
+  `notice`, `weather`) replaces the layout's key of the same name. A key only the layout has keeps
+  the layout's value. So the layout sets starting values, and the data overrides them.
+
+Then the BFF:
+
+1. wraps the spec with `schemaVersion`, `screenId`, `rev` (from the file), `maxAgeSec` and `params`;
+2. checks the whole screen with Zod against the contract: known components, valid props, allowed
+   actions, a tree without loops. A screen that fails is never sent;
+3. when `status` is `ok`, lists any `$state` path the screen reads that its state lacks, and logs
+   it. A missing value would show as an empty spot.
+
+### Step 4: json-render fills it in, in the browser and on the server
+
+json-render resolves each reference as it draws, using the JSON Pointer path:
+
+| In the layout | Read from state | Drawn |
+| --- | --- | --- |
+| `"title": { "$state": "/weather/place" }` | `weather.place` | **Dallas, Texas** |
+| `"value": { "$state": "/weather/temperature" }` | `weather.temperature` | **53°F** |
+| `"high": { "$state": "/weather/days/1/high" }` | `weather.days[1].high` | **61°F** |
+| `"visible": { "$state": "/status", "eq": "ok" }` | `status` is `"ok"` | The hero shows |
+| `"visible": { "$state": "/status", "neq": "ok" }` | `status` is `"ok"` | The notice hides |
+| `"value": { "$bindState": "/form/city" }` | `form.city` | The text box shows **Dallas**, and typing changes `form.city` |
+
+### When there is no weather
+
+For a city wttr.in does not know, the data loader returns no `weather`, a different `status` and a
+notice:
+
+```json
+{
+  "status": "not_found",
+  "form": { "city": "Zzqqxx Nowhere" },
+  "query": { "city": "Zzqqxx Nowhere", "units": "F" },
+  "notice": {
+    "title": "We could not find that city",
+    "message": "Check the spelling, or add the state or country, such as \"Paris, France\"."
+  }
+}
+```
+
+The same layout then shows the notice and hides the hero, details and forecast, through their
+`visible` conditions. The city box and buttons stay, so the person can try again. No GraphQL error
+is involved: this is an expected answer.
+
+| `status` | Cause | The page shows |
+| --- | --- | --- |
+| `ok` | Weather found | Hero, details, forecast, hourly chart |
+| `invalid` | The city has characters that are not allowed, or is empty | "Check the city name", with the reason |
+| `not_found` | wttr.in does not know the place | "We could not find that city" |
+| `unavailable` | wttr.in failed twice or timed out | "Weather is unavailable right now" |
+
+GraphQL errors are kept for real faults: an unknown screen id, or a screen that fails the
+contract check.
+
+## Checks along the way
+
+| Where | What is checked | With |
+| --- | --- | --- |
+| Adapter | wttr.in's reply has every field used, with numbers | Zod, `adapters/wttr/schema.ts` |
+| Data loader | The city name and units | Zod, `input.ts` |
+| Screen store | The stored file is a valid layout | Zod, `ScreenTemplate` |
+| BFF, before sending | The merged screen meets the contract | Zod, `Screen` |
+| BFF, GraphQL | Query shape, types, depth of 8 or less | Apollo Server, `limits.ts` |
+| Browser, before drawing | Unknown components, invalid props or actions are left out, loops stopped | `sanitizeSpec` |
+| Browser, before acting | The action's params, after `$state` is filled in | Zod, action handlers |
+
+## Caching
+
+| What | Where | For how long |
+| --- | --- | --- |
+| Weather per city | The BFF's weather source, in memory | 10 minutes; "not found" 1 minute; failures not kept |
+| The stored layout | Not cached | Read on every request |
+| The finished screen | Not cached | Built on every request |
+
+`maxAgeSec` (600, or 0 when there is no weather) says how long a client could reuse a screen; this
+POC does not use it yet. **Refresh** runs `refreshWeather`, which skips the weather cache once.

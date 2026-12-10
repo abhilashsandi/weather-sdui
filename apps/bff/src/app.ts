@@ -4,6 +4,7 @@ import type { BffContext, BffModule } from '@weather-sdui/sdui-contract';
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import { requestId } from 'hono/request-id';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import pino, { type Logger } from 'pino';
 import { depthLimit } from './limits.js';
 import { buildSchema } from './schema.js';
@@ -73,9 +74,10 @@ export async function createApp({ modules, store, logger = pino(), rateLimit = 1
       httpGraphQLRequest: { method: c.req.method, headers, search: new URL(c.req.url).search, body },
       context: async () => contextFor(c),
     });
-    const out = new Headers();
-    for (const [key, value] of result.headers) out.set(key, value);
-    if (result.body.kind === 'complete') return new Response(result.body.string, { status: result.status ?? 200, headers: out });
+    // Through c.body, so the headers Hono's middleware set (session cookie, request id) stay.
+    const status = (result.status ?? 200) as ContentfulStatusCode;
+    const replyHeaders: Record<string, string> = Object.fromEntries(result.headers);
+    if (result.body.kind === 'complete') return c.body(result.body.string, status, replyHeaders);
     const iterator = result.body.asyncIterator;
     const stream = new ReadableStream<Uint8Array>({
       async pull(controller) {
@@ -84,7 +86,7 @@ export async function createApp({ modules, store, logger = pino(), rateLimit = 1
         else controller.enqueue(new TextEncoder().encode(value));
       },
     });
-    return new Response(stream, { status: result.status ?? 200, headers: out });
+    return c.body(stream, status, replyHeaders);
   });
 
   function contextFor(c: Context<Env>): BffContext {

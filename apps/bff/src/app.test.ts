@@ -50,6 +50,14 @@ describe('BFF host', () => {
     expect(response.headers.get('x-request-id')).toBeTruthy();
   });
 
+  it('keeps the session cookie and request id on GraphQL replies', async () => {
+    const { gql } = await setup();
+    const { response } = await gql('{ __typename }');
+    expect(response.headers.get('set-cookie')).toMatch(/^sid=/);
+    expect(response.headers.get('x-request-id')).toBeTruthy();
+    expect(response.headers.get('content-type')).toMatch(/application\/json/);
+  });
+
   it('builds the weather screen: the stored layout with the data merged in', async () => {
     const { gql } = await setup();
     const { body } = await gql(SCREEN, { params: { city: 'Dallas' } });
