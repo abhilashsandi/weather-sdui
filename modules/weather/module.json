@@ -1,0 +1,13 @@
+{
+  "id": "weather",
+  "title": "Weather",
+  "routes": [
+    {
+      "path": "/weather",
+      "title": "Weather",
+      "screen": "weather.home",
+      "widgets": ["hourly"]
+    }
+  ],
+  "flags": []
+}

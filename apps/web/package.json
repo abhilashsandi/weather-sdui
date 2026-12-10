@@ -1,0 +1,29 @@
+{
+  "name": "@weather-sdui/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Next.js shell: layout and routes from module manifests, server-driven screens, hand-built widgets.",
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev -p 3200",
+    "start": "next start -p 3200",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@weather-sdui/design-tokens": "workspace:*",
+    "@weather-sdui/sdui-contract": "workspace:*",
+    "@weather-sdui/sdui-renderer-core": "workspace:*",
+    "@weather-sdui/ui-web": "workspace:*",
+    "@weather-sdui/weather": "workspace:*",
+    "next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "typescript": "catalog:"
+  }
+}

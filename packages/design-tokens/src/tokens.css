@@ -1,0 +1,24 @@
+/* The values behind the token names in index.ts. Components read only these variables. */
+:root {
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.75rem;
+
+  --color-ink: #351c24;
+  --color-muted: #695b60;
+  --color-accent: #af2038;
+  --color-accent-strong: #77192e;
+  --color-paper: #fffbfa;
+  --color-surface: #ffffff;
+  --color-line: #e3cfd2;
+  --color-blush: #fbe9eb;
+  --color-success: #166534;
+  --color-warning: #92400e;
+  --color-danger: #b91c1c;
+  --color-info: #1d4e89;
+
+  --radius-sm: 0.75rem;
+  --radius-lg: 1.5rem;
+  --font-sans: "Segoe UI", system-ui, sans-serif;
+  --font-display: Georgia, "Times New Roman", serif;
+}

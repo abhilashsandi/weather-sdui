@@ -1,0 +1,10 @@
+flowchart LR
+  layout["Stored layout<br/>weather.home.json<br/>elements read { $state: /weather/... }"]
+  data["Module data<br/>weather in words: 62°F, Sunny...<br/>status: ok, not_found..."]
+  merge["BFF merges<br/>state = layout state + data"]
+  check["Contract check<br/>Zod: types, props, actions, tree"]
+  screen["Screen sent to the app<br/>screenId, rev, params,<br/>spec: root, elements, state"]
+  draw["json-render draws it<br/>reads $state, applies visible"]
+  layout --> merge
+  data --> merge
+  merge --> check --> screen --> draw

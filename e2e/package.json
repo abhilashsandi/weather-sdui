@@ -1,0 +1,8 @@
+{
+  "name": "@weather-sdui/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "e2e": "playwright test" },
+  "devDependencies": { "@playwright/test": "catalog:", "@types/node": "catalog:", "typescript": "catalog:" }
+}

@@ -1,0 +1,6 @@
+flowchart TB
+  browser["Browser and apps"] --> edge["Hono BFF edge<br/>session, rate limit, REST, files"]
+  edge -- "GraphQL + token" --> router["Apollo Router<br/>joins subgraphs"]
+  router --> experience["experience subgraph<br/>screen(id)"]
+  router --> weather["weather subgraph<br/>weather, City @key"]
+  router --> other["other domain subgraphs"]

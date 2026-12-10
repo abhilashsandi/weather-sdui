@@ -1,0 +1,40 @@
+{
+  "name": "@weather-sdui/weather",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Weather module: wttr.in adapter, GraphQL subgraph part, stored screen layout, and a hand-built web widget.",
+  "exports": {
+    "./bff": {
+      "types": "./dist/src/bff/index.d.ts",
+      "default": "./dist/src/bff/index.js"
+    },
+    "./web": {
+      "types": "./dist/src/web/index.d.ts",
+      "default": "./dist/src/web/index.js"
+    },
+    "./module.json": "./module.json",
+    "./web.css": "./src/web/web.css"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@weather-sdui/sdui-contract": "workspace:*",
+    "@weather-sdui/ui-web": "workspace:*",
+    "graphql": "catalog:",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

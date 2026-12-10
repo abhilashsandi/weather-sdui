@@ -1,0 +1,151 @@
+{
+  "screenId": "weather.home",
+  "rev": "weather-home-1",
+  "maxAgeSec": 600,
+  "spec": {
+    "root": "page",
+    "state": {
+      "status": "loading",
+      "form": { "city": "" },
+      "query": { "city": "", "units": "F" },
+      "notice": { "title": "", "message": "" }
+    },
+    "elements": {
+      "page": {
+        "type": "Stack",
+        "props": { "gap": "lg" },
+        "children": ["hero", "controls", "notice", "now", "forecast"]
+      },
+      "hero": {
+        "type": "Hero",
+        "props": {
+          "title": { "$state": "/weather/place" },
+          "value": { "$state": "/weather/temperature" },
+          "summary": { "$state": "/weather/summary" },
+          "caption": { "$state": "/weather/observed" }
+        },
+        "visible": { "$state": "/status", "eq": "ok" }
+      },
+      "controls": {
+        "type": "Stack",
+        "props": { "direction": "horizontal", "gap": "sm", "align": "end" },
+        "children": ["city", "show", "to-celsius", "to-fahrenheit", "refresh"]
+      },
+      "city": {
+        "type": "TextField",
+        "props": { "label": "City", "value": { "$bindState": "/form/city" }, "placeholder": "Dallas", "maxLength": 60 },
+        "on": {
+          "submit": {
+            "action": "callMutation",
+            "params": { "name": "changeCity", "variables": { "city": { "$state": "/form/city" }, "units": { "$state": "/query/units" } } }
+          }
+        }
+      },
+      "show": {
+        "type": "Button",
+        "props": { "label": "Show weather" },
+        "on": {
+          "press": {
+            "action": "callMutation",
+            "params": { "name": "changeCity", "variables": { "city": { "$state": "/form/city" }, "units": { "$state": "/query/units" } } }
+          }
+        }
+      },
+      "to-celsius": {
+        "type": "Button",
+        "props": { "label": "Show in °C", "emphasis": "secondary" },
+        "visible": { "$state": "/query/units", "eq": "F" },
+        "on": {
+          "press": {
+            "action": "callMutation",
+            "params": { "name": "changeUnits", "variables": { "city": { "$state": "/query/city" }, "units": "C" } }
+          }
+        }
+      },
+      "to-fahrenheit": {
+        "type": "Button",
+        "props": { "label": "Show in °F", "emphasis": "secondary" },
+        "visible": { "$state": "/query/units", "eq": "C" },
+        "on": {
+          "press": {
+            "action": "callMutation",
+            "params": { "name": "changeUnits", "variables": { "city": { "$state": "/query/city" }, "units": "F" } }
+          }
+        }
+      },
+      "refresh": {
+        "type": "Button",
+        "props": { "label": "Refresh", "emphasis": "secondary" },
+        "on": {
+          "press": {
+            "action": "callMutation",
+            "params": { "name": "refreshWeather", "variables": { "city": { "$state": "/query/city" }, "units": { "$state": "/query/units" } } }
+          }
+        }
+      },
+      "notice": {
+        "type": "Alert",
+        "props": { "tone": "warning", "title": { "$state": "/notice/title" }, "message": { "$state": "/notice/message" } },
+        "visible": { "$state": "/status", "neq": "ok" }
+      },
+      "now": {
+        "type": "Stack",
+        "props": { "gap": "md" },
+        "visible": { "$state": "/status", "eq": "ok" },
+        "children": ["now-heading", "now-grid"]
+      },
+      "now-heading": { "type": "Heading", "props": { "text": "Right now" } },
+      "now-grid": {
+        "type": "Grid",
+        "props": { "minWidth": "narrow" },
+        "children": ["humidity", "wind", "uv", "visibility", "sun"]
+      },
+      "humidity": { "type": "Stat", "props": { "label": "Humidity", "value": { "$state": "/weather/humidity" } } },
+      "wind": { "type": "Stat", "props": { "label": "Wind", "value": { "$state": "/weather/wind" }, "detail": { "$state": "/weather/windDirection" } } },
+      "uv": { "type": "Stat", "props": { "label": "UV index", "value": { "$state": "/weather/uv" } } },
+      "visibility": { "type": "Stat", "props": { "label": "Visibility", "value": { "$state": "/weather/visibility" } } },
+      "sun": { "type": "Stat", "props": { "label": "Sunrise", "value": { "$state": "/weather/sunrise" }, "detail": { "$state": "/weather/sunset" } } },
+      "forecast": {
+        "type": "Stack",
+        "props": { "gap": "md" },
+        "visible": { "$state": "/status", "eq": "ok" },
+        "children": ["forecast-heading", "forecast-grid"]
+      },
+      "forecast-heading": { "type": "Heading", "props": { "text": "Next three days" } },
+      "forecast-grid": { "type": "Grid", "props": {}, "children": ["day-0", "day-1", "day-2"] },
+      "day-0": {
+        "type": "ForecastCard",
+        "props": {
+          "day": { "$state": "/weather/days/0/day" },
+          "date": { "$state": "/weather/days/0/date" },
+          "high": { "$state": "/weather/days/0/high" },
+          "low": { "$state": "/weather/days/0/low" },
+          "summary": { "$state": "/weather/days/0/summary" },
+          "rainChance": { "$state": "/weather/days/0/rain" }
+        }
+      },
+      "day-1": {
+        "type": "ForecastCard",
+        "props": {
+          "day": { "$state": "/weather/days/1/day" },
+          "date": { "$state": "/weather/days/1/date" },
+          "high": { "$state": "/weather/days/1/high" },
+          "low": { "$state": "/weather/days/1/low" },
+          "summary": { "$state": "/weather/days/1/summary" },
+          "rainChance": { "$state": "/weather/days/1/rain" }
+        }
+      },
+      "day-2": {
+        "type": "ForecastCard",
+        "props": {
+          "day": { "$state": "/weather/days/2/day" },
+          "date": { "$state": "/weather/days/2/date" },
+          "high": { "$state": "/weather/days/2/high" },
+          "low": { "$state": "/weather/days/2/low" },
+          "summary": { "$state": "/weather/days/2/summary" },
+          "rainChance": { "$state": "/weather/days/2/rain" }
+        }
+      }
+    }
+  }
+}

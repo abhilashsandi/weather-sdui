@@ -1,0 +1,25 @@
+import { fileURLToPath } from 'node:url';
+import { ModuleManifest, type BffModule } from '@weather-sdui/sdui-contract';
+import manifestJson from '../../module.json' with { type: 'json' };
+import { resolvers } from './resolvers.js';
+import { typeDefs } from './schema.js';
+import { weatherHome, type WeatherContext } from './screen-data.js';
+import { createWeatherSource } from './source.js';
+
+/** Shared by all requests, so its cache works across them. */
+const source = createWeatherSource({ baseUrl: process.env.WTTR_URL ?? 'https://wttr.in' });
+
+/** What the BFF host loads. The host never names this module beyond registering it. */
+export const weatherModule: BffModule = {
+  manifest: ModuleManifest.parse(manifestJson),
+  typeDefs,
+  resolvers,
+  screens: { 'weather.home': weatherHome },
+  context: (): WeatherContext => ({ source }),
+};
+
+/** Where this module's stored screen layouts are, for the file-based screen store. */
+export const screensDir = fileURLToPath(new URL(import.meta.url.includes('/dist/') ? '../../../screens' : '../../screens', import.meta.url));
+
+export { createWeatherSource, type WeatherSource } from './source.js';
+export type { WeatherContext } from './screen-data.js';

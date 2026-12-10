@@ -1,0 +1,39 @@
+packages:
+  - apps/*
+  - packages/*
+  - modules/*
+  - e2e
+
+# Every external version lives here, so the workspace has exactly one of each.
+catalog:
+  "@apollo/server": 5.5.4
+  "@apollo/subgraph": 2.17.0
+  "@codemirror/lang-json": 6.0.2
+  "@hono/node-server": 2.1.11
+  "@json-render/core": 0.23.2
+  "@json-render/react": 0.23.2
+  "@playwright/test": 1.65.2
+  "@testing-library/react": 16.3.3
+  "@types/node": 26.6.4
+  "@types/react": 19.3.3
+  "@types/react-dom": 19.3.0
+  graphql: 16.11.0
+  hono: 4.13.24
+  jsdom: 31.0.1
+  next: 16.5.0
+  nx: 24.1.1
+  pino: 10.4.0
+  react: 19.3.1
+  react-dom: 19.3.1
+  typescript: 5.9.3
+  vitest: 5.1.2
+  zod: 4.6.7
+
+catalogMode: strict
+
+# Only these dependencies may run install scripts.
+allowBuilds:
+  esbuild: true
+  nx: true
+  # Apollo usage reporting; its install script is not needed here.
+  "@apollo/protobufjs": false

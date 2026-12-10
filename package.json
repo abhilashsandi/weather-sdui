@@ -1,0 +1,20 @@
+{
+  "name": "weather-sdui",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "nx run-many -t build",
+    "typecheck": "nx run-many -t typecheck",
+    "test": "nx run-many -t test",
+    "dev": "nx run-many -t dev --parallel=10 --outputStyle=stream",
+    "e2e": "nx run e2e:e2e"
+  },
+  "devDependencies": {
+    "nx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

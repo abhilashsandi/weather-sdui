@@ -1,0 +1,22 @@
+flowchart LR
+  subgraph apps
+    web["apps/web<br/>Next.js shell"]
+    bff["apps/bff<br/>Hono + Apollo host"]
+  end
+  subgraph packages ["packages: no business logic"]
+    tokens["design-tokens"]
+    contract["sdui-contract<br/>json-render catalog, Zod"]
+    core["sdui-renderer-core<br/>check screens, run actions"]
+    ui["ui-web<br/>components, registry, renderer"]
+  end
+  subgraph modules
+    weather["modules/weather<br/>adapter, GraphQL, screens, widget"]
+  end
+  web --> ui
+  web --> weather
+  bff --> weather
+  bff --> contract
+  weather --> contract
+  weather --> ui
+  ui --> core --> contract --> tokens
+  ui --> tokens

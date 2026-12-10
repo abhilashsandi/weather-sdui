@@ -1,0 +1,24 @@
+body { margin: 0; min-height: 100vh; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 3px solid #981938; outline-offset: 3px; }
+a { color: inherit; }
+
+.site-header { border-bottom: 1px solid var(--color-line); background: var(--color-surface); }
+.site-bar, main { box-sizing: border-box; width: 100%; max-width: 72rem; margin: 0 auto; padding-inline: clamp(1rem, 4vw, 3rem); }
+.site-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 2rem; padding-block: 0.75rem; }
+.wordmark { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; font-size: 1.2rem; font-weight: 700; text-decoration: none; }
+.brand-mark { display: block; width: 2rem; height: 2rem; border-radius: 50%; background: var(--color-accent); background-image: repeating-radial-gradient(ellipse at 100% 100%, transparent 0 4px, #ffd4c8 5px 6px); }
+.site-bar nav { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.site-bar nav a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 999px; font-size: 0.9rem; font-weight: 600; color: var(--color-accent); text-decoration: none; }
+.site-bar nav a:hover { background: var(--color-blush); }
+.site-bar nav a[aria-current] { background: var(--color-blush); color: var(--color-ink); }
+
+main { padding-block: 2rem 3rem; overflow-wrap: anywhere; }
+.page-title { margin: 0; font: 400 clamp(2.2rem, 5vw, 3.4rem) / 1.1 var(--font-display); }
+.lead { max-width: 40rem; line-height: 1.6; }
+.module-list { padding-left: 1.25rem; font-size: 1.15rem; line-height: 2; }
+
+.call-log { margin-top: 2.5rem; border-top: 1px solid var(--color-line); padding-top: 1rem; font-size: 0.85rem; color: var(--color-muted); }
+.toast-region { position: fixed; inset: auto 1rem 1.25rem; display: flex; justify-content: center; pointer-events: none; z-index: 10; }
+.toast { margin: 0; padding: 0.75rem 1.25rem; border-radius: var(--radius-sm); border: 1px solid var(--color-line); background: var(--color-surface); font-weight: 600; box-shadow: 0 8px 24px rgb(53 28 36 / 0.15); }
+.toast-success { border-color: var(--color-success); }
+.toast-danger { border-color: var(--color-danger); }

@@ -1,0 +1,25 @@
+flowchart TB
+  subgraph experience ["Experience layer"]
+    web["apps/web: Next.js<br/>layout and routes from module.json<br/>json-render draws screens"]
+  end
+  subgraph platform ["Platform orchestration layer: apps/bff"]
+    hono["Hono: gateway jobs<br/>session, rate limit, routing, /health"]
+    apollo["Apollo Server at /graphql<br/>Federation 2 subgraph"]
+    store["Screen store<br/>files today, registry later"]
+    subgraph modules ["modules/weather"]
+      resolvers["GraphQL types and resolvers"]
+      data["Screen data: weather → state"]
+      source["Weather source with 10 min cache"]
+    end
+  end
+  subgraph integration ["Integration abstraction layer"]
+    adapter["wttr.in adapter<br/>Zod check, mapping, retry"]
+  end
+  wttr[("wttr.in")]
+  layout[("screens/weather.home.json<br/>layout without data")]
+
+  web -- "HTTPS, GraphQL" --> hono --> apollo
+  apollo --> resolvers --> source
+  apollo -- "screen(id)" --> data --> source
+  apollo --> store --> layout
+  source --> adapter --> wttr

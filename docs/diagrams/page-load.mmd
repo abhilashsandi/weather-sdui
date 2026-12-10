@@ -1,0 +1,20 @@
+sequenceDiagram
+  autonumber
+  participant B as Browser
+  participant N as Next.js server
+  participant H as BFF: Hono + Apollo
+  participant S as Screen store
+  participant W as Weather module
+  participant X as wttr.in
+  B->>N: GET /weather?city=Dallas
+  N->>H: POST /graphql screen(id: "weather.home", params)
+  H->>S: get("weather.home")
+  S-->>H: stored layout (no data)
+  H->>W: screen data for { city, units }
+  W->>X: GET /Dallas?format=j1 (if not cached)
+  X-->>W: weather JSON
+  W-->>H: state: weather in words, status
+  H->>H: merge, check with Zod
+  H-->>N: Screen (json-render spec)
+  N-->>B: HTML rendered on the server
+  B->>B: React takes over, then the hourly widget asks for its own data

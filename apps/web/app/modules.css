@@ -1,0 +1,2 @@
+/* Each module's own styles. Add a line here when a module is added to src/modules.ts. */
+@import "@weather-sdui/weather/web.css";

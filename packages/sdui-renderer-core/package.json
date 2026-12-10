@@ -1,0 +1,27 @@
+{
+  "name": "@weather-sdui/sdui-renderer-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Checks a screen before json-render draws it, and runs its actions. No UI, so web and native share it.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@weather-sdui/design-tokens": "workspace:*",
+    "@weather-sdui/sdui-contract": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

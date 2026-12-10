@@ -1,0 +1,31 @@
+name: weather-sdui
+
+services:
+  bff:
+    build: .
+    image: weather-sdui
+    command: node apps/bff/dist/server.js
+    environment:
+      HOST: 0.0.0.0
+      PORT: "4200"
+      # WTTR_URL: https://wttr.in   (the default)
+    ports:
+      - 127.0.0.1:4200:4200
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1:4200/health
+      interval: 5s
+      start_period: 20s
+
+  web:
+    image: weather-sdui
+    # Built by the bff service; never pulled from a registry.
+    pull_policy: never
+    working_dir: /repo/apps/web
+    command: node node_modules/next/dist/bin/next start -p 3200
+    environment:
+      BFF_URL: http://bff:4200
+    ports:
+      - 127.0.0.1:3200:3200
+    depends_on:
+      bff:
+        condition: service_healthy

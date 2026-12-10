@@ -1,0 +1,33 @@
+{
+  "name": "@weather-sdui/ui-web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The web design system: React components, their json-render registry, and the screen renderer.",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./styles.css": "./src/styles.css"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@weather-sdui/design-tokens": "workspace:*",
+    "@weather-sdui/sdui-contract": "workspace:*",
+    "@weather-sdui/sdui-renderer-core": "workspace:*",
+    "@json-render/react": "catalog:"
+  },
+  "peerDependencies": { "react": "catalog:" },
+  "devDependencies": {
+    "@testing-library/react": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "jsdom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

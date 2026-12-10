@@ -1,0 +1,13 @@
+/* The hourly widget. It uses the shared token variables only. */
+.hourly { margin-top: var(--space-lg); }
+.hourly h2 { margin: 0 0 var(--space-md); font: 400 clamp(1.5rem, 3vw, 2rem) / 1.15 var(--font-display); }
+.hourly figure { margin: 0; padding: var(--space-md); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface); }
+.hourly svg { display: block; width: 100%; height: auto; }
+.hourly-line { fill: none; stroke: var(--color-accent); stroke-width: 3; stroke-linejoin: round; }
+.hourly-dot { fill: var(--color-surface); stroke: var(--color-accent); stroke-width: 2; }
+.hourly-value { font: 600 14px var(--font-sans); fill: var(--color-ink); }
+.hourly-time { font: 12px var(--font-sans); fill: var(--color-muted); }
+.hourly figcaption { margin-top: var(--space-sm); }
+.hourly summary { cursor: pointer; color: var(--color-accent); font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; }
+.hourly table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.hourly th, .hourly td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--color-line); }

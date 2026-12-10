@@ -1,0 +1,16 @@
+sequenceDiagram
+  autonumber
+  participant P as Person
+  participant R as json-render
+  participant A as Action handlers
+  participant N as Next.js /api/graphql
+  participant H as BFF
+  P->>R: types Austin, presses Show weather
+  R->>R: on.press: callMutation, fills { $state: /form/city }
+  R->>A: callMutation { name: changeCity, variables }
+  A->>A: checks params with Zod
+  A->>N: POST mutation ChangeCity
+  N->>H: forwards to the BFF
+  H-->>A: ActionReply { screen, message }
+  A->>R: new screen, toast "Showing Austin"
+  R-->>P: Austin's weather, address updated

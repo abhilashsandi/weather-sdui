@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import { Action, ActionList } from './actions.js';
+import { COMPONENT_TYPES, validateProps } from './catalog.js';
+import { ModuleManifest } from './modules.js';
+import { missingState, Screen, screenProblems, SCHEMA_VERSION, statePaths } from './screen.js';
+
+const screen = (elements: object, root = 'root', state?: object) => ({
+  schemaVersion: SCHEMA_VERSION,
+  screenId: 'test',
+  rev: '1',
+  maxAgeSec: 0,
+  params: {},
+  source: 'template',
+  spec: { root, elements, ...(state && { state }) },
+});
+const text = (value: string) => ({ type: 'Text', props: { text: value } });
+const stack = (children: string[]) => ({ type: 'Stack', props: {}, children });
+
+describe('catalog', () => {
+  const valid: Record<string, object> = {
+    Stack: { direction: 'horizontal', gap: 'md', align: 'center' },
+    Grid: { minWidth: 'narrow' },
+    Hero: { title: 'Dallas', value: '62°F', summary: 'Sunny', caption: 'At 9:19 PM' },
+    Heading: { text: 'Forecast', subtitle: 'Next three days' },
+    Text: { text: 'Hi', tone: 'muted' },
+    Stat: { label: 'Humidity', value: '37%' },
+    ForecastCard: { day: 'Today', date: 'Dec 9', high: '68°F', low: '49°F', summary: 'Sunny', rainChance: '16%' },
+    TextField: { label: 'City', value: { $bindState: '/form/city' } },
+    Button: { label: 'Go', emphasis: 'secondary' },
+    Alert: { tone: 'warning', title: 'Weather unavailable' },
+  };
+
+  it.each(COMPONENT_TYPES)('accepts valid %s props', (type) => {
+    expect(validateProps(type, valid[type]).success).toBe(true);
+  });
+
+  it.each<[string, string, object]>([
+    ['a pixel value', 'Stack', { gap: '16px' }],
+    ['an unknown prop', 'Text', { text: 'x', style: {} }],
+    ['a computed expression', 'Text', { text: { $computed: 'f' } }],
+    ['state in a token prop', 'Text', { text: 'x', tone: { $state: '/tone' } }],
+    ['state in a button label', 'Button', { label: { $state: '/a' } }],
+    ['a read-only ref as a field value', 'TextField', { label: 'City', value: { $state: '/a' } }],
+    ['a prototype state path', 'TextField', { label: 'City', value: { $bindState: '/__proto__/a' } }],
+  ])('rejects %s', (_name, type, props) => {
+    expect(validateProps(type, props).success).toBe(false);
+  });
+});
+
+describe('actions', () => {
+  it.each([
+    { action: 'navigate', params: { to: '/weather?city=Austin' } },
+    { action: 'toast', params: { message: 'Saved', tone: 'success' } },
+    { action: 'callMutation', params: { name: 'changeCity', variables: { city: { $state: '/form/city' }, units: 'F' } } },
+  ])('accepts $action', (action) => {
+    expect(Action.safeParse(action).success).toBe(true);
+  });
+
+  it.each<[string, unknown]>([
+    ['another site', { action: 'navigate', params: { to: '//evil.test' } }],
+    ['a full address', { action: 'navigate', params: { to: 'https://evil.test' } }],
+    ['a json-render built-in', { action: 'setState', params: { statePath: '/a', value: 1 } }],
+    ['a query document as the name', { action: 'callMutation', params: { name: 'mutation { drop }' } }],
+    ['an expression other than $state', { action: 'callMutation', params: { name: 'a', variables: { x: { $computed: 'f' } } } }],
+    ['an extra key', { action: 'toast', params: { message: 'x' }, onError: {} }],
+  ])('rejects %s', (_name, action) => {
+    expect(Action.safeParse(action).success).toBe(false);
+  });
+
+  it('runs up to four actions from one event', () => {
+    const toast = { action: 'toast', params: { message: 'x' } };
+    expect(ActionList.safeParse(Array(4).fill(toast)).success).toBe(true);
+    expect(ActionList.safeParse(Array(5).fill(toast)).success).toBe(false);
+  });
+});
+
+describe('Screen', () => {
+  it('accepts a json-render spec with state', () => {
+    const field = { type: 'TextField', props: { label: 'City', value: { $bindState: '/form/city' } } };
+    expect(screenProblems(screen({ root: stack(['a', 'f']), a: text('a'), f: field }, 'root', { form: { city: 'Dallas' } }))).toEqual([]);
+  });
+
+  it.each<[string, object]>([
+    ['a missing root', { a: text('a') }],
+    ['a dangling child', { root: stack(['gone']) }],
+    ['a loop', { root: stack(['a']), a: stack(['root']) }],
+    ['a repeated child', { root: stack(['a', 'a']), a: text('a') }],
+    ['an unknown type', { root: { type: 'Carousel', props: {} } }],
+    ['json-render repeat', { root: { ...text('a'), repeat: { statePath: '/items' } } }],
+  ])('rejects %s', (_name, elements) => {
+    expect(Screen.safeParse(screen(elements)).success).toBe(false);
+  });
+
+  it('rejects "__proto__" keys from JSON', () => {
+    const elements = JSON.parse('{"root":{"type":"Text","props":{"text":"a","__proto__":{"x":1}}}}');
+    expect(Screen.safeParse(screen(elements)).success).toBe(false);
+  });
+});
+
+describe('templates and state', () => {
+  const template = {
+    root: stack(['hero', 'alert']),
+    hero: { type: 'Hero', props: { title: { $state: '/weather/city' }, value: { $state: '/weather/days/0/high' } }, visible: { $state: '/status', eq: 'ok' } },
+    alert: { type: 'Alert', props: { tone: 'warning', title: { $state: '/notice' } }, visible: { $state: '/status', neq: 'ok' } },
+  };
+
+  it('accepts display text and visibility read from state', () => {
+    expect(screenProblems(screen(template, 'root', { status: 'ok', notice: '', weather: { city: 'Dallas', days: [{ high: '68°F' }] } }))).toEqual([]);
+  });
+
+  it('lists the state paths a screen reads, and those its state lacks', () => {
+    const spec = { elements: template, state: { status: 'ok', weather: { city: 'Dallas', days: [] } } };
+    expect(statePaths(spec)).toEqual(['/notice', '/status', '/weather/city', '/weather/days/0/high']);
+    expect(missingState(spec)).toEqual(['/notice', '/weather/days/0/high']);
+  });
+
+  it.each<[string, unknown]>([
+    ['$and', { $and: [{ $state: '/a' }] }],
+    ['a greater-than test', { $state: '/a', gt: 1 }],
+    ['repeat items', { $item: 'x' }],
+  ])('rejects %s as a visibility condition', (_name, visible) => {
+    expect(Screen.safeParse(screen({ root: { ...text('a'), visible } })).success).toBe(false);
+  });
+});
+
+describe('ModuleManifest', () => {
+  it('fills in defaults and refuses bad routes', () => {
+    const parsed = ModuleManifest.parse({ id: 'weather', title: 'Weather', routes: [{ path: '/weather', title: 'Weather', screen: 'weather.home' }] });
+    expect(parsed.routes[0]?.widgets).toEqual([]);
+    expect(ModuleManifest.safeParse({ id: 'weather', title: 'W', routes: [{ path: 'weather', title: 'W', screen: 's' }] }).success).toBe(false);
+  });
+});
