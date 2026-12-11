@@ -34,13 +34,16 @@
     "docker:cli:up": "bash scripts/docker-up.sh",
     "docker:cli:tools": "bash scripts/docker-up.sh --tools",
     "docker:cli:down": "bash scripts/docker-down.sh",
-    "docker:cli:reset": "bash scripts/docker-down.sh --reset"
+    "docker:cli:reset": "bash scripts/docker-down.sh --reset",
+    "coverage": "vitest run --coverage"
   },
   "devDependencies": {
     "@nx/eslint-plugin": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "eslint": "catalog:",
     "nx": "catalog:",
     "typescript": "catalog:",
-    "typescript-eslint": "catalog:"
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
   }
 }

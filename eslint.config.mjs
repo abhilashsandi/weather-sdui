@@ -12,7 +12,7 @@ import nx from '@nx/eslint-plugin';
 import tseslint from 'typescript-eslint';
 
 export default [
-  { ignores: ['**/dist/**', '**/.next/**', '**/node_modules/**', '**/next-env.d.ts', 'e2e/test-results/**', 'e2e/playwright-report/**'] },
+  { ignores: ['**/dist/**', '**/.next/**', '**/node_modules/**', '**/next-env.d.ts', 'e2e/test-results/**', 'e2e/playwright-report/**', 'coverage/**'] },
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.mjs'],
     languageOptions: { parser: tseslint.parser },

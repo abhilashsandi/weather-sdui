@@ -46,6 +46,7 @@ Node.js 24 to 26. pnpm comes through npx; nothing is installed globally.
 | `npm run start:mobile` | Starts the mobile app with Expo: **w** for a browser, **a** for an Android emulator, **i** for the iOS simulator, or scan the QR code with Expo Go. Needs the BFF running ([docs/mobile.md](docs/mobile.md)) |
 | `npm run mobile:web`, `mobile:web:build` | The mobile app in a browser, or built for the browser into `apps/mobile/dist-web` |
 | `npm run check` | Type checks, unit tests and the boundary rules |
+| `npm run coverage` | All unit tests together, with a coverage report: a summary in the terminal, details in `coverage/index.html` |
 | `npm run lint` | The boundary rules alone: which apps, modules and packages may import which |
 | `npm run schema:update` | Rewrites `contracts/graphql/bff.graphql` after an intended, additive GraphQL change |
 | `npm run clients:generate` | Regenerates the typed client in `packages/api-clients` after a change to `contracts/openapi/` |
@@ -74,7 +75,11 @@ and Docker on a Mac without Docker Desktop.
 
 ## Check it
 
-`npm run check` runs the type checks and unit tests, and `npm run e2e` the browser tests. The
+`npm run check` runs the type checks and unit tests, and `npm run e2e` the browser tests.
+Unit tests sit next to the code they test (`*.test.ts`), and the browser tests are in `e2e/tests`.
+`npm run coverage` measures the unit tests only. It counts every source file, so code no unit test
+reaches shows as 0%. On 11 December 2026 that was about 63% of lines; the website, studio and mobile
+app had no unit tests and are covered only by the browser tests. The
 browser tests use a fake wttr.in (`e2e/fake-wttr.mjs`) and a fake Gemini (`e2e/fake-gemini.mjs`),
 so they never call the real services, and keep screens in memory. They include editing,
 publishing and rolling back a layout in the studio, and asking Gemini. To also test the DynamoDB
