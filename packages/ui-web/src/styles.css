@@ -91,3 +91,33 @@
 .ui-hourly summary { cursor: pointer; color: var(--color-accent); font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; }
 .ui-hourly table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .ui-hourly th, .ui-hourly td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--color-line); }
+
+/* Skeletons. While a screen is busy, every .ui-data box keeps its size but hides what it holds, from
+   screen readers too, and shows grey bars instead. A component that shows data needs .ui-data. */
+.ui-screen[aria-busy='true'] .ui-data { position: relative; overflow: hidden; }
+.ui-screen[aria-busy='true'] .ui-data > * { visibility: hidden; }
+.ui-screen[aria-busy='true'] .ui-data::after {
+  content: ''; position: absolute; inset: var(--space-md);
+  background:
+    linear-gradient(var(--ui-bone) 0 0) 0 0 / 45% 0.9rem,
+    linear-gradient(var(--ui-bone) 0 0) 0 1.6rem / 75% 1.5rem,
+    linear-gradient(var(--ui-bone) 0 0) 0 3.8rem / 60% 0.9rem;
+  background-repeat: no-repeat;
+  animation: ui-pulse 1.4s ease-in-out infinite;
+}
+.ui-screen { --ui-bone: var(--color-line); }
+.ui-screen .ui-hero { --ui-bone: rgb(255 255 255 / 0.3); }
+.ui-screen[aria-busy='true'] .ui-hero::after {
+  inset: clamp(1.5rem, 4vw, 3rem);
+  background:
+    linear-gradient(var(--ui-bone) 0 0) 0 0 / min(60%, 16rem) 1.9rem,
+    linear-gradient(var(--ui-bone) 0 0) 0 2.8rem / min(45%, 12rem) 4.2rem,
+    linear-gradient(var(--ui-bone) 0 0) 0 8rem / min(70%, 18rem) 1.1rem;
+  background-repeat: no-repeat;
+}
+@keyframes ui-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .ui-screen[aria-busy='true'] .ui-data::after { animation: none; } }
+.ui-skeleton { display: grid; gap: var(--space-lg); }
+.ui-skeleton .ui-hero { min-height: clamp(13rem, 24vw, 19rem); box-sizing: border-box; }
+.ui-skeleton .ui-stat, .ui-skeleton .ui-forecast { min-height: 7rem; box-sizing: border-box; }
+.ui-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

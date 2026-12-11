@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "Weather SDUI",
+    "slug": "weather-sdui",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "weather-sdui",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "dev.weathersdui.mobile" },
+    "android": { "package": "dev.weathersdui.mobile" },
+    "web": { "bundler": "metro", "output": "single" }
+  }
+}

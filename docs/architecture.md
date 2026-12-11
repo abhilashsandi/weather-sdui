@@ -3,7 +3,8 @@
 How the parts fit together. For what each technology does and how they connect, such as Hono
 and Apollo Server, see [technologies.md](technologies.md). For the calls and the JSON at each
 step, including how the layout is merged with live data, see [calls-and-merge.md](calls-and-merge.md).
-For where layouts are stored and how the studio edits them, see
+For how the page updates and loads, see [rendering.md](rendering.md), and for which approach to choose,
+[decision-trees.md](decision-trees.md). For where layouts are stored and how the studio edits them, see
 [registry-and-studio.md](registry-and-studio.md).
 
 ## Layers
@@ -12,15 +13,17 @@ For where layouts are stored and how the studio edits them, see
 
 | Layer | Here |
 | --- | --- |
-| Experience | `apps/web`: Next.js. It renders each page on the server, then json-render takes over in the browser. `apps/studio`: edits the stored layouts |
+| Experience | `apps/web`: Next.js. It renders each page on the server, then json-render takes over in the browser. `apps/mobile`: an Expo app that draws the same screens with React Native ([mobile.md](mobile.md)). `apps/studio`: edits the stored layouts |
 | Platform orchestration: BFF / API gateway | `apps/bff`: Hono does the gateway jobs (session cookie, rate limit, routing, health, the admin token). Apollo Server answers GraphQL at `/graphql`, and a second one the studio's admin API at `/admin/graphql` |
 | Screen registry | `packages/screen-registry`: layout versions in DynamoDB |
 | AI | `apps/bff/src/assistant`: Gemini proposes layout changes for the studio; the BFF checks them |
-| Domain logic | `modules/weather/bff`: GraphQL types and resolvers, and the screen's data |
-| Integration abstraction | `modules/weather/bff/adapters/wttr`: calls wttr.in, checks the reply with Zod, maps it to the module's own types |
+| BFF module | `modules/weather/bff`: GraphQL types and resolvers, and the screen's data. It gets weather from the backend through a client generated from its OpenAPI contract (`packages/api-clients`) |
+| Domain service | `apps/core-stub`: a stand-in for the weather backend. A REST API (`GET /v1/weather`) defined in `contracts/openapi/weather-core.yaml`, answering in its own canonical model |
+| Integration abstraction | `apps/core-stub/src/adapters/wttr`: the partner adapter. Calls wttr.in, checks the reply with Zod, maps it to the canonical model |
 
 The browser only talks to the website. `apps/web/app/api/graphql/route.ts` passes its GraphQL
-calls to the BFF, whose address is read at run time (`BFF_URL`).
+calls to the BFF, whose address is read at run time (`BFF_URL`). The mobile app has no server of
+its own, so it calls the BFF's `/graphql` directly (`EXPO_PUBLIC_BFF_URL`).
 
 ## A screen: stored layout plus data
 
@@ -74,6 +77,9 @@ invalid props and invalid actions, and stops loops.
 `callMutation` names a GraphQL mutation that a module registered, with its variables. The reply is
 an `ActionReply`: a new screen, a message, or both. Expected failures (an unknown city, the
 service down) come back as a screen with a notice, not as GraphQL errors.
+
+The new screen updates the one on the page in place, and skeletons cover the data while the reply is
+on its way. See [rendering.md](rendering.md).
 
 ## The hourly chart, also from the screen JSON
 
@@ -133,17 +139,23 @@ are shared code with no business logic. **modules** are business areas that plug
 weather-sdui/
 ├─ apps/
 │  ├─ bff/                     The BFF: Hono + Apollo Server, port 4200
+│  ├─ mobile/                  The mobile app: Expo, React Native
+│  ├─ core-stub/               The weather backend stand-in: REST, the wttr.in adapter, port 4300
 │  ├─ studio/                  The screen studio: Next.js, port 3300
 │  └─ web/                     The website: Next.js, port 3200
 ├─ packages/
+│  ├─ api-clients/             Typed clients generated from the OpenAPI contracts
 │  ├─ design-tokens/           Token names and their CSS values
 │  ├─ sdui-contract/           What a screen may contain, and its checks
 │  ├─ sdui-renderer-core/      Checks a screen before drawing it, runs its actions (no UI)
 │  ├─ screen-registry/         Layout versions, live pointer, change log: DynamoDB, file or memory
+│  ├─ ui-native/               React Native components, json-render registry, screen renderer
 │  └─ ui-web/                  React components, json-render registry, screen renderer
 ├─ modules/
 │  └─ weather/                 The weather area: adapter, GraphQL, starting layout
-├─ contracts/graphql/bff.graphql  The public GraphQL schema; tests fail on a breaking change to it
+├─ contracts/
+│  ├─ graphql/bff.graphql      The public GraphQL schema; tests fail on a breaking change to it
+│  └─ openapi/weather-core.yaml  The weather backend's REST API; the client is generated from it
 ├─ e2e/                        Browser tests against a fake wttr.in and a fake Gemini
 ├─ docs/                       This document and its diagrams
 ├─ .github/                    CODEOWNERS, and the CI workflow run on every pull request
@@ -158,7 +170,8 @@ weather-sdui/
 ```
 
 Each package and module has its own `package.json`, a `tsconfig.json` for type checking and a
-`tsconfig.build.json` that compiles `src` into `dist`. Nx reads the dependencies between them,
+`tsconfig.build.json` that compiles `src` into `dist`. Two exceptions: `apps/mobile` and
+`packages/ui-native` are compiled by Expo's bundler (Metro), so they have no build step. Nx reads the dependencies between them,
 so `nx run-many -t build` builds the contract before the code that uses it.
 
 ### apps/bff: the BFF host
@@ -213,6 +226,31 @@ apps/bff/src/
 | `src/modules.ts` | The list of modules this site shows: the only place a module is named |
 | `next.config.ts` | Next.js settings for the workspace |
 
+### apps/core-stub: the weather backend stand-in
+
+```
+apps/core-stub/src/
+├─ app.ts                  GET /v1/weather?city=... and /health, typed from the OpenAPI contract
+├─ server.ts               Starts it on port 4300
+├─ city.ts                 Checks the city name
+├─ adapters/wttr/          The partner adapter
+│  ├─ client.ts            Calls wttr.in, with a timeout and one retry
+│  ├─ schema.ts            Zod check of wttr.in's reply
+│  ├─ map.ts               Turns it into the canonical model (WeatherReport)
+│  └─ fixtures/dallas.json A real wttr.in reply, for tests
+└─ core.test.ts            The adapter, and every answer checked against the contract's schemas
+```
+
+It stands in for a backend domain service: the BFF never calls the partner itself, and nothing
+upstream sees wttr.in's field names. A real backend would replace it behind the same contract.
+
+### packages/api-clients: generated clients
+
+`src/generated/weather-core.ts` is generated from `contracts/openapi/weather-core.yaml` by
+`openapi-typescript` (`npm run clients:generate`); `src/weather-core.ts` wraps it with
+`openapi-fetch`, so paths, query parameters and answers are checked by TypeScript. Its tests fail
+when the contract is not valid OpenAPI or the generated file is out of date.
+
 ### apps/studio: the screen studio
 
 ```
@@ -242,6 +280,7 @@ apps/studio/
 | --- | --- | --- |
 | `design-tokens` | `src/index.ts` | The token names a screen may use: spaces, tones, emphasis |
 | | `src/tokens.css` | Their values for the web, as CSS variables |
+| | `src/values.ts` | The same values as numbers and colours, for React Native; a test keeps them equal to the CSS |
 | `sdui-contract` | `src/components/*.ts` | One file per component: its Zod props, description, and whether it holds children |
 | | `src/catalog.ts` | The json-render catalog, made with `defineCatalog` from those files |
 | | `src/actions.ts` | The actions (`navigate`, `toast`, `callMutation`) and their params |
@@ -257,6 +296,9 @@ apps/studio/
 | | `src/ScreenRenderer.tsx` | Draws a screen with json-render's `JSONUIProvider` and `Renderer` |
 | | `src/modules.ts` | What a module provides to the website: mutations and widgets |
 | | `src/styles.css` | The components' styles, from token variables only |
+| `ui-native` | `src/components/*.tsx` | One React Native component per catalog type, the same types as `ui-web` |
+| | `src/registry.tsx`, `src/ScreenRenderer.tsx` | The same as in `ui-web`, with `@json-render/react-native` |
+| | `src/theme.ts`, `src/modules.ts` | Shared styles from the tokens; what a module provides to the mobile app |
 | `screen-registry` | `src/types.ts` | The `ScreenRegistry` interface: live, versions, save, publish, audit, seed |
 | | `src/dynamo.ts` | The registry in DynamoDB: one table, a partition per screen |
 | | `src/file.ts` | The same in one local JSON file, for running without a database |
@@ -271,26 +313,25 @@ modules/weather/
 ├─ screens/
 │  └─ weather.home.json        The screen's layout as a file: new screens go live, changes become drafts
 ├─ bff/                        Used by the BFF
-│  ├─ adapters/wttr/
-│  │  ├─ client.ts             Calls wttr.in, with a timeout and one retry
-│  │  ├─ schema.ts             Zod check of wttr.in's reply
-│  │  ├─ map.ts                Turns it into this module's own types
-│  │  └─ fixtures/dallas.json  A real reply, for tests
-│  ├─ source.ts                WeatherSource: the adapter behind a 10-minute cache
+│  ├─ fixtures/dallas-report.json  The backend's answer for Dallas, for tests
+│  ├─ source.ts                WeatherSource: the backend's generated client behind a 10-minute cache
 │  ├─ input.ts                 Checks a city name and the units
 │  ├─ screen-data.ts           The data for weather.home, as text ready to show
 │  ├─ schema.ts                The module's GraphQL types, Query and Mutation fields
 │  ├─ resolvers.ts             Answers them
 │  └─ index.ts                 The BFF module: everything above, for apps/bff
-└─ web/                        Used by the website
-   ├─ mutations.ts             The GraphQL documents the screen's buttons may run
-   ├─ web.css                  Styles for hand-built parts (none now)
-   └─ index.ts                 The web module: everything above, for apps/web
+├─ web/                        Used by the website
+│  ├─ mutations.ts             The GraphQL documents the screen's buttons may run
+│  ├─ web.css                  Styles for hand-built parts (none now)
+│  └─ index.ts                 The web module: everything above, for apps/web
+└─ mobile/                     Used by the mobile app
+   └─ index.ts                 The manifest and the same mutation documents, for apps/mobile
 ```
 
 Each part of a module sits at its root, side by side: `screens/` (data), `bff/` (code the BFF
-loads), `web/` (code the website loads), and `module.json`. A module could add `mobile/` and
-`agent-tools/` the same way. The build compiles `bff/` and `web/` into `dist/bff/` and `dist/web/`;
+loads), `web/` (code the website loads), `mobile/` (what the mobile app loads), and
+`module.json`. A module could add `agent-tools/` the same way. The build compiles `bff/`, `web/`
+and `mobile/` into `dist/`;
 `screens/` and `module.json` are data and are read as they are, with no build step.
 
 ### Dependency rules
@@ -300,8 +341,9 @@ loads), `web/` (code the website loads), and `module.json`. A module could add `
 | `apps/*` | `packages/*`, `modules/*` | Another app |
 | `modules/*` | `packages/*` | Another module |
 | `packages/*` | Other packages | `apps/*`, `modules/*` |
-| `sdui-contract`, `sdui-renderer-core`, `design-tokens` | Each other, json-render, Zod | React components or the DOM, so a mobile app can share them |
+| `sdui-contract`, `sdui-renderer-core`, `design-tokens` | Each other, json-render, Zod | React components or the DOM, so the mobile app shares them |
 | The website and widgets | GraphQL through `/api/graphql` | The adapter or wttr.in directly |
+| The mobile app | GraphQL at the BFF's `/graphql` | The backend, the adapter or wttr.in directly |
 
 `npm run lint` enforces them with Nx's module-boundary rule (`eslint.config.mjs`): each
 project's `package.json` carries tags (`type:app`, `type:module`, `type:package`, and
@@ -317,6 +359,12 @@ not resolve it. `.github/CODEOWNERS` names who reviews each folder.
 2. `packages/ui-web/src/components/<Name>.tsx`: its React component, then add it to
    `components/index.ts`. TypeScript fails until both sides have it.
 3. Its styles in `packages/ui-web/src/styles.css`, from token variables only.
+4. `packages/ui-native/src/components/<Name>.tsx`: the same for React Native, with styles from
+   `design-tokens`' values, then add it to that `components/index.ts`. TypeScript fails until
+   the mobile app has it too.
+
+If it shows data, let skeletons cover it: see
+[rendering.md](rendering.md#a-new-component-that-shows-data).
 
 The studio checks and previews the new component as soon as the BFF and studio are rebuilt.
 
@@ -339,7 +387,7 @@ Nothing else in the apps changes: the menu, routes, schema and screens come from
   `@key(fields: "id")`.
 - Each module owns its own types. Query and Mutation are extended, never copied.
 - Resolvers and screen data read weather through `WeatherSource`, so that source can later be a
-  call through Apollo Router instead of the adapter.
+  call through Apollo Router instead of the backend's client.
 - The request context comes from the request, so a subgraph behind a router works the same.
 
 Later, Hono stays at the edge and Apollo Router joins the subgraphs. Check Apollo's licence terms
@@ -353,7 +401,9 @@ for the Router features you need first.
 - One environment: each screen has one live version. Listing screens scans the table.
 - wttr.in reports its observation time in UTC, and names its nearest weather station, which can
   be another town: the page names the city as typed, and the station in the small print.
-- The chart's labels are small on a phone; "Show as a table" gives the same numbers.
+- The website's chart labels are small on a phone; "Show as a table" gives the same numbers. The
+  mobile app draws a narrower chart, so its labels stay readable.
+- The mobile app is tested in its browser version and in unit tests, not on a device or emulator.
 - The Docker image holds the whole workspace (about 1 GB). A slimmer production image is possible.
 
 ## Diagrams

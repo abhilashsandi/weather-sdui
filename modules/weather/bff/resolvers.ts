@@ -1,5 +1,5 @@
 import type { BffContext } from '@weather-sdui/sdui-contract';
-import type { WeatherReport } from './adapters/wttr/map.js';
+import type { WeatherReport } from './source.js';
 import { City, type Units } from './input.js';
 import type { WeatherContext } from './screen-data.js';
 

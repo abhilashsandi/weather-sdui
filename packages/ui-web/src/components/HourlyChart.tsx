@@ -29,7 +29,7 @@ function Chart({ title, unit, hours }: { title: string; unit: string; hours: Hou
   return (
     <section className="ui-hourly" aria-labelledby={titleId}>
       <h2 id={titleId}>{title}</h2>
-      <figure>
+      <figure className="ui-data">
         <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`Temperature today, from ${Math.round(Math.min(...temps))} to ${Math.round(Math.max(...temps))} ${unit}`}>
           <path d={line} className="ui-hourly-line" />
           {hours.map((hour, index) => (

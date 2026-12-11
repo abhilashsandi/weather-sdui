@@ -1,4 +1,6 @@
+import { ScreenSkeleton } from '@weather-sdui/ui-web/skeleton';
 import { notFound } from 'next/navigation';
+import { Suspense, type ReactNode } from 'react';
 import { fetchScreen } from '../../src/bff';
 import { ModulePage } from '../../src/module-page';
 import { routes } from '../../src/modules';
@@ -7,6 +9,9 @@ interface Props {
   params: Promise<{ path: string[] }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
+
+/** A screen that arrives within this time is sent as finished HTML; after it, a skeleton goes first. */
+const WAIT_MS = 250;
 
 /** Every module page. The route comes from a module.json; the screen from the BFF. */
 export default async function Page({ params, searchParams }: Props) {
@@ -17,6 +22,21 @@ export default async function Page({ params, searchParams }: Props) {
   const query = Object.fromEntries(
     Object.entries(await searchParams).flatMap(([key, value]) => (typeof value === 'string' && value.length <= 200 ? [[key, value]] : [])),
   );
-  const screen = await fetchScreen(route.screen, query);
-  return <ModulePage moduleId={route.module} widgets={route.widgets} initial={screen} />;
+  const page = fetchScreen(route.screen, query).then((screen) => <ModulePage moduleId={route.module} widgets={route.widgets} initial={screen} />);
+  const inTime = await Promise.race([page, new Promise<undefined>((resolve) => setTimeout(resolve, WAIT_MS, undefined))]);
+  if (inTime) return inTime;
+  return (
+    <Suspense fallback={<Waiting />}>
+      <Arriving page={page} />
+    </Suspense>
+  );
 }
+
+const Arriving = async ({ page }: { page: Promise<ReactNode> }) => page;
+
+const Waiting = () => (
+  <>
+    <ScreenSkeleton />
+    <noscript>This page is taking a while, and needs JavaScript to finish loading. Reload it to try again.</noscript>
+  </>
+);

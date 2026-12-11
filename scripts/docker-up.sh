@@ -25,6 +25,11 @@ docker run -d --name wsdui-dynamodb --network "$NET" --user root -w /home/dynamo
   -v weather-sdui-dynamodb:/home/dynamodblocal/data -p 127.0.0.1:8000:8000 \
   amazon/dynamodb-local:3.3.2 -jar DynamoDBLocal.jar -sharedDb -dbPath ./data
 
+# The weather backend: a stand-in domain service with the wttr.in adapter.
+docker run -d --name wsdui-core --network "$NET" -p 127.0.0.1:4300:4300 \
+  -e HOST=0.0.0.0 -e PORT=4300 \
+  weather-sdui node apps/core-stub/dist/server.js
+
 # The Gemini key file is mounted read-only, never copied. Without it, AI edits are off.
 KEY_ARGS=()
 if [ -f "$KEY_FILE" ]; then
@@ -35,6 +40,7 @@ fi
 
 docker run -d --name wsdui-bff --network "$NET" -p 127.0.0.1:4200:4200 \
   -e HOST=0.0.0.0 -e PORT=4200 \
+  -e WEATHER_CORE_URL=http://wsdui-core:4300 -e CORS_ORIGINS="${CORS_ORIGINS:-http://localhost:8081}" \
   -e DYNAMODB_TABLE=sdui-screens -e DYNAMODB_ENDPOINT=http://wsdui-dynamodb:8000 \
   -e AWS_REGION=us-east-1 -e AWS_ACCESS_KEY_ID=local -e AWS_SECRET_ACCESS_KEY=local \
   -e ADMIN_TOKEN="$ADMIN_TOKEN" "${KEY_ARGS[@]}" \

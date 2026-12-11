@@ -27,6 +27,9 @@ const isScalar = (value: unknown): value is Scalar => ['string', 'number', 'bool
 export function createActionHandlers(app: AppActions, telemetry?: Telemetry): JsonRenderHandlers {
   const report = safeTelemetry(telemetry);
   const pending = new Set<string>();
+  // Replies can arrive out of order. One older than a reply already shown would put back wrong data.
+  let sent = 0;
+  let shown = 0;
 
   function check<T>(name: ActionName, schema: z.ZodType<T>, params: unknown): T | undefined {
     const result = schema.safeParse(params);
@@ -54,6 +57,8 @@ export function createActionHandlers(app: AppActions, telemetry?: Telemetry): Js
       const key = JSON.stringify([params.name, variables]);
       if (pending.has(key)) return;
       pending.add(key);
+      sent += 1;
+      const turn = sent;
       try {
         const reply = await app.runMutation(params.name, variables as Record<string, Scalar>);
         if (!reply) {
@@ -61,6 +66,8 @@ export function createActionHandlers(app: AppActions, telemetry?: Telemetry): Js
           app.toast('That did not work. Try again.', 'danger');
           return;
         }
+        if (turn < shown) return;
+        shown = turn;
         if (reply.screen) app.showScreen(reply.screen);
         if (reply.message) app.toast(reply.message, reply.tone ?? undefined);
       } finally {

@@ -9,13 +9,16 @@ catalog:
   "@apollo/server": 5.5.4
   "@aws-sdk/client-dynamodb": 3.1188.0
   "@aws-sdk/lib-dynamodb": 3.1188.0
+  "@apidevtools/swagger-parser": 13.1.0
   "@apollo/subgraph": 2.17.0
   "@codemirror/lang-json": 6.0.2
   "@codemirror/lint": 6.9.8
   "@hono/node-server": 2.1.11
+  ajv: 8.20.0
   "@json-render/core": 0.23.2
   "@nx/eslint-plugin": 24.1.1
   "@json-render/react": 0.23.2
+  "@json-render/react-native": 0.23.2
   "@playwright/test": 1.65.2
   "@testing-library/react": 16.3.3
   "@types/node": 26.6.4
@@ -28,6 +31,8 @@ catalog:
   hono: 4.13.24
   jsdom: 31.0.1
   next: 16.5.0
+  openapi-fetch: 0.17.0
+  openapi-typescript: 7.13.0
   nx: 24.1.1
   pino: 10.4.0
   react: 19.3.1
@@ -36,6 +41,22 @@ catalog:
   typescript-eslint: 8.75.0
   vitest: 5.1.2
   zod: 4.6.7
+
+# The mobile app follows the versions its Expo SDK expects. React Native needs this exact React.
+catalogs:
+  # Ranges for peer dependencies, so web (React 19.3.1) and mobile (19.3.0) can share packages.
+  peers:
+    react: ^19.3.0
+  mobile:
+    "@expo/metro-runtime": 58.0.19
+    expo: 58.1.2
+    expo-status-bar: 58.0.6
+    react: 19.3.0
+    react-dom: 19.3.0
+    react-native: 0.88.2
+    react-native-safe-area-context: 5.11.1
+    react-native-svg: 15.16.0
+    react-native-web: 0.21.4
 
 catalogMode: strict
 

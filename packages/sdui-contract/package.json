@@ -26,7 +26,7 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "react": "catalog:"
+    "react": "catalog:peers"
   },
   "peerDependenciesMeta": {
     "react": {

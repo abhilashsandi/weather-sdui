@@ -1,57 +1,45 @@
 import { readFileSync } from 'node:fs';
 import { HourPoints, missingState, Screen, ScreenTemplate, type BffContext } from '@weather-sdui/sdui-contract';
 import { describe, expect, it, vi } from 'vitest';
-import { fetchWeather } from './adapters/wttr/client.js';
 import { weatherHome } from './screen-data.js';
 import { createWeatherSource, type WeatherSource } from './source.js';
 
-const fixture = readFileSync(new URL('./adapters/wttr/fixtures/dallas.json', import.meta.url), 'utf8');
+/** The weather backend's answer for Dallas, in its canonical model (from a real wttr.in reply). */
+const report = readFileSync(new URL('./fixtures/dallas-report.json', import.meta.url), 'utf8');
 const template = ScreenTemplate.parse(JSON.parse(readFileSync(new URL('../screens/weather.home.json', import.meta.url), 'utf8')));
 
-/** A fetch that answers from a list, in order. */
+/** A stand-in for the weather backend: answers from a list, in order. */
 const answering = (...replies: (Response | Error)[]) =>
-  vi.fn(async () => {
+  vi.fn(async (_request: Request) => {
     const next = replies.shift();
     if (!next || next instanceof Error) throw next ?? new Error('no more replies');
     return next;
   });
-const json = () => new Response(fixture, { status: 200, headers: { 'content-type': 'application/json' } });
-
-describe('wttr.in adapter', () => {
-  it('maps a real reply for Dallas', async () => {
-    const result = await fetchWeather('Dallas', { fetch: answering(json()) });
-    if (!result.ok) throw new Error(result.detail);
-    const { report } = result;
-    expect(report.city).toEqual({ id: 'dallas', name: 'Dallas', region: 'Texas', country: 'United States of America' });
-    expect(report.current).toMatchObject({ tempF: 62, tempC: 16, description: 'Sunny', humidity: 37, windDirection: 'WNW' });
-    expect(report.days).toHaveLength(3);
-    expect(report.days[0]).toMatchObject({ sunrise: '07:18 AM', sunset: '05:21 PM' });
-    expect(report.hours.map((hour) => hour.time)).toEqual(['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00']);
-  });
-
-  it('treats wttr.in\'s plain-text error as "not found", without retrying', async () => {
-    const get = answering(new Response('location not found: upstream error', { status: 500 }));
-    expect(await fetchWeather('Nowhere', { fetch: get })).toMatchObject({ ok: false, reason: 'not_found' });
-    expect(get).toHaveBeenCalledTimes(1);
-  });
-
-  it('retries once, then reports the service as unavailable', async () => {
-    const get = answering(new Error('socket hang up'), new Response('busy', { status: 503 }));
-    expect(await fetchWeather('Dallas', { fetch: get })).toMatchObject({ ok: false, reason: 'unavailable', detail: 'status 503' });
-    expect(get).toHaveBeenCalledTimes(2);
-  });
-
-  it('refuses a reply in another shape', async () => {
-    const get = answering(new Response('{"weather": []}', { status: 200 }));
-    expect(await fetchWeather('Dallas', { fetch: get })).toMatchObject({ ok: false, reason: 'unavailable' });
-  });
-});
+const ok = () => new Response(report, { status: 200, headers: { 'content-type': 'application/json' } });
+const problem = (status: number, code: string) =>
+  new Response(JSON.stringify({ code, message: code }), { status, headers: { 'content-type': 'application/json' } });
 
 describe('weather source', () => {
+  it('calls GET /v1/weather through the generated client', async () => {
+    const get = answering(ok());
+    const result = await createWeatherSource({ fetch: get as unknown as typeof fetch, baseUrl: 'http://core' }).get('Dallas');
+    expect(result).toMatchObject({ ok: true, report: { city: { id: 'dallas' }, current: { tempF: 62 } } });
+    expect(get.mock.calls[0]![0].url).toBe('http://core/v1/weather?city=Dallas');
+  });
+
+  it('turns the backend\'s problems into results', async () => {
+    const source = (reply: Response) => createWeatherSource({ fetch: answering(reply) as unknown as typeof fetch });
+    expect(await source(problem(404, 'CITY_NOT_FOUND')).get('Nowhere')).toMatchObject({ ok: false, reason: 'not_found' });
+    expect(await source(problem(400, 'INVALID_CITY')).get('x')).toMatchObject({ ok: false, reason: 'invalid' });
+    expect(await source(problem(503, 'PARTNER_UNAVAILABLE')).get('Dallas')).toMatchObject({ ok: false, reason: 'unavailable' });
+    const down = createWeatherSource({ fetch: answering(new Error('connect ECONNREFUSED')) as unknown as typeof fetch });
+    expect(await down.get('Dallas')).toMatchObject({ ok: false, reason: 'unavailable', detail: 'connect ECONNREFUSED' });
+  });
+
   it('reuses a report until it is old, shares a call, and skips the cache when asked', async () => {
     let time = 0;
-    const get = vi.fn(async () => json());
-    const source = createWeatherSource({ fetch: get, now: () => time, ttlMs: 1000 });
+    const get = vi.fn(async () => ok());
+    const source = createWeatherSource({ fetch: get as unknown as typeof fetch, now: () => time, ttlMs: 1000 });
     await Promise.all([source.get('Dallas'), source.get('dallas ')]);
     expect(get).toHaveBeenCalledTimes(1);
     time = 999;
@@ -64,15 +52,15 @@ describe('weather source', () => {
   });
 
   it('does not keep a failure', async () => {
-    const get = answering(new Response('down', { status: 503 }), new Response('down', { status: 503 }), json());
-    const source = createWeatherSource({ fetch: get });
+    const get = answering(problem(503, 'PARTNER_UNAVAILABLE'), ok());
+    const source = createWeatherSource({ fetch: get as unknown as typeof fetch });
     expect((await source.get('Dallas')).ok).toBe(false);
     expect((await source.get('Dallas')).ok).toBe(true);
   });
 });
 
 const context = (source: WeatherSource) => ({ modules: { weather: { source } } }) as unknown as BffContext;
-const fromFixture: WeatherSource = { get: async () => fetchWeather('Dallas', { fetch: answering(json()) }) };
+const fromFixture: WeatherSource = { get: async () => ({ ok: true, report: JSON.parse(report) }) };
 
 /** What the BFF host does: the stored layout with the data put into its state. */
 async function filled(params: Record<string, string>, source = fromFixture) {

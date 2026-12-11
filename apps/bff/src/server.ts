@@ -26,6 +26,7 @@ const { app, apollo, admin } = await createApp({
   ...(assistant && { assistant }),
   logger,
   production: process.env.NODE_ENV === 'production',
+  corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
 });
 if (!admin) logger.info('ADMIN_TOKEN is not set: the admin API for the studio is off');
 

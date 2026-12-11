@@ -9,6 +9,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./skeleton": {
+      "types": "./dist/ScreenSkeleton.d.ts",
+      "default": "./dist/ScreenSkeleton.js"
+    },
     "./styles.css": "./src/styles.css"
   },
   "scripts": {
@@ -23,7 +27,7 @@
     "@json-render/react": "catalog:"
   },
   "peerDependencies": {
-    "react": "catalog:"
+    "react": "catalog:peers"
   },
   "devDependencies": {
     "@testing-library/react": "catalog:",

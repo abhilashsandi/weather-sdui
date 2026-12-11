@@ -1,0 +1,22 @@
+flowchart LR
+  subgraph bff ["apps/bff"]
+    screen["screen(id, ctx)<br/>picks the version this renderer can draw,<br/>merges in the data"]
+  end
+  json[["The same screen JSON<br/>json-render spec + state"]]
+  subgraph shared ["Shared packages"]
+    contract["sdui-contract<br/>catalog, Zod checks"]
+    core["sdui-renderer-core<br/>sanitize, action handlers"]
+  end
+  subgraph webapp ["apps/web"]
+    rweb["@json-render/react"] --> uiweb["ui-web<br/>HTML + CSS"]
+  end
+  subgraph mobileapp ["apps/mobile (Expo)"]
+    rnative["@json-render/react-native"] --> uinative["ui-native<br/>React Native views,<br/>react-native-svg"]
+  end
+  screen --> json
+  json -- "through /api/graphql" --> rweb
+  json -- "directly, EXPO_PUBLIC_BFF_URL" --> rnative
+  contract -.-> uiweb
+  contract -.-> uinative
+  core -.-> rweb
+  core -.-> rnative

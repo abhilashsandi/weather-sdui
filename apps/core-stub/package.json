@@ -1,0 +1,29 @@
+{
+  "name": "@weather-sdui/core-stub",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A stand-in for the weather domain service the BFF calls: the wttr.in partner adapter behind a REST API defined in contracts/openapi/weather-core.yaml.",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "dev": "node --watch --use-system-ca --use-env-proxy --env-file-if-exists=../../.env dist/server.js",
+    "start": "node --use-system-ca --use-env-proxy --env-file-if-exists=../../.env dist/server.js"
+  },
+  "dependencies": {
+    "@hono/node-server": "catalog:",
+    "@weather-sdui/api-clients": "workspace:*",
+    "hono": "catalog:",
+    "pino": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "catalog:",
+    "@types/node": "catalog:",
+    "ajv": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "nx": { "tags": ["type:app"] }
+}

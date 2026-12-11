@@ -1,5 +1,5 @@
 import type { ScreenData } from '@weather-sdui/sdui-contract';
-import type { WeatherReport } from './adapters/wttr/map.js';
+import type { WeatherReport } from './source.js';
 import { City, DEFAULT_CITY, Units } from './input.js';
 import type { WeatherSource } from './source.js';
 
@@ -83,7 +83,8 @@ export const weatherHome: ScreenData = async (params, ctx) => {
   }
   const result = await source.get(city, { fresh: fresh ?? false });
   if (!result.ok) {
-    return { params: { city, units }, state: { ...base, status: result.reason, notice: NOTICES[result.reason] }, maxAgeSec: 0 };
+    const notice = result.reason === 'invalid' ? { ...NOTICES.invalid, message: result.detail } : NOTICES[result.reason];
+    return { params: { city, units }, state: { ...base, status: result.reason, notice }, maxAgeSec: 0 };
   }
   return {
     params: { city, units },

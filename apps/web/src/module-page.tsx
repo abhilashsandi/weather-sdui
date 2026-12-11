@@ -60,7 +60,7 @@ export function ModulePage({ moduleId, widgets, initial }: Props) {
 
   return (
     <>
-      <ScreenRenderer key={`${screen.rev}:${JSON.stringify(screen.params)}:${JSON.stringify(screen.spec.state)}`} spec={screen.spec} app={app} telemetry={(event) => console.warn('[sdui]', event)} />
+      <ScreenRenderer key={screen.screenId} spec={screen.spec} app={app} telemetry={(event) => console.warn('[sdui]', event)} />
       {widgets.map((name) => {
         const Widget = module?.widgets[name];
         return Widget ? <Widget key={name} params={screen.params} /> : null;

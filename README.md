@@ -2,17 +2,20 @@
 
 A proof of concept for server-driven UI. The BFF builds each screen from a **stored layout** (a
 json-render spec saved as JSON in a database) and **live data** from an external adapter
-(wttr.in), and the website draws it with Vercel's json-render. A **studio** edits the layouts as
+(wttr.in). The website and an Expo mobile app draw the same screen JSON with Vercel's json-render:
+React components on the web, React Native components on the phone. A **studio** edits the layouts as
 JSON, previews them with live data, and publishes or rolls back a version without a deploy.
 Gemini can propose a layout change from a request in words, which a person reviews and saves.
 
 | Part | Technology |
 | --- | --- |
 | Website | Next.js 16 (App Router), React 19 |
-| Screens | Vercel json-render (`@json-render/core`, `@json-render/react`) |
+| Mobile app | Expo SDK 58, React Native 0.88: the same screens, drawn with `@json-render/react-native` ([docs/mobile.md](docs/mobile.md)) |
+| Screens | Vercel json-render (`@json-render/core`, `@json-render/react`, `@json-render/react-native`) |
 | BFF | Hono for gateway jobs, Apollo Server for GraphQL, as a Federation 2 subgraph |
 | Checks | Zod: adapter replies, the screen contract, inputs |
-| Adapter | wttr.in, `https://wttr.in/{city}?format=j1` |
+| Backend | `apps/core-stub`: a stand-in weather service with a REST API defined in OpenAPI; the BFF calls it through a generated client |
+| Adapter | wttr.in, `https://wttr.in/{city}?format=j1`, inside the backend |
 | Screen registry | DynamoDB (DynamoDB Local in Docker): every layout version, the live one, a change log |
 | Studio | Next.js with CodeMirror: edit layout JSON, preview, save, publish, roll back |
 | AI edits | Gemini (REST, structured output): describe a change, get a checked JSON Patch to review |
@@ -37,13 +40,16 @@ Node.js 24 to 26. pnpm comes through npx; nothing is installed globally.
 | Command | Does |
 | --- | --- |
 | `npm run setup` | Installs the packages and builds everything. Run it once, and after pulling changes |
-| `npm start` | Starts the BFF (4200), the app (3200) and the studio (3300) together. Ctrl+C stops them |
-| `npm run start:bff`, `start:web`, `start:studio` | Starts one of them, for one terminal each |
+| `npm start` | Starts the weather backend (4300), the BFF (4200), the app (3200) and the studio (3300) together. Ctrl+C stops them |
+| `npm run start:core`, `start:bff`, `start:web`, `start:studio` | Starts one of them, for one terminal each |
 | `npm run dev` | The same, rebuilding as files change |
+| `npm run start:mobile` | Starts the mobile app with Expo: **w** for a browser, **a** for an Android emulator, **i** for the iOS simulator, or scan the QR code with Expo Go. Needs the BFF running ([docs/mobile.md](docs/mobile.md)) |
+| `npm run mobile:web`, `mobile:web:build` | The mobile app in a browser, or built for the browser into `apps/mobile/dist-web` |
 | `npm run check` | Type checks, unit tests and the boundary rules |
 | `npm run lint` | The boundary rules alone: which apps, modules and packages may import which |
 | `npm run schema:update` | Rewrites `contracts/graphql/bff.graphql` after an intended, additive GraphQL change |
-| `npm run e2e` | Browser tests, with a fake wttr.in and a fake Gemini. Set `PW_CHANNEL=msedge` or `chrome` to use an installed browser |
+| `npm run clients:generate` | Regenerates the typed client in `packages/api-clients` after a change to `contracts/openapi/` |
+| `npm run e2e` | Browser tests, on the last build (run `npm run build` first), with a fake wttr.in and a fake Gemini, including the mobile app's browser version. Set `PW_CHANNEL=msedge` or `chrome` to use an installed browser |
 | `npm run reset:local` | Deletes `.data/`, the screens kept without a database, so the next start loads the starting layouts |
 | `npm run docker:up` | Builds and starts everything in Docker Compose, with DynamoDB Local |
 | `npm run docker:tools` | The same, plus the database UI at http://localhost:8001 |
@@ -91,6 +97,8 @@ registry, start DynamoDB Local (`docker compose up -d dynamodb`) and run
 | `packages/sdui-contract/src/components/` | One file per component: its Zod props and description |
 | `packages/sdui-contract/src/catalog.ts` | The json-render catalog, made with `defineCatalog` from those files |
 | `packages/ui-web/src/components/` | One React component per file, registered with `defineRegistry` in `registry.tsx` |
+| `packages/ui-native/src/components/` | The same components for React Native, one per file, for the mobile app |
+| `apps/mobile/src/App.tsx` | The mobile app: asks the BFF for the screen and draws it with `ui-native` |
 | `packages/ui-web/src/components/HourlyChart.tsx` | The hourly chart: a json-render component that draws points from the screen's state |
 
 [docs/architecture.md](docs/architecture.md) explains how it fits together, with diagrams, and
@@ -99,21 +107,28 @@ what every folder and file does ([Folder structure](docs/architecture.md#folder-
 such as Hono and Apollo Server. [docs/calls-and-merge.md](docs/calls-and-merge.md) follows real
 requests and shows, step by step, how the stored layout is merged with live weather data.
 [docs/registry-and-studio.md](docs/registry-and-studio.md) explains where layouts are stored, the
-admin API, and the studio.
+admin API, and the studio. [docs/mobile.md](docs/mobile.md) explains the mobile app and how to run
+it in a browser, an emulator or on a phone. [docs/rendering.md](docs/rendering.md) explains how the
+page updates after a button press, and the loading skeletons.
+[docs/decision-trees.md](docs/decision-trees.md) helps choose an approach when adding something.
 
 ## Folders
 
 ```
 apps/web/              Next.js shell: routes and menu from module.json, draws screens
+apps/core-stub/        Weather backend stand-in: REST API from OpenAPI, the wttr.in adapter
 apps/bff/              Hono + Apollo host: loads modules, builds screens, /graphql, /admin/graphql, /health
+apps/mobile/           Expo app: the same screens from the BFF, drawn with React Native
 apps/studio/           Next.js studio: edit layout JSON, preview, save, publish, roll back, retire, ask Gemini
+packages/api-clients/  Typed clients generated from contracts/openapi
 packages/design-tokens/  Token names and their CSS values
 packages/sdui-contract/  json-render catalog, actions, screen format, renderer versions, Zod checks
 packages/sdui-renderer-core/  Checks a screen before drawing, runs its actions (no UI)
 packages/screen-registry/  Layout versions (status, hash, minRenderer), live pointer, change log: DynamoDB, a file, or memory
 packages/ui-web/       React components, json-render registry, screen renderer
-modules/weather/       The weather module: adapter, GraphQL, starting layout
-contracts/graphql/      The public GraphQL schema snapshot; tests fail on breaking changes
+packages/ui-native/    React Native components, json-render registry, screen renderer
+modules/weather/       The weather module: GraphQL, screen data, screen layout, web and mobile entries
+contracts/             The public GraphQL schema snapshot, and the backend's OpenAPI contract
 e2e/                   Playwright tests with a fake wttr.in and a fake Gemini
 docs/                  Architecture and diagrams
 .github/               CI workflow and CODEOWNERS

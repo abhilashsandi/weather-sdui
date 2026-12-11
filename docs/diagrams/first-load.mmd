@@ -1,0 +1,6 @@
+flowchart LR
+  A[Page opens] --> B[Next.js asks the BFF<br/>for the screen]
+  B --> C{Ready within<br/>250 ms?}
+  C -->|Yes| D[Finished HTML]
+  C -->|No| E[Header and skeleton<br/>sent at once]
+  E --> F[The screen follows in the<br/>same response, and replaces it]

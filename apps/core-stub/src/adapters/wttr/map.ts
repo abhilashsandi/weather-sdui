@@ -1,38 +1,8 @@
+import type { WeatherReport } from '@weather-sdui/api-clients';
 import type { WttrReply } from './schema.js';
 
-/** Weather in this module's own words, so nothing else depends on wttr.in's field names. */
-export interface WeatherReport {
-  city: { id: string; name: string; region: string; country: string };
-  /** As wttr.in gives it: UTC, such as "09:19 PM". */
-  observedAt: string;
-  current: {
-    tempF: number;
-    tempC: number;
-    feelsLikeF: number;
-    feelsLikeC: number;
-    description: string;
-    humidity: number;
-    windMph: number;
-    windKmph: number;
-    windDirection: string;
-    uvIndex: number;
-    visibilityMiles: number;
-    visibilityKm: number;
-  };
-  days: {
-    date: string;
-    highF: number;
-    lowF: number;
-    highC: number;
-    lowC: number;
-    description: string;
-    rainChance: number;
-    sunrise: string;
-    sunset: string;
-  }[];
-  /** Today, every three hours. */
-  hours: { time: string; tempF: number; tempC: number; rainChance: number; description: string }[];
-}
+/** The canonical model, from the OpenAPI contract: nothing upstream sees wttr.in's field names. */
+export type { WeatherReport } from '@weather-sdui/api-clients';
 
 const text = (list: { value: string }[]) => (list[0]?.value ?? '').trim();
 

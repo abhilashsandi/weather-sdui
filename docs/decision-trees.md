@@ -1,0 +1,113 @@
+# Decision trees
+
+Which approach to choose when adding or changing something. Each tree starts with a question and ends
+with what to do here.
+
+## Should this be a server-driven screen?
+
+```mermaid
+flowchart TD
+  A{Does it change often, or must web<br/>and mobile match?} -->|No| H[Hand-built page or widget]
+  A -->|Yes| B{Can existing components<br/>draw it?}
+  B -->|Yes| S[Server-driven screen]
+  B -->|No| C{Would a new component be<br/>used on other screens too?}
+  C -->|Yes| N[Add the component,<br/>then a server-driven screen]
+  C -->|No| D{Is it very interactive:<br/>a map, drag and drop, live updates?}
+  D -->|Yes| H
+  D -->|No| N
+```
+
+Hand-built pages read typed GraphQL fields, such as `weather(city)`, from the same BFF.
+
+## I need to change a screen. What has to ship?
+
+```mermaid
+flowchart TD
+  A{What changes?} -->|Order, wording, adding or<br/>removing existing parts| S[Publish a layout in the studio.<br/>No release]
+  A -->|Where a value comes from| B[Change the module's screen data.<br/>Deploy the BFF]
+  A -->|How a component looks or works| C[Change ui-web and ui-native.<br/>Deploy the website, update the app]
+  A -->|A new kind of component| D[Add it to the contract, ui-web and<br/>ui-native, and raise RENDERER_VERSION.<br/>Deploy and release, then publish]
+  D --> E[Older apps keep the newest<br/>version they can draw]
+```
+
+## Which version of a screen does an app get?
+
+```mermaid
+flowchart TD
+  A[An app asks for a screen,<br/>with its renderer version] --> B{Can it draw the<br/>live version?}
+  B -->|Yes| L[The live version]
+  B -->|No| C{Is there an older published<br/>version it can draw?}
+  C -->|Yes| O[The newest of those]
+  C -->|No| U[UPDATE_REQUIRED:<br/>ask the person to update]
+```
+
+A version that has been retired is never sent. See
+[registry-and-studio.md](registry-and-studio.md#how-the-bff-picks-a-version).
+
+## A reply arrived. What happens to the page?
+
+```mermaid
+flowchart TD
+  A[A reply to a button press] --> B{Did the call work?}
+  B -->|No| T[Keep the screen,<br/>toast: That did not work]
+  B -->|Yes| C{Has a newer reply<br/>already been shown?}
+  C -->|Yes| D[Drop it]
+  C -->|No| E{Does it hold a screen?}
+  E -->|No| M[Show only its message]
+  E -->|Yes| F{Same screen id?}
+  F -->|Yes| U[Update the values in place.<br/>Focus is kept]
+  F -->|No| N[Draw the new screen<br/>from scratch]
+```
+
+## Should a skeleton show?
+
+```mermaid
+flowchart TD
+  A{Is the screen already<br/>on the page?} -->|No, first load| B{Ready within 250 ms?}
+  B -->|Yes| P[Send the finished page]
+  B -->|No| G[General skeleton,<br/>then the page]
+  A -->|Yes| C{Reply within 150 ms?}
+  C -->|Yes| Q[No skeleton]
+  C -->|No| D{Does the component<br/>show data?}
+  D -->|Yes| S[Cover it, for at<br/>least 300 ms]
+  D -->|No| K[Leave it: buttons, fields<br/>and headings stay]
+```
+
+Details: [rendering.md](rendering.md#skeletons).
+
+## Where should this piece of state live?
+
+```mermaid
+flowchart TD
+  A{What is it?} -->|Business data| B{Is the screen<br/>server-driven?}
+  B -->|Yes| B1[The BFF, inside the screen]
+  B -->|No| B2[A query cache, such as<br/>TanStack Query. Not used yet]
+  A -->|What someone is typing| C[json-render's state,<br/>with $bindState]
+  A -->|Should survive a reload<br/>or a shared link| D[The address bar,<br/>as screen params]
+  A -->|A menu or toast is open| E[React useState]
+  A -->|Who is signed in| F[The session, on the server]
+```
+
+There is no Redux or RTK Query here: a screen arrives with its data, so there is little left for the
+browser to fetch and keep fresh. Reconsider if several hand-built pages must edit the same data.
+
+## Where should this styling go?
+
+```mermaid
+flowchart TD
+  A{What is changing?} -->|A colour, space or radius<br/>used everywhere| T[design-tokens: tokens.css and<br/>values.ts. A test keeps them equal]
+  A -->|How one component looks| C[ui-web styles.css and<br/>the ui-native component]
+  A -->|How one use of it looks| V{Is it a choice others<br/>would want too?}
+  V -->|Yes| P[Add a prop, such as<br/>emphasis: primary]
+  V -->|No| X[Use an existing prop. Layouts never<br/>hold colours, pixels or CSS classes]
+```
+
+## What tests does this change need?
+
+| Change | Tests |
+| --- | --- |
+| A layout in `screens/` | None to write: every file is checked against the contract and each renderer version |
+| A component | One test on the web and one on mobile. Check it with a keyboard |
+| An action, or what happens on a reply | `renderer-core.test.ts`, then a browser test |
+| A GraphQL field | A resolver test. Run `npm run schema:update` |
+| The backend's API | Change the OpenAPI file, run `npm run clients:generate`; the contract tests do the rest |

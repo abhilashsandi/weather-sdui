@@ -48,6 +48,9 @@ jobs:
       - name: Build everything
         run: pnpm exec nx run-many -t build --output-style=static
 
+      - name: Build the mobile app for the web, for the browser tests
+        run: pnpm exec nx run @weather-sdui/mobile:export:e2e
+
       - name: Browser tests (fake wttr.in, fake Gemini, screens in memory)
         working-directory: e2e
         run: |

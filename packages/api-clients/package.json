@@ -1,0 +1,27 @@
+{
+  "name": "@weather-sdui/api-clients",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Typed clients generated from the backend's OpenAPI contracts in contracts/openapi.",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+  },
+  "scripts": {
+    "generate": "openapi-typescript ../../contracts/openapi/weather-core.yaml -o src/generated/weather-core.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "openapi-fetch": "catalog:"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "catalog:",
+    "@types/node": "catalog:",
+    "openapi-typescript": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "nx": { "tags": ["type:package", "scope:no-react"] }
+}

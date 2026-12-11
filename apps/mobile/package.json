@@ -1,0 +1,42 @@
+{
+  "name": "@weather-sdui/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The mobile shell: an Expo app that draws the same server-driven screens as the web, with React Native components.",
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "dev": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "export:web": "node scripts/export-web.mjs dist-web",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "export:e2e": "node scripts/export-web.mjs dist-e2e http://localhost:4290"
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "catalog:mobile",
+    "@weather-sdui/design-tokens": "workspace:*",
+    "@weather-sdui/sdui-contract": "workspace:*",
+    "@weather-sdui/sdui-renderer-core": "workspace:*",
+    "@weather-sdui/ui-native": "workspace:*",
+    "@weather-sdui/weather": "workspace:*",
+    "expo": "catalog:mobile",
+    "expo-status-bar": "catalog:mobile",
+    "react": "catalog:mobile",
+    "react-dom": "catalog:mobile",
+    "react-native": "catalog:mobile",
+    "react-native-safe-area-context": "catalog:mobile",
+    "react-native-svg": "catalog:mobile",
+    "react-native-web": "catalog:mobile"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "typescript": "catalog:"
+  },
+  "nx": {
+    "tags": [
+      "type:app"
+    ]
+  }
+}

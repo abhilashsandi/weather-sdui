@@ -6,19 +6,21 @@ import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.js';
 
-const fixture = readFileSync(new URL('../../../modules/weather/bff/adapters/wttr/fixtures/dallas.json', import.meta.url), 'utf8');
+/** The weather backend's answer for Dallas, in its canonical model. */
+const report = readFileSync(new URL('../../../modules/weather/bff/fixtures/dallas-report.json', import.meta.url), 'utf8');
 
-/** wttr.in stand-in: Dallas works, "Atlantis" is not found, "Outage" is down. */
+/** Weather backend stand-in: any city gets Dallas, "Atlantis" is not found, "Outage" is down. */
 const fakeFetch: typeof fetch = async (input) => {
-  const url = String(input);
-  if (url.includes('Atlantis')) return new Response('location not found', { status: 500 });
-  if (url.includes('Outage')) return new Response('busy', { status: 503 });
-  return new Response(fixture, { status: 200 });
+  const url = input instanceof Request ? input.url : String(input);
+  const problem = (status: number, code: string) => new Response(JSON.stringify({ code, message: code }), { status, headers: { 'content-type': 'application/json' } });
+  if (url.includes('Atlantis')) return problem(404, 'CITY_NOT_FOUND');
+  if (url.includes('Outage')) return problem(503, 'PARTNER_UNAVAILABLE');
+  return new Response(report, { status: 200, headers: { 'content-type': 'application/json' } });
 };
 
 const ADMIN_TOKEN = 'test-admin-token-0123456789';
 
-async function setup(options: { rateLimit?: number; production?: boolean; adminToken?: string; assistant?: Parameters<typeof createApp>[0]['assistant'] } = {}) {
+async function setup(options: { rateLimit?: number; production?: boolean; adminToken?: string; corsOrigins?: string[]; assistant?: Parameters<typeof createApp>[0]['assistant'] } = {}) {
   const source = createWeatherSource({ fetch: fakeFetch });
   const module = { ...weatherModule, context: () => ({ source }) };
   const registry = createMemoryRegistry();
@@ -114,6 +116,17 @@ describe('BFF host', () => {
     const cookie = { cookie: 'sid=00000000-0000-4000-8000-000000000000' };
     for (let i = 0; i < 3; i += 1) await gql('{ __typename }', {}, cookie);
     expect((await gql('{ __typename }', {}, cookie)).status).toBe(429);
+  });
+
+  it('lets only the configured browser origins call /graphql', async () => {
+    const preflight = (app: Awaited<ReturnType<typeof setup>>['app'], origin: string) =>
+      app.request('/graphql', { method: 'OPTIONS', headers: { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type,x-sdui-platform' } });
+    const open = (await setup({ corsOrigins: ['http://localhost:8081'] })).app;
+    const allowed = await preflight(open, 'http://localhost:8081');
+    expect(allowed.headers.get('access-control-allow-origin')).toBe('http://localhost:8081');
+    expect(allowed.headers.get('access-control-allow-headers')).toContain('x-sdui-platform');
+    expect((await preflight(open, 'https://elsewhere.example')).headers.get('access-control-allow-origin')).toBeNull();
+    expect((await preflight((await setup()).app, 'http://localhost:8081')).headers.get('access-control-allow-origin')).toBeNull();
   });
 
   it('turns introspection off in production', async () => {

@@ -1,16 +1,17 @@
 # Running with Docker
 
-Four containers, plus an optional database UI:
+Five containers, plus an optional database UI:
 
 | Container | Port | Is |
 | --- | --- | --- |
 | `dynamodb` | 8000 | DynamoDB Local: the screen registry, its data in a volume |
-| `bff` | 4200 | Hono + Apollo; reads layouts from DynamoDB, calls wttr.in and Gemini |
+| `core` | 4300 | The weather backend stand-in; calls wttr.in |
+| `bff` | 4200 | Hono + Apollo; reads layouts from DynamoDB, calls the weather backend and Gemini |
 | `web` | 3200 | The app: http://localhost:3200/weather |
 | `studio` | 3300 | The studio: http://localhost:3300 |
 | `dynamodb-admin` (optional) | 8001 | A web UI for the database: http://localhost:8001 |
 
-All ports listen on this computer only. The `bff`, `web` and `studio` containers share one image,
+All ports listen on this computer only. The `core`, `bff`, `web` and `studio` containers share one image,
 built from the `Dockerfile`.
 
 ## Settings: the .env file
@@ -70,8 +71,12 @@ docker run -d --name wsdui-dynamodb --network weather-sdui --user root -w /home/
   -v weather-sdui-dynamodb:/home/dynamodblocal/data -p 127.0.0.1:8000:8000 \
   amazon/dynamodb-local:3.3.2 -jar DynamoDBLocal.jar -sharedDb -dbPath ./data
 
+docker run -d --name wsdui-core --network weather-sdui -p 127.0.0.1:4300:4300 \
+  -e HOST=0.0.0.0 -e PORT=4300 \
+  weather-sdui node apps/core-stub/dist/server.js
+
 docker run -d --name wsdui-bff --network weather-sdui -p 127.0.0.1:4200:4200 \
-  -e HOST=0.0.0.0 -e PORT=4200 \
+  -e HOST=0.0.0.0 -e PORT=4200 -e WEATHER_CORE_URL=http://wsdui-core:4300 \
   -e DYNAMODB_TABLE=sdui-screens -e DYNAMODB_ENDPOINT=http://wsdui-dynamodb:8000 \
   -e AWS_REGION=us-east-1 -e AWS_ACCESS_KEY_ID=local -e AWS_SECRET_ACCESS_KEY=local \
   -e ADMIN_TOKEN=local-only-admin-token \
@@ -98,7 +103,7 @@ Leave out the two Gemini lines (`-v ...gemini_key.txt...` and `-e GEMINI_API_KEY
 there is no key file: Docker would otherwise create an empty folder at that path. Wait for
 `docker logs wsdui-bff` to say `BFF listening` before starting `web` and `studio`.
 
-To stop: `docker rm -f wsdui-dynamodb-admin wsdui-studio wsdui-web wsdui-bff wsdui-dynamodb`,
+To stop: `docker rm -f wsdui-dynamodb-admin wsdui-studio wsdui-web wsdui-bff wsdui-core wsdui-dynamodb`,
 then `docker network rm weather-sdui`. `docker volume rm weather-sdui-dynamodb` deletes the
 layouts.
 

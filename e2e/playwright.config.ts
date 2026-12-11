@@ -3,8 +3,11 @@ import { defineConfig, devices } from '@playwright/test';
 const WEB = 3290;
 const BFF = 4290;
 const WTTR = 4291;
+const CORE = 4293;
 const STUDIO = 3390;
 const GEMINI = 4292;
+/** The mobile app's web export, built for this BFF by `npm run e2e:mobile:build`. */
+const MOBILE = 8090;
 /** Test-only admin token, shared by the BFF and the studio. */
 const ADMIN_TOKEN = 'e2e-admin-token-0123456789';
 
@@ -22,9 +25,15 @@ export default defineConfig({
     { command: 'node fake-wttr.mjs', url: `http://127.0.0.1:${WTTR}/health`, env: { FAKE_WTTR_PORT: String(WTTR) } },
     {
       command: 'node dist/server.js',
+      cwd: '../apps/core-stub',
+      url: `http://localhost:${CORE}/health`,
+      env: { PORT: String(CORE), WTTR_URL: `http://127.0.0.1:${WTTR}`, LOG_LEVEL: 'warn' },
+    },
+    {
+      command: 'node dist/server.js',
       cwd: '../apps/bff',
       url: `http://localhost:${BFF}/health`,
-      env: { PORT: String(BFF), WTTR_URL: `http://127.0.0.1:${WTTR}`, LOG_LEVEL: 'warn', ADMIN_TOKEN, SCREEN_REGISTRY: 'memory', GEMINI_API_KEY: 'fake-key', GEMINI_MODEL: 'fake-gemini', GEMINI_BASE_URL: `http://127.0.0.1:${GEMINI}` },
+      env: { PORT: String(BFF), WEATHER_CORE_URL: `http://localhost:${CORE}`, LOG_LEVEL: 'warn', ADMIN_TOKEN, SCREEN_REGISTRY: 'memory', GEMINI_API_KEY: 'fake-key', GEMINI_MODEL: 'fake-gemini', GEMINI_BASE_URL: `http://127.0.0.1:${GEMINI}`, CORS_ORIGINS: `http://localhost:${MOBILE}` },
     },
     {
       command: `node node_modules/next/dist/bin/next start -p ${WEB}`,
@@ -38,5 +47,6 @@ export default defineConfig({
       url: `http://localhost:${STUDIO}/`,
       env: { BFF_URL: `http://localhost:${BFF}`, ADMIN_TOKEN },
     },
+    { command: 'node serve-static.mjs ../apps/mobile/dist-e2e', url: `http://127.0.0.1:${MOBILE}/`, env: { STATIC_PORT: String(MOBILE) } },
   ],
 });

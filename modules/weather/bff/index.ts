@@ -7,7 +7,7 @@ import { weatherHome, type WeatherContext } from './screen-data.js';
 import { createWeatherSource } from './source.js';
 
 /** Shared by all requests, so its cache works across them. */
-const source = createWeatherSource({ baseUrl: process.env.WTTR_URL ?? 'https://wttr.in' });
+const source = createWeatherSource({ baseUrl: process.env.WEATHER_CORE_URL ?? 'http://localhost:4300' });
 
 /** What the BFF host loads. The host never names this module beyond registering it. */
 export const weatherModule: BffModule = {
@@ -21,5 +21,5 @@ export const weatherModule: BffModule = {
 /** Where this module's stored screen layouts are, for the file-based screen store. */
 export const screensDir = fileURLToPath(new URL(import.meta.url.includes('/dist/') ? '../../screens' : '../screens', import.meta.url));
 
-export { createWeatherSource, type WeatherSource } from './source.js';
+export { createWeatherSource, type WeatherResult, type WeatherSource } from './source.js';
 export type { WeatherContext } from './screen-data.js';

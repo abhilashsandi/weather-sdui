@@ -9,3 +9,5 @@ export const EMPHASIS = ['primary', 'secondary'] as const;
 export type Space = (typeof SPACE)[number];
 export type Tone = (typeof TONE)[number];
 export type Emphasis = (typeof EMPHASIS)[number];
+
+export * from './values.js';

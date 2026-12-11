@@ -1,0 +1,116 @@
+{
+  "city": {
+    "id": "dallas",
+    "name": "Dallas",
+    "region": "Texas",
+    "country": "United States of America"
+  },
+  "observedAt": "09:19 PM",
+  "current": {
+    "tempF": 62,
+    "tempC": 16,
+    "feelsLikeF": 54,
+    "feelsLikeC": 12,
+    "description": "Sunny",
+    "humidity": 37,
+    "windMph": 8,
+    "windKmph": 13,
+    "windDirection": "WNW",
+    "uvIndex": 1,
+    "visibilityMiles": 6,
+    "visibilityKm": 10
+  },
+  "days": [
+    {
+      "date": "2026-12-09",
+      "highF": 62,
+      "lowF": 46,
+      "highC": 16,
+      "lowC": 8,
+      "description": "Sunny",
+      "rainChance": 16,
+      "sunrise": "07:18 AM",
+      "sunset": "05:21 PM"
+    },
+    {
+      "date": "2026-12-10",
+      "highF": 61,
+      "lowF": 49,
+      "highC": 16,
+      "lowC": 10,
+      "description": "Sunny",
+      "rainChance": 2,
+      "sunrise": "07:19 AM",
+      "sunset": "05:21 PM"
+    },
+    {
+      "date": "2026-12-11",
+      "highF": 68,
+      "lowF": 46,
+      "highC": 20,
+      "lowC": 8,
+      "description": "Sunny",
+      "rainChance": 3,
+      "sunrise": "07:20 AM",
+      "sunset": "05:22 PM"
+    }
+  ],
+  "hours": [
+    {
+      "time": "00:00",
+      "tempF": 49,
+      "tempC": 9,
+      "rainChance": 16,
+      "description": "Overcast"
+    },
+    {
+      "time": "03:00",
+      "tempF": 46,
+      "tempC": 8,
+      "rainChance": 7,
+      "description": "Clear"
+    },
+    {
+      "time": "06:00",
+      "tempF": 46,
+      "tempC": 8,
+      "rainChance": 11,
+      "description": "Partly Cloudy"
+    },
+    {
+      "time": "09:00",
+      "tempF": 50,
+      "tempC": 10,
+      "rainChance": 12,
+      "description": "Cloudy"
+    },
+    {
+      "time": "12:00",
+      "tempF": 58,
+      "tempC": 15,
+      "rainChance": 2,
+      "description": "Sunny"
+    },
+    {
+      "time": "15:00",
+      "tempF": 62,
+      "tempC": 16,
+      "rainChance": 1,
+      "description": "Sunny"
+    },
+    {
+      "time": "18:00",
+      "tempF": 55,
+      "tempC": 13,
+      "rainChance": 1,
+      "description": "Clear"
+    },
+    {
+      "time": "21:00",
+      "tempF": 51,
+      "tempC": 11,
+      "rainChance": 2,
+      "description": "Clear"
+    }
+  ]
+}

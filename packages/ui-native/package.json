@@ -1,0 +1,47 @@
+{
+  "name": "@weather-sdui/ui-native",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The mobile design system: React Native components, their json-render registry, and the screen renderer.",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "react-native": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@json-render/react-native": "catalog:",
+    "@weather-sdui/design-tokens": "workspace:*",
+    "@weather-sdui/sdui-contract": "workspace:*",
+    "@weather-sdui/sdui-renderer-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "catalog:mobile",
+    "react-native": "catalog:mobile",
+    "react-native-svg": "catalog:mobile"
+  },
+  "devDependencies": {
+    "@testing-library/react": "catalog:",
+    "@types/react": "catalog:",
+    "jsdom": "catalog:",
+    "react": "catalog:mobile",
+    "react-dom": "catalog:mobile",
+    "react-native": "catalog:mobile",
+    "react-native-svg": "catalog:mobile",
+    "react-native-web": "catalog:mobile",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "nx": {
+    "tags": [
+      "type:package"
+    ]
+  }
+}

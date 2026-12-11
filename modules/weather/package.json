@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Weather module: wttr.in adapter, GraphQL types and resolvers, screen data, and its stored screen layouts.",
+  "description": "Weather module: GraphQL types and resolvers, screen data from the weather backend's generated client, and its stored screen layouts.",
   "exports": {
     "./bff": {
       "types": "./dist/bff/index.d.ts",
@@ -12,6 +12,10 @@
     "./web": {
       "types": "./dist/web/index.d.ts",
       "default": "./dist/web/index.js"
+    },
+    "./mobile": {
+      "types": "./dist/mobile/index.d.ts",
+      "default": "./dist/mobile/index.js"
     },
     "./module.json": "./module.json",
     "./web.css": "./web/web.css"
@@ -22,13 +26,14 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@weather-sdui/api-clients": "workspace:*",
     "@weather-sdui/sdui-contract": "workspace:*",
     "@weather-sdui/ui-web": "workspace:*",
     "graphql": "catalog:",
     "zod": "catalog:"
   },
   "peerDependencies": {
-    "react": "catalog:"
+    "react": "catalog:peers"
   },
   "devDependencies": {
     "@types/node": "catalog:",

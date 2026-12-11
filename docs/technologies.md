@@ -7,20 +7,24 @@ at each step, see [calls-and-merge.md](calls-and-merge.md).
 ## The whole picture
 
 ```
-Browser
-  │  HTML, then clicks
-  ▼
-Next.js (React)  ── json-render draws screens with our React components
-  │  GraphQL over HTTP
-  ▼
-Hono  ── session, rate limit, routing, /health
+Browser                                   Phone
+  │  HTML, then clicks                       │
+  ▼                                          ▼
+Next.js (React)                           Expo app (React Native)
+  json-render + React components            json-render + React Native components
+  │  GraphQL over HTTP                       │  GraphQL over HTTP, directly
+  ▼                                          │
+Hono ◀───────────────────────────────────────┘  ── session, rate limit, routing, /health
   │  hands /graphql over
   ▼
 Apollo Server  ── runs GraphQL; schema built as a Federation subgraph
   │  calls resolvers and screen data          live layout ──▶ screen registry (DynamoDB)
   ▼                                                                   ▲
-Weather module  ── Zod checks, cache                                  │ save, publish
-  │  HTTP                                    Studio (Next.js) ──▶ /admin/graphql
+Weather module  ── cache; generated client                           │ save, publish
+  │  REST (OpenAPI)                          Studio (Next.js) ──▶ /admin/graphql
+  ▼
+Weather backend (core-stub)  ── partner adapter, Zod checks
+  │  HTTP
   ▼
 wttr.in
 ```
@@ -67,6 +71,26 @@ While drawing, json-render:
 - shows or hides elements by their `visible` condition;
 - keeps typed text in state through `{ "$bindState": "/form/city" }`;
 - runs an element's `on.press` action when a component calls `emit('press')`.
+
+### React Native and Expo
+
+**React Native** builds phone apps from React components, but the components are native views
+(`View`, `Text`, `TextInput`, `Pressable`) instead of HTML. **Expo** is the toolkit around it: it
+starts the app on a phone, emulator or browser, and **Metro** is its bundler.
+
+Here:
+
+- `apps/mobile` is an Expo app. It asks the BFF for the same screen as the website and draws it.
+- `packages/ui-native` holds the same components as `ui-web`, written with React Native views.
+  The chart uses **react-native-svg**, which draws SVG on iOS, Android and the web.
+- **react-native-web** turns React Native views into HTML. It lets the mobile app run in a
+  browser (Expo's **w**), and lets the unit tests draw the native components in jsdom.
+- json-render has a React Native renderer, `@json-render/react-native`, with the same catalog,
+  registry and renderer API as `@json-render/react`. One difference: a native component calls
+  `emit('press')` from its context, where a web one calls `on('press').emit()`.
+- React Native needs one exact React version (19.3.0 for Expo SDK 58), so the mobile app and
+  `ui-native` take their versions from a `mobile` catalog in `pnpm-workspace.yaml`. Shared
+  packages accept any React 19.3.
 
 ### GraphQL
 
@@ -148,8 +172,16 @@ boundary rules, a full build, and the browser tests with Playwright's own Chromi
 
 ### Vitest and Playwright
 
-**Vitest** runs the unit tests: the contract, the renderer, the adapter, the BFF. **Playwright**
+**Vitest** runs the unit tests: the contract, the renderer, the backend and its adapter, the BFF. **Playwright**
 drives a real browser through the website (`e2e/`), against a fake wttr.in.
+
+### OpenAPI, openapi-typescript and openapi-fetch
+
+The BFF calls the weather backend over REST. Its API is written once, as OpenAPI, in
+`contracts/openapi/weather-core.yaml`. **openapi-typescript** turns it into TypeScript types
+(`packages/api-clients/src/generated`), and **openapi-fetch** is a small typed `fetch` on top: a
+wrong path, query parameter or field fails to compile. The backend stand-in types its answers from
+the same file, and its tests check every answer against the contract's schemas with **Ajv**.
 
 ### DynamoDB
 
@@ -239,6 +271,9 @@ When a button is pressed, the component calls `emit('press')`. json-render finds
 fills in `$state` values, and calls the handler. The handler checks the params with Zod, then
 calls the website: `runMutation` for `callMutation`, the router for `navigate`.
 
+A reply's new values are written to the same state store, so React changes only what differs:
+see [rendering.md](rendering.md).
+
 ### Next.js and the BFF
 
 Next.js talks to the BFF in two ways:
@@ -249,7 +284,9 @@ Next.js talks to the BFF in two ways:
 | Pressing a button | The browser | `fetch('/api/graphql')`, which the route handler passes on to `BFF_URL/graphql` |
 
 The browser never needs the BFF's address, and needs no CORS, because it only talks to the
-website. The route handler reads `BFF_URL` at run time, so one build works locally and in Docker.
+website. The mobile app is different: it has no server of its own, so it calls the BFF directly.
+A native app needs no CORS either, but its browser preview does, so the BFF allows the origins
+in `CORS_ORIGINS` (Hono's `cors` middleware, on `/graphql` only). The route handler reads `BFF_URL` at run time, so one build works locally and in Docker.
 
 ### Apollo Federation later
 
@@ -285,8 +322,9 @@ Pressing **Show weather** with "Austin" typed:
    module's `changeCity` resolver.
 6. The resolver asks the BFF to build `weather.home`. The **screen store** loads the stored layout,
    and the module's screen data asks the **weather source**.
-7. The source answers from its cache, or the adapter calls **wttr.in** and checks the reply with
-   **Zod**.
+7. The source answers from its cache, or calls the **weather backend** through the client
+   generated from its **OpenAPI** contract; the backend's adapter calls **wttr.in** and checks the
+   reply with **Zod**.
 8. The BFF merges the weather into the layout's `state`, checks the screen with **Zod**, and
    Apollo Server replies `{ screen, message: "Showing Austin" }`.
 9. The website shows the new screen through **json-render**, a toast with the message, and

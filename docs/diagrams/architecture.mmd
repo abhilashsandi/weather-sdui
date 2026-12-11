@@ -2,6 +2,7 @@ flowchart TB
   subgraph experience ["Experience layer"]
     web["apps/web: Next.js<br/>layout and routes from module.json<br/>json-render draws screens"]
     studio["apps/studio: Next.js<br/>edit layout JSON, preview,<br/>save, publish, roll back"]
+    mobile["apps/mobile: Expo, React Native<br/>same screens, drawn with ui-native"]
   end
   subgraph platform ["Platform orchestration layer: apps/bff"]
     hono["Hono: gateway jobs<br/>session, rate limit, routing, /health"]
@@ -11,20 +12,22 @@ flowchart TB
     subgraph modules ["modules/weather"]
       resolvers["GraphQL types and resolvers"]
       data["Screen data: weather → state"]
-      source["Weather source with 10 min cache"]
+      source["Weather source with 10 min cache<br/>generated OpenAPI client"]
     end
   end
-  subgraph integration ["Integration abstraction layer"]
-    adapter["wttr.in adapter<br/>Zod check, mapping, retry"]
+  subgraph domain ["Domain service: apps/core-stub"]
+    core["GET /v1/weather<br/>canonical WeatherReport"]
+    adapter["wttr.in partner adapter<br/>Zod check, mapping, retry"]
   end
   wttr[("wttr.in")]
   registry[("Screen registry: DynamoDB<br/>layout versions, live pointer, change log")]
   seed["screens/weather.home.json<br/>starting layout, loaded once"]
 
   web -- "HTTPS, GraphQL" --> hono --> apollo
+  mobile -- "HTTPS, GraphQL" --> hono
   apollo --> resolvers --> source
   apollo -- "screen(id)" --> data --> source
   apollo --> store --> registry
   studio -- "HTTPS, GraphQL + admin token" --> hono --> admin --> registry
   seed -. "first start" .-> registry
-  source --> adapter --> wttr
+  source -- "REST, OpenAPI contract" --> core --> adapter --> wttr

@@ -7,7 +7,7 @@ export const ForecastCard: CatalogComponent<'ForecastCard'> = ({ props }) => <Ca
 function Card(props: Resolved<Parameters<CatalogComponent<'ForecastCard'>>[0]['props']>) {
   const id = useId();
   return (
-    <article className="ui-forecast" aria-labelledby={id}>
+    <article className="ui-forecast ui-data" aria-labelledby={id}>
       <h3 id={id}>
         {props.day} <span>{props.date}</span>
       </h3>

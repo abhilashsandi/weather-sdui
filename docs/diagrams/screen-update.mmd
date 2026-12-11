@@ -1,0 +1,15 @@
+sequenceDiagram
+  autonumber
+  participant P as Person
+  participant S as Screen on the page
+  participant A as Action handlers
+  participant B as BFF
+  P->>S: presses Show in °C
+  S->>A: changeUnits, with the city from state
+  A->>B: mutation
+  Note over S: no reply after 150 ms:<br/>skeletons cover the data,<br/>buttons and fields stay
+  B-->>A: a whole new screen, and a message
+  A->>A: drop it if a newer reply is already shown
+  A->>S: same screen id: write the new values to state
+  S->>S: React changes only what differs
+  S-->>P: new values, same place, toast

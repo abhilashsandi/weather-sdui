@@ -1,11 +1,12 @@
 /*
  * A stand-in for wttr.in, so the browser tests never call the real service. Any city gets the
- * saved Dallas reply, "Atlantis" is not found, and "Outage" is down.
+ * saved Dallas reply, "Atlantis" is not found, "Outage" is down, and a
+ * name with "slow" in it takes 1.5 seconds.
  */
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 
-const reply = readFileSync(new URL('../modules/weather/bff/adapters/wttr/fixtures/dallas.json', import.meta.url));
+const reply = readFileSync(new URL('../apps/core-stub/src/adapters/wttr/fixtures/dallas.json', import.meta.url));
 const port = Number(process.env.FAKE_WTTR_PORT ?? 4291);
 
 createServer((request, response) => {
@@ -13,5 +14,5 @@ createServer((request, response) => {
   if (city === 'health') return response.end('ok');
   if (/atlantis/i.test(city)) return response.writeHead(500).end('location not found: upstream error');
   if (/outage/i.test(city)) return response.writeHead(503).end('busy');
-  response.writeHead(200, { 'content-type': 'application/json' }).end(reply);
+  setTimeout(() => response.writeHead(200, { 'content-type': 'application/json' }).end(reply), /slow/i.test(city) ? 1500 : 0);
 }).listen(port, '127.0.0.1');

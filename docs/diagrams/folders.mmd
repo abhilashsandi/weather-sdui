@@ -1,26 +1,36 @@
 flowchart LR
   subgraph apps
     web["apps/web<br/>Next.js shell"]
+    mobile["apps/mobile<br/>Expo shell"]
     bff["apps/bff<br/>Hono + Apollo host"]
     studio["apps/studio<br/>layout editor"]
+    corestub["apps/core-stub<br/>weather backend, wttr.in adapter"]
   end
   subgraph packages ["packages: no business logic"]
     tokens["design-tokens"]
     contract["sdui-contract<br/>json-render catalog, Zod"]
     core["sdui-renderer-core<br/>check screens, run actions"]
     ui["ui-web<br/>components, registry, renderer"]
+    uinative["ui-native<br/>React Native components, registry, renderer"]
     registry["screen-registry<br/>DynamoDB, file or memory"]
+    clients["api-clients<br/>generated from OpenAPI"]
   end
   subgraph modules
-    weather["modules/weather<br/>adapter, GraphQL, starting layout"]
+    weather["modules/weather<br/>GraphQL, screen data, starting layout"]
   end
   web --> ui
   web --> weather
+  mobile --> uinative
+  mobile --> weather
   bff --> weather
   bff --> contract
   bff --> registry --> contract
   studio --> ui
+  corestub --> clients
   weather --> contract
   weather --> ui
+  weather --> clients
   ui --> core --> contract --> tokens
+  uinative --> core
   ui --> tokens
+  uinative --> tokens

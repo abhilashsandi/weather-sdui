@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { AppActions } from '@weather-sdui/sdui-renderer-core';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -56,6 +56,67 @@ describe('ScreenRenderer', () => {
     await act(async () => void fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' }));
     expect(runMutation).toHaveBeenLastCalledWith('changeCity', { city: 'Austin' });
     expect(telemetry).toHaveBeenCalledWith(expect.objectContaining({ type: 'node_unsupported', nodeId: 'gone' }));
+  });
+});
+
+describe('ScreenRenderer given a new screen', () => {
+  const unitSpec = (units: string, value: string) => ({
+    root: 'page',
+    state: { query: { units }, weather: { value } },
+    elements: {
+      page: { type: 'Stack', props: {}, children: ['hero', 'go', 'celsius', 'fahrenheit', 'refresh'] },
+      hero: { type: 'Hero', props: { title: 'Dallas', value: { $state: '/weather/value' }, summary: 'Sunny' } },
+      go: { type: 'Button', props: { label: 'Show weather' } },
+      celsius: { type: 'Button', props: { label: 'Show in °C' }, visible: { $state: '/query/units', eq: 'F' } },
+      fahrenheit: { type: 'Button', props: { label: 'Show in °F' }, visible: { $state: '/query/units', eq: 'C' } },
+      refresh: { type: 'Button', props: { label: 'Refresh' } },
+    },
+  });
+  const button = (name: string) => screen.getByRole('button', { name });
+
+  it('shows the new values and keeps the same button focused', () => {
+    const { rerender } = render(<ScreenRenderer spec={unitSpec('F', '62°F')} app={app()} />);
+    const refresh = button('Refresh');
+    refresh.focus();
+    rerender(<ScreenRenderer spec={unitSpec('F', '70°F')} app={app()} />);
+    expect(screen.getByText('70°F')).toBeTruthy();
+    expect(screen.queryByText('62°F')).toBeNull();
+    expect(button('Refresh')).toBe(refresh);
+    expect(document.activeElement).toBe(refresh);
+  });
+
+  it('moves focus to the replacement when the focused button goes away', async () => {
+    const { rerender } = render(<ScreenRenderer spec={unitSpec('F', '62°F')} app={app()} />);
+    button('Show in °C').focus();
+    rerender(<ScreenRenderer spec={unitSpec('C', '17°C')} app={app()} />);
+    await waitFor(() => expect(document.activeElement).toBe(button('Show in °F')));
+  });
+
+  it('does not take focus that is elsewhere', async () => {
+    const { rerender } = render(<ScreenRenderer spec={unitSpec('F', '62°F')} app={app()} />);
+    button('Show in °C').focus();
+    button('Show in °C').blur();
+    await new Promise((done) => setTimeout(done, 50));
+    rerender(<ScreenRenderer spec={unitSpec('C', '17°C')} app={app()} />);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('ScreenRenderer waiting for a reply', () => {
+  it('covers the data with skeletons until the reply comes', async () => {
+    let answer: () => void = () => {};
+    const runMutation = vi.fn(() => new Promise<{ message: string }>((resolve) => (answer = () => resolve({ message: 'Done' }))));
+    const { container } = render(<ScreenRenderer spec={spec} app={app({ runMutation })} />);
+    const busy = () => container.querySelector('.ui-screen')?.getAttribute('aria-busy');
+    expect(busy()).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Show weather' }));
+    await waitFor(() => expect(busy()).toBe('true'));
+    expect(screen.getByText('Loading')).toBeTruthy();
+    expect(screen.getByText('62°F').closest('.ui-data')).toBeTruthy();
+    answer();
+    await waitFor(() => expect(busy()).toBe('false'));
+    expect(screen.queryByText('Loading')).toBeNull();
   });
 });
 

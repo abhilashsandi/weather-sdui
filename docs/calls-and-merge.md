@@ -8,21 +8,27 @@ For the layers and folders, see [architecture.md](architecture.md). For the tech
 
 ## Who calls whom
 
-There are three kinds of call. All GraphQL goes through Hono to Apollo Server in the BFF.
+There are four kinds of call. All GraphQL goes through Hono to Apollo Server in the BFF.
 
 | # | When | From | To | What |
 | --- | --- | --- | --- | --- |
 | 1 | A page opens | Next.js server | BFF `/graphql` | `screen` query |
 | 2 | A button is pressed | Browser | Next.js `/api/graphql`, then BFF `/graphql` | A mutation, such as `changeCity` |
-| 3 | The BFF needs weather it has not cached | BFF | `https://wttr.in/<city>?format=j1` | Plain HTTP GET |
+| 3 | The BFF needs weather it has not cached | BFF | The weather backend, `GET /v1/weather?city=<city>` | REST, through the client generated from its OpenAPI contract |
+| 4 | The backend calls the partner | Weather backend (`apps/core-stub`) | `https://wttr.in/<city>?format=j1` | Plain HTTP GET |
 
 ```
-Page open:     Next.js server ───────────────────────────────▶ BFF ──▶ wttr.in
-Button:        Browser ──▶ Next.js /api/graphql ──(forward)──▶ BFF ──▶ wttr.in
+Page open:     Next.js server ───────────────────────────────▶ BFF ──▶ weather backend ──▶ wttr.in
+Button:        Browser ──▶ Next.js /api/graphql ──(forward)──▶ BFF ──▶ weather backend ──▶ wttr.in
+Mobile app:    Phone ────────────────────────────────────────▶ BFF ──▶ weather backend ──▶ wttr.in
 ```
 
 The browser never calls the BFF or wttr.in itself. `apps/web/app/api/graphql/route.ts` passes
 browser calls on, and reads the BFF's address (`BFF_URL`) at run time.
+
+The mobile app sends calls 1 and 2 itself, straight to the BFF's `/graphql`: the same screen
+query and the same mutation documents, with `platform: "ios"` or `"android"` in `ctx` and the
+`x-sdui-platform` header. The BFF answers it with the same JSON. See [mobile.md](mobile.md).
 
 ## Call 1: opening a page
 
@@ -122,7 +128,7 @@ When it is pressed:
 }
 ```
 
-5. The website shows the new screen, shows the message as a toast, and changes the address to
+5. The website updates the screen in place ([rendering.md](rendering.md)), shows the message as a toast, and changes the address to
    `?city=Dallas&units=C`. Now `/query/units` is `"C"`, so the "Show in °F" button shows instead.
 
 The reply decides what happens next. The screen JSON says *which* mutation to run; the BFF says
@@ -164,23 +170,38 @@ A city that cannot be found comes back as an answer, not an error:
 { "data": { "weather": { "__typename": "WeatherUnavailable", "problem": "CITY_NOT_FOUND", "message": "We could not find that city." } } }
 ```
 
-## Call 3: wttr.in
+## Call 3: the weather backend
 
-The weather source (`modules/weather/bff/source.ts`) asks the adapter only when it has no fresh
-copy. The adapter (`adapters/wttr/client.ts`) calls:
+The weather source (`modules/weather/bff/source.ts`) calls the backend only when it has no fresh
+copy, through the client generated from `contracts/openapi/weather-core.yaml`:
+
+```ts
+const { data, error, response } = await client.GET('/v1/weather', { params: { query: { city } } });
+```
+
+| The backend answers | The source returns | Kept in the cache |
+| --- | --- | --- |
+| 200 with a `WeatherReport` | `{ ok: true, report }` | 10 minutes |
+| 404 `CITY_NOT_FOUND` | `{ ok: false, reason: 'not_found' }` | 1 minute |
+| 400 `INVALID_CITY` | `{ ok: false, reason: 'invalid' }` | Not kept |
+| 503 `PARTNER_UNAVAILABLE`, or no answer in 8 s | `{ ok: false, reason: 'unavailable' }` | Not kept |
+
+Several requests for the same city at once share one call.
+
+## Call 4: wttr.in
+
+The backend's partner adapter (`apps/core-stub/src/adapters/wttr/client.ts`) calls:
 
 ```
 GET https://wttr.in/Dallas?format=j1
 User-Agent: weather-sdui/0.1
 ```
 
-| wttr.in answers | The adapter returns | Kept in the cache |
-| --- | --- | --- |
-| JSON that passes the Zod check | `{ ok: true, report }` | 10 minutes |
-| Text such as `location not found`, even with status 500 | `{ ok: false, reason: 'not_found' }` | 1 minute |
-| Another error, a timeout (4 s), or JSON in another shape | Tries once more, then `{ ok: false, reason: 'unavailable' }` | Not kept |
-
-Several requests for the same city at once share one call.
+| wttr.in answers | The backend answers |
+| --- | --- |
+| JSON that passes the Zod check | 200 with the canonical `WeatherReport` |
+| Text such as `location not found`, even with status 500 | 404 `CITY_NOT_FOUND` |
+| Another error, a timeout (4 s), or JSON in another shape | Tries once more, then 503 `PARTNER_UNAVAILABLE` |
 
 ## Headers on every call
 
@@ -358,7 +379,8 @@ contract check.
 
 | Where | What is checked | With |
 | --- | --- | --- |
-| Adapter | wttr.in's reply has every field used, with numbers | Zod, `adapters/wttr/schema.ts` |
+| Partner adapter | wttr.in's reply has every field used, with numbers | Zod, `apps/core-stub/src/adapters/wttr/schema.ts` |
+| Backend contract | Every backend answer matches the OpenAPI schema | `apps/core-stub/src/core.test.ts`; the client is typed from the same file |
 | Data loader | The city name and units | Zod, `input.ts` |
 | Screen store | The stored file is a valid layout | Zod, `ScreenTemplate` |
 | BFF, before sending | The merged screen meets the contract | Zod, `Screen` |

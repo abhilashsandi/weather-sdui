@@ -1,7 +1,9 @@
 import type { ActionReply, EnvelopeSpec } from '@weather-sdui/sdui-contract';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createActionHandlers, type AppActions } from './actions.js';
+import { createBusy } from './busy.js';
 import { sanitizeSpec } from './sanitize.js';
+import { stateUpdates } from './state.js';
 
 const text = (value: string, extra: object = {}) => ({ type: 'Text', props: { text: value }, ...extra });
 const stack = (children: string[]) => ({ type: 'Stack', props: {}, children });
@@ -87,5 +89,86 @@ describe('createActionHandlers', () => {
     const run = createActionHandlers(actions);
     await Promise.all([run.callMutation({ name: 'refreshWeather' }), run.callMutation({ name: 'refreshWeather' })]);
     expect(calls.filter(([name]) => name === 'runMutation')).toHaveLength(1);
+  });
+});
+
+describe('stateUpdates', () => {
+  it('writes every key of the new state, and clears those that are gone', () => {
+    expect(stateUpdates({ weather: { temperature: '62°F' }, notice: 'old' }, { weather: { temperature: '17°C' }, 'a/b~c': 1 })).toEqual({
+      '/weather': { temperature: '17°C' },
+      '/notice': undefined,
+      '/a~1b~0c': 1,
+    });
+  });
+});
+
+describe('replies that arrive out of order', () => {
+  it('shows the newest, and ignores an older one that comes later', async () => {
+    const replies = new Map<string, (reply: ActionReply) => void>();
+    const showScreen = vi.fn();
+    const toast = vi.fn();
+    const app: AppActions = {
+      navigate: vi.fn(), toast, showScreen,
+      runMutation: (_name, variables) => new Promise((resolve) => replies.set(String(variables.city), resolve)),
+    };
+    const { callMutation } = createActionHandlers(app);
+    const press = (city: string) => callMutation({ name: 'changeCity', variables: { city } });
+    const reply = (city: string) => replies.get(city)?.({ message: city, screen: { screenId: city } } as unknown as ActionReply);
+    const calls = [press('Austin'), press('Dallas')];
+    reply('Dallas');
+    reply('Austin');
+    await Promise.all(calls);
+    expect(showScreen).toHaveBeenCalledTimes(1);
+    expect(showScreen).toHaveBeenCalledWith({ screenId: 'Dallas' });
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('createBusy', () => {
+  afterEach(() => vi.useRealTimers());
+  const call = () => {
+    let done: () => void = () => {};
+    return { promise: new Promise<void>((resolve) => (done = resolve)), done: () => done() };
+  };
+
+  it('shows nothing for a quick reply', async () => {
+    vi.useFakeTimers();
+    const show = vi.fn();
+    const quick = call();
+    void createBusy(show).track(quick.promise);
+    await vi.advanceTimersByTimeAsync(100);
+    quick.done();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it('shows after a delay, until the last call is done, and for long enough to see', async () => {
+    vi.useFakeTimers();
+    const show = vi.fn();
+    const busy = createBusy(show);
+    const first = call();
+    const second = call();
+    void busy.track(first.promise);
+    await vi.advanceTimersByTimeAsync(150);
+    expect(show.mock.calls).toEqual([[true]]);
+    void busy.track(second.promise);
+    first.done();
+    await vi.advanceTimersByTimeAsync(10);
+    second.done();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(show.mock.calls).toEqual([[true]]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(show.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('stops when a call fails', async () => {
+    vi.useFakeTimers();
+    const show = vi.fn();
+    let fail: (error: Error) => void = () => {};
+    const caught = expect(createBusy(show).track(new Promise((_, reject) => (fail = reject)))).rejects.toThrow('down');
+    await vi.advanceTimersByTimeAsync(600);
+    fail(new Error('down'));
+    await caught;
+    expect(show.mock.calls).toEqual([[true], [false]]);
   });
 });

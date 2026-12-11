@@ -2,6 +2,7 @@ import { ApolloServer } from '@apollo/server';
 import type { ScreenRegistry } from '@weather-sdui/screen-registry';
 import type { BffContext, BffModule } from '@weather-sdui/sdui-contract';
 import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import { requestId } from 'hono/request-id';
 import pino, { type Logger } from 'pino';
 import { createAdminApollo, type AdminContext } from './admin/index.js';
@@ -31,6 +32,11 @@ export interface AppOptions {
   /** Gemini for AI layout edits in the studio. Leave out to turn them off. */
   assistant?: { model: JsonModel; models: string[]; perMinute: number };
   production?: boolean;
+  /**
+   * Web pages on other origins allowed to call /graphql from a browser, such as the mobile app
+   * running in a browser during development. Native apps and the web app's own server need none.
+   */
+  corsOrigins?: string[];
 }
 
 /**
@@ -38,7 +44,7 @@ export interface AppOptions {
  * limit, routing, health, the admin token); Apollo Server answers GraphQL at /graphql, and a
  * second one the studio's admin API at /admin/graphql.
  */
-export async function createApp({ modules, registry, cacheMs, adminToken, assistant, logger = pino(), rateLimit: perMinute = 120, production = false }: AppOptions) {
+export async function createApp({ modules, registry, cacheMs, adminToken, assistant, logger = pino(), rateLimit: perMinute = 120, production = false, corsOrigins = [] }: AppOptions) {
   if (adminToken !== undefined && adminToken.length < 16) throw new Error('ADMIN_TOKEN must be at least 16 characters.');
 
   const store = createRegistryStore(registry, cacheMs);
@@ -61,6 +67,9 @@ export async function createApp({ modules, registry, cacheMs, adminToken, assist
 
   app.get('/health', (c) => c.json({ ok: true }));
 
+  if (corsOrigins.length > 0) {
+    app.use('/graphql', cors({ origin: corsOrigins, allowMethods: ['GET', 'POST'], allowHeaders: ['content-type', 'x-sdui-platform', 'x-sdui-renderer', 'x-sdui-app-version', 'x-sdui-locale'], maxAge: 600 }));
+  }
   app.use('/graphql', limit);
   app.on(['GET', 'POST'], '/graphql', (c) => serveGraphQL(c, apollo, async () => contextFor(c)));
 

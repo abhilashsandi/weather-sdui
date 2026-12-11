@@ -27,14 +27,33 @@ services:
     depends_on:
       - dynamodb
 
-  bff:
+  # The weather backend the BFF calls: a stand-in for a domain service, with the wttr.in
+  # partner adapter behind a REST API (contracts/openapi/weather-core.yaml).
+  core:
     build: .
     image: weather-sdui
+    command: node apps/core-stub/dist/server.js
+    environment:
+      HOST: 0.0.0.0
+      PORT: "4300"
+      # WTTR_URL: https://wttr.in   (the default)
+    ports:
+      - 127.0.0.1:4300:4300
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1:4300/health
+      interval: 5s
+      start_period: 20s
+
+  bff:
+    image: weather-sdui
+    pull_policy: never
     command: node apps/bff/dist/server.js
     environment:
       HOST: 0.0.0.0
       PORT: "4200"
-      # WTTR_URL: https://wttr.in   (the default)
+      WEATHER_CORE_URL: http://core:4300
+      # Lets the mobile app's browser preview (Expo, port 8081) call the BFF.
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081}
       DYNAMODB_TABLE: sdui-screens
       DYNAMODB_ENDPOINT: http://dynamodb:8000
       # DynamoDB Local accepts any keys; these are not real credentials.
@@ -54,7 +73,10 @@ services:
     secrets:
       - gemini_api_key
     depends_on:
-      - dynamodb
+      dynamodb:
+        condition: service_started
+      core:
+        condition: service_healthy
     healthcheck:
       test: wget -qO /dev/null http://127.0.0.1:4200/health
       interval: 5s

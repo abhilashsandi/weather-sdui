@@ -37,6 +37,20 @@ test('buttons call the BFF, which answers with a new screen', async ({ page }) =
   await expect(page.getByText('Weather updated')).toBeVisible();
 });
 
+test('a keyboard user keeps their place after pressing a button', async ({ page }) => {
+  await page.goto('/weather');
+  await field(page).fill('Austin');
+  await button(page, 'Show weather').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Austin, Texas' })).toBeVisible();
+  await expect(button(page, 'Show weather')).toBeFocused();
+
+  // This button is replaced by its opposite, which takes the focus.
+  await button(page, 'Show in °C').focus();
+  await page.keyboard.press('Enter');
+  await expect(button(page, 'Show in °F')).toBeFocused();
+});
+
 test('an unknown city, an outage and bad input show a notice instead of weather', async ({ page }) => {
   await page.goto('/weather?city=Atlantis');
   await expect(page.getByText('We could not find that city')).toBeVisible();
@@ -67,4 +81,29 @@ test('fits a phone without sideways scrolling', async ({ page }) => {
   await page.goto('/weather');
   await expect(page.getByRole('heading', { name: 'Dallas, Texas' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test('a slow first visit shows a skeleton, then the weather', async ({ page }) => {
+  await page.goto('/weather?city=Slowton', { waitUntil: 'commit' });
+  await expect(page.locator('.ui-skeleton')).toBeVisible();
+  await expect(page.getByText('Right now')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /Slowton/ })).toBeVisible();
+  await expect(page.locator('.ui-skeleton')).toHaveCount(0);
+  await expect(page.locator('.ui-screen')).toHaveAttribute('aria-busy', 'false');
+});
+
+test('a slow reply hides the old data behind skeletons, and keeps the controls', async ({ page }) => {
+  await page.goto('/weather');
+  const old = page.locator('.ui-hero h1');
+  await expect(old).toHaveText('Dallas, Texas');
+  const before = await page.locator('.ui-hero').boundingBox();
+  await field(page).fill('Slowville');
+  await button(page, 'Show weather').focus();
+  await page.keyboard.press('Enter');
+  await expect(old).toBeHidden();
+  await expect(page.locator('.ui-stat-value').first()).toBeHidden();
+  expect((await page.locator('.ui-hero').boundingBox())?.height).toBe(before?.height);
+  await expect(button(page, 'Show weather')).toBeFocused();
+  await expect(page.getByRole('heading', { name: /Slowville/ })).toBeVisible();
+  await expect(button(page, 'Show weather')).toBeFocused();
 });
