@@ -57,6 +57,34 @@ describe('ScreenRenderer', () => {
     expect(runMutation).toHaveBeenLastCalledWith('changeCity', { city: 'Austin' });
     expect(telemetry).toHaveBeenCalledWith(expect.objectContaining({ type: 'node_unsupported', nodeId: 'gone' }));
   });
+
+  it('switches the input with a Choice whose options come from state, and sends the choice', async () => {
+    const runMutation = vi.fn(async () => ({ message: 'Done' }));
+    const find = { action: 'callMutation', params: { name: 'findWeather', variables: { by: { $state: '/search/by' }, city: { $state: '/form/city' }, zip: { $state: '/form/zip' } } } };
+    const choiceSpec = {
+      root: 'page',
+      state: { search: { by: 'city', options: [{ value: 'city', label: 'City' }, { value: 'zip', label: 'Zip code' }] }, form: { city: 'Dallas', zip: '' } },
+      elements: {
+        page: { type: 'Stack', props: {}, children: ['by', 'city', 'zip', 'go'] },
+        by: { type: 'Choice', props: { label: 'Search by', value: { $bindState: '/search/by' }, options: { $state: '/search/options' } } },
+        city: { type: 'TextField', props: { label: 'City', value: { $bindState: '/form/city' } }, visible: { $state: '/search/by', eq: 'city' } },
+        zip: { type: 'TextField', props: { label: 'Zip code', value: { $bindState: '/form/zip' } }, visible: { $state: '/search/by', eq: 'zip' } },
+        go: { type: 'Button', props: { label: 'Show weather' }, on: { press: find } },
+      },
+    };
+    render(<ScreenRenderer spec={choiceSpec} app={app({ runMutation })} telemetry={vi.fn()} />);
+    const group = screen.getByRole('group', { name: 'Search by' });
+    expect(group).toBeTruthy();
+    expect((screen.getByRole('radio', { name: 'City' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByRole('textbox', { name: 'Zip code' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Zip code' }));
+    expect((screen.getByRole('radio', { name: 'Zip code' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByRole('textbox', { name: 'City' })).toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Zip code' }), { target: { value: '75201' } });
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Show weather' })));
+    expect(runMutation).toHaveBeenCalledWith('findWeather', { by: 'zip', city: 'Dallas', zip: '75201' });
+  });
 });
 
 describe('ScreenRenderer given a new screen', () => {

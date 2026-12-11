@@ -14,6 +14,7 @@
     "check": "nx run-many -t typecheck test && eslint .",
     "lint": "eslint .",
     "schema:update": "nx run @weather-sdui/bff:build && node scripts/schema-snapshot.mjs",
+    "schemas:update": "node scripts/schemas-update.mjs",
     "clients:generate": "nx run @weather-sdui/api-clients:generate",
     "e2e": "nx run @weather-sdui/mobile:export:e2e && nx run e2e:e2e",
     "start": "nx run-many -t start --projects=@weather-sdui/core-stub,@weather-sdui/bff,@weather-sdui/web,@weather-sdui/studio --parallel=4 --outputStyle=stream",

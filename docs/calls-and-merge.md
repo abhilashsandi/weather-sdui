@@ -13,7 +13,7 @@ There are four kinds of call. All GraphQL goes through Hono to Apollo Server in 
 | # | When | From | To | What |
 | --- | --- | --- | --- | --- |
 | 1 | A page opens | Next.js server | BFF `/graphql` | `screen` query |
-| 2 | A button is pressed | Browser | Next.js `/api/graphql`, then BFF `/graphql` | A mutation, such as `changeCity` |
+| 2 | A button is pressed | Browser | Next.js `/api/graphql`, then BFF `/graphql` | A mutation, such as `findWeather` |
 | 3 | The BFF needs weather it has not cached | BFF | The weather backend, `GET /v1/weather?city=<city>` | REST, through the client generated from its OpenAPI contract |
 | 4 | The backend calls the partner | Weather backend (`apps/core-stub`) | `https://wttr.in/<city>?format=j1` | Plain HTTP GET |
 
@@ -43,7 +43,7 @@ Opening `http://localhost:3200/weather?city=Dallas`:
 ```json
 {
   "query": "query Screen($id: ID!, $ctx: ClientContext!, $params: JSON) { screen(id: $id, ctx: $ctx, params: $params) { schemaVersion screenId rev version hash minRenderer maxAgeSec source params spec } }",
-  "variables": { "id": "weather.home", "ctx": { "platform": "web", "rendererVersion": "1.1.0" }, "params": { "city": "Dallas" } }
+  "variables": { "id": "weather.home", "ctx": { "platform": "web", "rendererVersion": "1.2.0" }, "params": { "city": "Dallas" } }
 }
 ```
 
@@ -85,7 +85,7 @@ The "Show in °C" button is stored like this in the layout:
       "action": "callMutation",
       "params": {
         "name": "changeUnits",
-        "variables": { "city": { "$state": "/query/city" }, "units": "C" }
+        "variables": { "by": { "$state": "/query/by" }, "city": { "$state": "/query/city" }, "zip": { "$state": "/query/zip" }, "units": "C" }
       }
     }
   }
@@ -95,9 +95,10 @@ The "Show in °C" button is stored like this in the layout:
 When it is pressed:
 
 1. The button calls `emit('press')`. json-render reads `on.press` and fills in each `$state` from the
-   screen's state: `{ "$state": "/query/city" }` becomes `"Dallas"`.
+   screen's state: `{ "$state": "/query/city" }` becomes `"Dallas"`. `by` says which feature the
+   screen shows (`city` or `zip`, see [features.md](features.md)), and each feature's field is sent.
 2. json-render calls our `callMutation` handler (`packages/sdui-renderer-core/src/actions.ts`) with
-   `{ "name": "changeUnits", "variables": { "city": "Dallas", "units": "C" } }`. The handler checks
+   `{ "name": "changeUnits", "variables": { "by": "city", "city": "Dallas", "zip": "", "units": "C" } }`. The handler checks
    it with Zod and refuses a second identical call while the first is running.
 3. The website looks up `changeUnits` in the weather module's `mutations.ts` and posts to
    `/api/graphql`:
@@ -368,7 +369,7 @@ is involved: this is an expected answer.
 | `status` | Cause | The page shows |
 | --- | --- | --- |
 | `ok` | Weather found | Hero, details, forecast, hourly chart (all from the layout) |
-| `invalid` | The city has characters that are not allowed, or is empty | "Check the city name", with the reason |
+| `invalid` | The city has characters that are not allowed, or the zip code is not 5 digits, or it is empty | "Check the city name" or "Check the zip code", with the reason |
 | `not_found` | wttr.in does not know the place | "We could not find that city" |
 | `unavailable` | wttr.in failed twice or timed out | "Weather is unavailable right now" |
 
@@ -381,7 +382,7 @@ contract check.
 | --- | --- | --- |
 | Partner adapter | wttr.in's reply has every field used, with numbers | Zod, `apps/core-stub/src/adapters/wttr/schema.ts` |
 | Backend contract | Every backend answer matches the OpenAPI schema | `apps/core-stub/src/core.test.ts`; the client is typed from the same file |
-| Data loader | The city name and units | Zod, `input.ts` |
+| Data loader | The chosen feature's input (city name or zip code) and units | Zod, each feature's `input.ts` |
 | Screen store | The stored file is a valid layout | Zod, `ScreenTemplate` |
 | BFF, before sending | The merged screen meets the contract | Zod, `Screen` |
 | BFF, GraphQL | Query shape, types, depth of 8 or less | Apollo Server, `limits.ts` |

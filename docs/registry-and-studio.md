@@ -25,7 +25,7 @@ A version's registry record, as the admin API returns it (the layout itself is l
   "screenId": "weather.home",
   "version": 3,
   "status": "published",
-  "minRenderer": "1.1.0",
+  "minRenderer": "1.2.0",
   "hash": "sha256:a37ea121205f095df37f354dcf280d3039d2515bd06c970848a6b474a756d9b9",
   "previous": 2,
   "source": "studio",
@@ -88,9 +88,10 @@ screen(id, ctx) ──▶ screen store ──▶ 30-second cache ──▶ regis
                          └─ else UPDATE_REQUIRED ("Update the app to see this screen.")
 ```
 
-- The renderer version lives in the contract (`RENDERER_VERSION`, now `1.1.0`, with
-  `SUPPORTED_RENDERERS` `1.0.0` and `1.1.0`). `1.1.0` added the hourly chart, so a `1.0.0` app gets
-  a version without it, or is asked to update.
+- The renderer version lives in the contract (`RENDERER_VERSION`, now `1.2.0`, with
+  `SUPPORTED_RENDERERS` `1.0.0`, `1.1.0` and `1.2.0`). `1.1.0` added the hourly chart and `1.2.0` the
+  `Choice` (the "Search by" control), so an older app gets a version without them, or is asked to
+  update.
 - The answer says which version it is: `version`, `hash` and `minRenderer` beside `rev`.
 - Each request goes through a short cache (`SCREEN_CACHE_MS`, 30 seconds), so most requests do
   not touch the database. A publish or retire through this BFF clears that screen's entries; other
@@ -267,7 +268,8 @@ several BFF copies need DynamoDB.
 - A per-person AI limit: studio calls share one admin token and no session, so the limit is for
   the whole studio.
 - Several environments (dev, prod): today there is one live version per screen.
-- Rollout by tenant, flag and percentage, and AppConfig.
+- Rollout by tenant, flag and percentage, and AppConfig. [features.md](features.md#feature-flags)
+  suggests OpenFeature in the BFF, with a provider chosen later, and lists the open questions.
 - Component fallback chains (such as HourlyChart → Stat): an app that cannot draw a component
   gets an older version or an update request, not a version with that component swapped.
 - "Not modified" answers with an ETag, and the cache keyed by tenant.

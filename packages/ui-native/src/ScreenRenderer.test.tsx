@@ -58,6 +58,30 @@ describe('native ScreenRenderer', () => {
     await act(async () => void fireEvent.keyDown(screen.getByLabelText('City'), { key: 'Enter', code: 'Enter' }));
     expect(runMutation).toHaveBeenLastCalledWith('changeCity', { city: 'Austin' });
   });
+
+  it('switches the input with a Choice, and sends the choice', async () => {
+    const runMutation = vi.fn(async () => ({ message: 'Done' }));
+    const find = { action: 'callMutation', params: { name: 'findWeather', variables: { by: { $state: '/search/by' }, zip: { $state: '/form/zip' } } } };
+    const choiceSpec = {
+      root: 'page',
+      state: { search: { by: 'city', options: [{ value: 'city', label: 'City' }, { value: 'zip', label: 'Zip code' }] }, form: { city: 'Dallas', zip: '' } },
+      elements: {
+        page: { type: 'Stack', props: {}, children: ['by', 'city', 'zip', 'go'] },
+        by: { type: 'Choice', props: { label: 'Search by', value: { $bindState: '/search/by' }, options: { $state: '/search/options' } } },
+        city: { type: 'TextField', props: { label: 'City', value: { $bindState: '/form/city' } }, visible: { $state: '/search/by', eq: 'city' } },
+        zip: { type: 'TextField', props: { label: 'Zip code', value: { $bindState: '/form/zip' } }, visible: { $state: '/search/by', eq: 'zip' } },
+        go: { type: 'Button', props: { label: 'Show weather' }, on: { press: find } },
+      },
+    };
+    render(<ScreenRenderer spec={choiceSpec} app={app({ runMutation })} />);
+    expect(screen.getByRole('radio', { name: 'City' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByLabelText('Zip code')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Zip code' }));
+    expect(screen.getByRole('radio', { name: 'Zip code' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.change(screen.getByLabelText('Zip code'), { target: { value: '75201' } });
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Show weather' })));
+    expect(runMutation).toHaveBeenCalledWith('findWeather', { by: 'zip', zip: '75201' });
+  });
 });
 
 describe('native ScreenRenderer waiting for a reply', () => {

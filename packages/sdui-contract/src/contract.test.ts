@@ -27,6 +27,7 @@ describe('catalog', () => {
     ForecastCard: { day: 'Today', date: 'Dec 9', high: '68°F', low: '49°F', summary: 'Sunny', rainChance: '16%' },
     HourlyChart: { title: 'Today, hour by hour', unit: { $state: '/weather/unit' }, hours: [{ time: '15:00', temperature: 61, rainChance: 0, description: 'Sunny' }] },
     TextField: { label: 'City', value: { $bindState: '/form/city' } },
+    Choice: { label: 'Search by', value: { $bindState: '/search/by' }, options: [{ value: 'city', label: 'City' }] },
     Button: { label: 'Go', emphasis: 'secondary' },
     Alert: { tone: 'warning', title: 'Weather unavailable' },
   };
@@ -150,5 +151,48 @@ describe('renderer versions', () => {
     expect(minRendererFor(withChart)).toBe('1.1.0');
     expect(canDraw('1.0.0', withChart)).toBe(false);
     expect(canDraw('1.1.0', withChart)).toBe(true);
+    // The Choice came in 1.2.0.
+    expect(minRendererFor({ elements: { ...withChart.elements, d: { type: 'Choice' } } })).toBe('1.2.0');
+  });
+});
+
+describe('features', () => {
+  const feature = {
+    id: 'weather-by-zip',
+    title: 'Weather by zip code',
+    description: 'Weather for a US zip code.',
+    enabled: true,
+    screen: 'weather.home',
+    choice: { value: 'zip', label: 'Zip code' },
+    input: { param: 'zip', label: 'Zip code', schema: 'input.schema.json' },
+    actions: ['findWeather'],
+  };
+
+  it('checks a feature.json, and lists features in module.json', async () => {
+    const { FeatureManifest } = await import('./modules.js');
+    expect(FeatureManifest.safeParse(feature).success).toBe(true);
+    expect(FeatureManifest.safeParse({ ...feature, choice: { value: 'Zip Code', label: 'x' } }).success).toBe(false);
+    expect(FeatureManifest.safeParse({ ...feature, actions: [] }).success).toBe(false);
+    expect(FeatureManifest.safeParse({ ...feature, extra: true }).success).toBe(false);
+    expect(ModuleManifest.parse({ id: 'weather', title: 'Weather', routes: [] }).features).toEqual([]);
+  });
+
+  it('finds the state paths a layout uses, and whether a JSON Schema defines them', async () => {
+    const { schemaHasPath, statePathsIn } = await import('./state.js');
+    const elements = {
+      a: { type: 'Text', props: { text: { $state: '/weather/days/0/high' } }, visible: { $state: '/status', eq: 'ok' } },
+      b: { type: 'TextField', props: { value: { $bindState: '/form/zip' } }, on: { submit: { action: 'callMutation', params: { variables: { zip: { $state: '/form/zip' } } } } } },
+    };
+    expect(statePathsIn({ elements })).toEqual(['/form/zip', '/status', '/weather/days/0/high']);
+    const schema = {
+      type: 'object',
+      properties: {
+        status: { type: 'string' },
+        form: { type: 'object', properties: { zip: { type: 'string' } } },
+        weather: { anyOf: [{ type: 'object', properties: { days: { type: 'array', items: { type: 'object', properties: { high: { type: 'string' } } } } } }] },
+      },
+    };
+    for (const path of ['/status', '/form/zip', '/weather/days/0/high']) expect(schemaHasPath(schema, path), path).toBe(true);
+    for (const path of ['/form/city', '/weather/days/high', '/status/x']) expect(schemaHasPath(schema, path), path).toBe(false);
   });
 });

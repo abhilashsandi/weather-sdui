@@ -77,4 +77,15 @@ describe('weather core API', () => {
     const down = answering(new Response('busy', { status: 503 }), new Response('busy', { status: 503 }));
     expect((await expectContract(await app(down).request('/v1/weather?city=Dallas'), 503)).code).toBe('PARTNER_UNAVAILABLE');
   });
+
+  it('answers a US zip code, and its problems, as the contract defines them', async () => {
+    const get = answering(json());
+    const body = await expectContract(await app(get).request('/v1/weather?zip=75201'), 200);
+    expect(body.city.id).toBe('75201');
+    expect(String((get.mock.calls[0] as unknown[])[0])).toContain('/75201?format=j1');
+    expect((await expectContract(await app(answering()).request('/v1/weather?zip=7520'), 400)).code).toBe('INVALID_ZIP');
+    expect((await expectContract(await app(answering()).request('/v1/weather?zip=75201&city=Dallas'), 400)).code).toBe('INVALID_CITY');
+    const missing = answering(new Response('location not found', { status: 500 }));
+    expect((await expectContract(await app(missing).request('/v1/weather?zip=00000'), 404)).code).toBe('ZIP_NOT_FOUND');
+  });
 });

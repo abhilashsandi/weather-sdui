@@ -1,20 +1,21 @@
 {
   "screenId": "weather.home",
-  "rev": "weather-home-2",
+  "rev": "weather-home-3",
   "maxAgeSec": 600,
   "spec": {
     "root": "page",
     "state": {
       "status": "loading",
-      "form": { "city": "" },
-      "query": { "city": "", "units": "F" },
+      "search": { "by": "city", "many": false, "options": [] },
+      "form": { "city": "", "zip": "" },
+      "query": { "by": "city", "city": "", "zip": "", "units": "F" },
       "notice": { "title": "", "message": "" }
     },
     "elements": {
       "page": {
         "type": "Stack",
         "props": { "gap": "lg" },
-        "children": ["hero", "controls", "notice", "now", "forecast", "hourly"]
+        "children": ["hero", "search-by", "controls", "notice", "now", "forecast", "hourly"]
       },
       "hero": {
         "type": "Hero",
@@ -26,18 +27,41 @@
         },
         "visible": { "$state": "/status", "eq": "ok" }
       },
+      "search-by": {
+        "type": "Choice",
+        "props": { "label": "Search by", "value": { "$bindState": "/search/by" }, "options": { "$state": "/search/options" } },
+        "visible": { "$state": "/search/many" }
+      },
       "controls": {
         "type": "Stack",
         "props": { "direction": "horizontal", "gap": "sm", "align": "end" },
-        "children": ["city", "show", "to-celsius", "to-fahrenheit", "refresh"]
+        "children": ["city", "zip", "show", "to-celsius", "to-fahrenheit", "refresh"]
       },
       "city": {
         "type": "TextField",
         "props": { "label": "City", "value": { "$bindState": "/form/city" }, "placeholder": "Dallas", "maxLength": 60 },
+        "visible": { "$state": "/search/by", "eq": "city" },
         "on": {
           "submit": {
             "action": "callMutation",
-            "params": { "name": "changeCity", "variables": { "city": { "$state": "/form/city" }, "units": { "$state": "/query/units" } } }
+            "params": {
+              "name": "findWeather",
+              "variables": { "by": { "$state": "/search/by" }, "city": { "$state": "/form/city" }, "zip": { "$state": "/form/zip" }, "units": { "$state": "/query/units" } }
+            }
+          }
+        }
+      },
+      "zip": {
+        "type": "TextField",
+        "props": { "label": "Zip code", "value": { "$bindState": "/form/zip" }, "placeholder": "75201", "maxLength": 5 },
+        "visible": { "$state": "/search/by", "eq": "zip" },
+        "on": {
+          "submit": {
+            "action": "callMutation",
+            "params": {
+              "name": "findWeather",
+              "variables": { "by": { "$state": "/search/by" }, "city": { "$state": "/form/city" }, "zip": { "$state": "/form/zip" }, "units": { "$state": "/query/units" } }
+            }
           }
         }
       },
@@ -47,7 +71,10 @@
         "on": {
           "press": {
             "action": "callMutation",
-            "params": { "name": "changeCity", "variables": { "city": { "$state": "/form/city" }, "units": { "$state": "/query/units" } } }
+            "params": {
+              "name": "findWeather",
+              "variables": { "by": { "$state": "/search/by" }, "city": { "$state": "/form/city" }, "zip": { "$state": "/form/zip" }, "units": { "$state": "/query/units" } }
+            }
           }
         }
       },
@@ -58,7 +85,7 @@
         "on": {
           "press": {
             "action": "callMutation",
-            "params": { "name": "changeUnits", "variables": { "city": { "$state": "/query/city" }, "units": "C" } }
+            "params": { "name": "changeUnits", "variables": { "by": { "$state": "/query/by" }, "city": { "$state": "/query/city" }, "zip": { "$state": "/query/zip" }, "units": "C" } }
           }
         }
       },
@@ -69,7 +96,7 @@
         "on": {
           "press": {
             "action": "callMutation",
-            "params": { "name": "changeUnits", "variables": { "city": { "$state": "/query/city" }, "units": "F" } }
+            "params": { "name": "changeUnits", "variables": { "by": { "$state": "/query/by" }, "city": { "$state": "/query/city" }, "zip": { "$state": "/query/zip" }, "units": "F" } }
           }
         }
       },
@@ -79,7 +106,10 @@
         "on": {
           "press": {
             "action": "callMutation",
-            "params": { "name": "refreshWeather", "variables": { "city": { "$state": "/query/city" }, "units": { "$state": "/query/units" } } }
+            "params": {
+              "name": "refreshWeather",
+              "variables": { "by": { "$state": "/query/by" }, "city": { "$state": "/query/city" }, "zip": { "$state": "/query/zip" }, "units": { "$state": "/query/units" } }
+            }
           }
         }
       },

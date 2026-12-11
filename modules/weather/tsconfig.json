@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "noEmit": true, "jsx": "react-jsx", "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node"] },
-  "include": ["bff", "web", "mobile"]
+  "include": ["bff", "web", "mobile", "features"]
 }

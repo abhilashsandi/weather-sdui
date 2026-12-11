@@ -18,8 +18,37 @@ export const ModuleManifest = z.strictObject({
   ),
   /** Feature flags the module reads. None yet. */
   flags: z.array(z.string()).default([]),
+  /** The module's features, by folder name under `features/`. Each has a `feature.json`. */
+  features: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/)).default([]),
 });
 export type ModuleManifest = z.infer<typeof ModuleManifest>;
+
+/**
+ * A feature's `feature.json`: one thing a person can do, defined in its own folder so it can be
+ * changed or turned off without touching the others. Features of one module may share a screen;
+ * each brings its own input rule (`input.schema.json`) and offers itself as a choice on it.
+ */
+export const FeatureManifest = z.strictObject({
+  id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+  title: z.string().min(1).max(80),
+  description: z.string().min(1).max(300),
+  /** Off: the feature is not offered and its input is refused. */
+  enabled: z.boolean(),
+  /** The server-driven screen the feature appears on. */
+  screen: z.string().min(1),
+  /** How it is offered on the screen: the value of the choice, and its words. */
+  choice: z.strictObject({ value: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/), label: z.string().min(1).max(60) }),
+  /** The query parameter and state field that hold what the person typed, such as `zip`. */
+  input: z.strictObject({
+    param: z.string().regex(/^[a-z][A-Za-z0-9]*$/),
+    label: z.string().min(1).max(60),
+    /** The JSON Schema of the input, next to this file. Generated from the feature's Zod rule. */
+    schema: z.literal('input.schema.json'),
+  }),
+  /** The GraphQL mutations the feature's part of the screen may call. */
+  actions: z.array(z.string().regex(/^[a-z][A-Za-z0-9]*$/)).min(1),
+});
+export type FeatureManifest = z.infer<typeof FeatureManifest>;
 
 /** What every request carries, set by the BFF host. Taken from the request, so a subgraph behind a router sees the same. */
 /**

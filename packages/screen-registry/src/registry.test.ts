@@ -70,11 +70,13 @@ function behavesLikeARegistry(name: string, make: () => Promise<ScreenRegistry>,
       const registry = await make();
       await registry.seed(layout, 'seed');
       const first = (await registry.version(ID, 1))!;
-      expect(first).toMatchObject({ status: 'published', minRenderer: '1.1.0' });
+      expect(first).toMatchObject({ status: 'published', minRenderer: '1.2.0' });
       expect(first.hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+      // Without the hourly chart (1.1.0) and the search choice (1.2.0), the oldest renderer can draw it.
       const noChart = structuredClone(layout);
-      noChart.spec.elements.page.children = noChart.spec.elements.page.children.filter((id: string) => id !== 'hourly');
+      noChart.spec.elements.page.children = noChart.spec.elements.page.children.filter((id: string) => id !== 'hourly' && id !== 'search-by');
       delete noChart.spec.elements.hourly;
+      delete noChart.spec.elements['search-by'];
       const draft = await registry.save({ screenId: ID, template: noChart, baseVersion: 1, by: 'Ana', correlationId: 'req-1' });
       expect(draft).toMatchObject({ status: 'draft', minRenderer: '1.0.0' });
       expect(draft.hash).not.toBe(first.hash);

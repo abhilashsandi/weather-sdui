@@ -29,3 +29,44 @@ export const VisibleCondition = z.union([
   z.strictObject({ $state: StatePath, eq: Scalar }),
   z.strictObject({ $state: StatePath, neq: Scalar }),
 ]);
+
+/**
+ * Every state path a layout reads or writes: `$state` and `$bindState` anywhere in its elements,
+ * including `visible` conditions and action variables. Sorted, without repeats.
+ */
+export function statePathsIn(spec: { elements: Record<string, unknown> }): string[] {
+  const found = new Set<string>();
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(walk);
+    if (!value || typeof value !== 'object') return;
+    for (const [key, inner] of Object.entries(value)) {
+      if ((key === '$state' || key === '$bindState') && typeof inner === 'string') found.add(inner);
+      else walk(inner);
+    }
+  };
+  walk(spec.elements);
+  return [...found].sort();
+}
+
+type JsonSchema = { type?: unknown; properties?: Record<string, JsonSchema>; items?: JsonSchema; additionalProperties?: unknown; anyOf?: JsonSchema[]; oneOf?: JsonSchema[] };
+
+/**
+ * Whether a JSON Schema (draft 2020-12, as Zod writes it) describes a value at a state path,
+ * such as `/weather/days/0/high`. A number step reads an array item. Used to check that a layout
+ * only asks for data its screen's state schema defines.
+ */
+export function schemaHasPath(schema: JsonSchema, path: string): boolean {
+  let options: JsonSchema[] = [schema];
+  for (const step of path.split('/').slice(1)) {
+    const next: JsonSchema[] = [];
+    const expand = (s: JsonSchema): JsonSchema[] => [s, ...(s.anyOf ?? []).flatMap(expand), ...(s.oneOf ?? []).flatMap(expand)];
+    for (const option of options.flatMap(expand)) {
+      if (/^\d+$/.test(step) && option.items) next.push(option.items);
+      const property = option.properties?.[step];
+      if (property) next.push(property);
+    }
+    if (next.length === 0) return false;
+    options = next;
+  }
+  return true;
+}

@@ -4,10 +4,10 @@ import { components } from './components/index.js';
  * The renderer and its components are versioned with semver. A new component, or a breaking
  * change to one, raises the version; each component records the version that first draws it.
  */
-export const RENDERER_VERSION = '1.1.0';
+export const RENDERER_VERSION = '1.2.0';
 
 /** Renderer versions still in use, oldest first. CI checks every screen against each. */
-export const SUPPORTED_RENDERERS = ['1.0.0', '1.1.0'] as const;
+export const SUPPORTED_RENDERERS = ['1.0.0', '1.1.0', '1.2.0'] as const;
 
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
 

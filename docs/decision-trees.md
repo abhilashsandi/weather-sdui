@@ -19,6 +19,23 @@ flowchart TD
 
 Hand-built pages read typed GraphQL fields, such as `weather(city)`, from the same BFF.
 
+## A new way to do something. A new feature, and where does it go?
+
+```mermaid
+flowchart TD
+  A{Is it a new thing a person<br/>can do, with its own input?} -->|No| X[A change to an existing feature<br/>or to the shared screen]
+  A -->|Yes| B{Does it show what an existing<br/>screen already shows?}
+  B -->|Yes| C{Will it look the same<br/>for the foreseeable future?}
+  C -->|Yes| S[A feature on the shared screen:<br/>a folder, a choice, an input box]
+  C -->|No| O[A feature with its own screen file]
+  B -->|No| M{Does it belong to this<br/>module's business area?}
+  M -->|Yes| O
+  M -->|No| N[A new module]
+```
+
+[features.md](features.md) shows what a feature folder holds, the steps to add one, and how to turn
+one off.
+
 ## I need to change a screen. What has to ship?
 
 ```mermaid

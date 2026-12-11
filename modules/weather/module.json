@@ -9,5 +9,6 @@
       "widgets": []
     }
   ],
-  "flags": []
+  "flags": [],
+  "features": ["by-city", "by-zip"]
 }

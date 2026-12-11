@@ -26,13 +26,19 @@ paths:
   /v1/weather:
     get:
       operationId: getWeather
-      summary: Current weather, three days of forecast and today's hours for a city.
+      summary: Current weather, three days of forecast and today's hours for a city or a US zip code.
+      description: Give city or zip, not both.
       parameters:
         - name: city
           in: query
-          required: true
+          required: false
           description: A city, optionally with its region or country, such as "Paris, France".
           schema: { type: string, minLength: 1, maxLength: 60 }
+        - name: zip
+          in: query
+          required: false
+          description: A 5-digit US zip code, such as 75201.
+          schema: { type: string, pattern: "^[0-9]{5}$" }
       responses:
         "200":
           description: The weather report.
@@ -40,12 +46,12 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/WeatherReport" }
         "400":
-          description: The city is not a valid name.
+          description: The city is not a valid name, the zip code is not 5 digits, or both or neither were given.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Problem" }
         "404":
-          description: The partner does not know the city.
+          description: The partner does not know the city or zip code.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -62,13 +68,13 @@ components:
       properties:
         code:
           type: string
-          enum: [INVALID_CITY, CITY_NOT_FOUND, PARTNER_UNAVAILABLE]
+          enum: [INVALID_CITY, CITY_NOT_FOUND, INVALID_ZIP, ZIP_NOT_FOUND, PARTNER_UNAVAILABLE]
         message: { type: string }
     City:
       type: object
       required: [id, name, region, country]
       properties:
-        id: { type: string, description: 'The city as asked for, lower case with hyphens, such as "new-york".' }
+        id: { type: string, description: 'The place as asked for, lower case with hyphens, such as "new-york", or the zip code, such as "75201".' }
         name: { type: string, description: The partner's nearest station, which can be another town. }
         region: { type: string }
         country: { type: string }

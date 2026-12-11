@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { ZIP_OFF_REASON, ZIP_ON } from '../features';
 
 /** The mobile app, run in a phone-sized browser through react-native-web, against the test BFF. */
 const MOBILE = 'http://localhost:8090';
@@ -28,6 +29,22 @@ test('the mobile app draws the same server-driven screen and calls the BFF from 
   // The app says it is the web build of the mobile app, so the BFF picks a version it can draw.
   expect(calls.length).toBeGreaterThanOrEqual(3);
   expect(new Set(calls)).toEqual(new Set(['web']));
+});
+
+test('the mobile app looks up a US zip code after choosing "Zip code"', async ({ page }) => {
+  test.skip(!ZIP_ON, ZIP_OFF_REASON);
+  await page.goto(MOBILE);
+  await expect(page.getByText('Dallas, Texas')).toBeVisible();
+  await page.getByRole('radio', { name: 'Zip code' }).click();
+  await expect(page.getByLabel('City')).toBeHidden();
+  await page.getByLabel('Zip code').fill('75201');
+  await page.getByRole('button', { name: 'Show weather' }).click();
+  await expect(page.getByText('Dallas, Texas (75201)')).toBeVisible();
+  await expect(page.getByText('Showing 75201')).toBeVisible();
+
+  await page.getByLabel('Zip code').fill('7520');
+  await page.getByLabel('Zip code').press('Enter');
+  await expect(page.getByText('Enter a 5-digit US zip code, such as 75201.')).toBeVisible();
 });
 
 test('the mobile app shows a notice for an unknown city', async ({ page }) => {

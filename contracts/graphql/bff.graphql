@@ -89,7 +89,9 @@ type Query {
   Builds a screen for the person asking: the layout picked for their renderer, with the data merged in. params are the screen's own inputs, such as { city }.
   """
   screen(id: ID!, ctx: ClientContext!, params: JSON): Screen!
-  weather(city: String!, units: TemperatureUnit = F): WeatherResult!
+
+  """The weather for a city or a US zip code. Give one of the two."""
+  weather(city: String, zip: String, units: TemperatureUnit = F): WeatherResult!
   _entities(representations: [_Any!]!): [_Entity]!
   _service: _Service!
 }
@@ -98,14 +100,19 @@ type Mutation {
   """Always true. Modules add the real mutations."""
   ping: Boolean!
 
-  """Shows another city. Replies with the new screen."""
+  """
+  Shows the weather a feature looks up: by is the feature's choice, such as zip. Replies with the new screen.
+  """
+  findWeather(by: String!, city: String, zip: String, units: TemperatureUnit = F): ActionReply!
+
+  """Shows another city. Kept for layouts made before findWeather."""
   changeCity(city: String!, units: TemperatureUnit = F): ActionReply!
 
-  """Shows the same city in other units."""
-  changeUnits(city: String!, units: TemperatureUnit!): ActionReply!
+  """Shows the same place in other units."""
+  changeUnits(by: String, city: String, zip: String, units: TemperatureUnit!): ActionReply!
 
   """Gets fresh weather, skipping the cache."""
-  refreshWeather(city: String!, units: TemperatureUnit = F): ActionReply!
+  refreshWeather(by: String, city: String, zip: String, units: TemperatureUnit = F): ActionReply!
 }
 
 enum TemperatureUnit {
@@ -165,6 +172,8 @@ type WeatherReport {
 enum WeatherProblem {
   INVALID_CITY
   CITY_NOT_FOUND
+  INVALID_ZIP
+  ZIP_NOT_FOUND
   UNAVAILABLE
 }
 

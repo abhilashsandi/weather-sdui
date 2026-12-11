@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "weather.home state",
+  "description": "The data the BFF puts into screens/weather.home.json. Shared by every feature of this module.",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "loading",
+        "ok",
+        "invalid",
+        "not_found",
+        "unavailable"
+      ]
+    },
+    "search": {
+      "type": "object",
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "many": {
+          "type": "boolean"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,39}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "value",
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "by",
+        "many",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "form": {
+      "type": "object",
+      "properties": {
+        "city": {
+          "type": "string"
+        },
+        "zip": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "city",
+        "zip"
+      ],
+      "additionalProperties": false
+    },
+    "query": {
+      "type": "object",
+      "properties": {
+        "city": {
+          "type": "string"
+        },
+        "zip": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "units": {
+          "type": "string",
+          "enum": [
+            "F",
+            "C"
+          ]
+        }
+      },
+      "required": [
+        "city",
+        "zip",
+        "by",
+        "units"
+      ],
+      "additionalProperties": false
+    },
+    "notice": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "weather": {
+      "type": "object",
+      "properties": {
+        "place": {
+          "type": "string"
+        },
+        "temperature": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "observed": {
+          "type": "string"
+        },
+        "humidity": {
+          "type": "string"
+        },
+        "wind": {
+          "type": "string"
+        },
+        "windDirection": {
+          "type": "string"
+        },
+        "uv": {
+          "type": "string"
+        },
+        "visibility": {
+          "type": "string"
+        },
+        "sunrise": {
+          "type": "string"
+        },
+        "sunset": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "hourly": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "time": {
+                "type": "string"
+              },
+              "temperature": {
+                "type": "number"
+              },
+              "rainChance": {
+                "type": "number"
+              },
+              "description": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "time",
+              "temperature",
+              "rainChance",
+              "description"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "days": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "day": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "high": {
+                "type": "string"
+              },
+              "low": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "rain": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "day",
+              "date",
+              "high",
+              "low",
+              "summary",
+              "rain"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "place",
+        "temperature",
+        "summary",
+        "observed",
+        "humidity",
+        "wind",
+        "windDirection",
+        "uv",
+        "visibility",
+        "sunrise",
+        "sunset",
+        "unit",
+        "hourly",
+        "days"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "status",
+    "search",
+    "form",
+    "query",
+    "notice"
+  ],
+  "additionalProperties": false
+}

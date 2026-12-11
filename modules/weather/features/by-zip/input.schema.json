@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Weather by zip code: input",
+  "description": "What a person types for \"Zip code\". The query parameter and state field are \"zip\".",
+  "type": "string",
+  "minLength": 1,
+  "pattern": "^\\d{5}$"
+}

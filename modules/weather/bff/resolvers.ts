@@ -1,9 +1,11 @@
 import type { BffContext } from '@weather-sdui/sdui-contract';
-import type { WeatherReport } from './source.js';
-import { City, type Units } from './input.js';
+import { byCity, byZip, featureByChoice, featureFor, FEATURES } from '../features/index.js';
+import type { Units } from './input.js';
 import type { WeatherContext } from './screen-data.js';
+import type { WeatherReport } from './source.js';
 
-type Args = { city: string; units: Units };
+/** A mutation's arguments: the feature (`by`), one value per feature input, and the units. */
+type Args = { by?: string | null; units: Units } & Record<string, string | null | undefined>;
 
 const weatherOf = (ctx: BffContext) => ctx.modules.weather as WeatherContext;
 
@@ -29,12 +31,27 @@ function inUnits(report: WeatherReport, units: Units) {
   };
 }
 
-/** A mutation's reply: the rebuilt screen, and a short message when something needs saying. */
-async function reply(ctx: BffContext, args: Args, done: string) {
-  const screen = await ctx.screen('weather.home', { city: args.city, units: args.units });
-  const status = (screen.spec.state as { status?: string } | undefined)?.status;
-  return status === 'ok' ? { screen, message: done, tone: 'success' } : { screen };
+/** The screen's params from a mutation's arguments: `by`, each feature input that is set, and the units. */
+function paramsOf(args: Args): Record<string, string> {
+  const params: Record<string, string> = { units: args.units };
+  if (args.by) params.by = args.by;
+  for (const feature of FEATURES) {
+    const value = args[feature.manifest.input.param];
+    if (typeof value === 'string') params[feature.manifest.input.param] = value;
+  }
+  return params;
 }
+
+/** A mutation's reply: the rebuilt screen, and a short message when something needs saying. */
+async function reply(ctx: BffContext, args: Args, done: (value: string) => string) {
+  const params = paramsOf(args);
+  const screen = await ctx.screen('weather.home', params);
+  const status = (screen.spec.state as { status?: string } | undefined)?.status;
+  const feature = featureFor(params);
+  return status === 'ok' ? { screen, message: done(params[feature.manifest.input.param] ?? ''), tone: 'success' } : { screen };
+}
+
+const unavailable = (problem: string, message: string) => ({ __typename: 'WeatherUnavailable', problem, message });
 
 export const resolvers = {
   WeatherResult: {
@@ -44,22 +61,30 @@ export const resolvers = {
     __resolveReference: (reference: { id: string }) => ({ id: reference.id }),
   },
   Query: {
-    async weather(_: unknown, args: Args, ctx: BffContext) {
-      const city = City.safeParse(args.city);
-      if (!city.success) return { __typename: 'WeatherUnavailable', problem: 'INVALID_CITY', message: city.error.issues[0]?.message ?? 'Enter a city.' };
-      const result = await weatherOf(ctx).source.get(city.data);
+    async weather(_: unknown, args: { city?: string | null; zip?: string | null; units: Units }, ctx: BffContext) {
+      const zip = typeof args.zip === 'string';
+      const feature = zip ? byZip : byCity;
+      const input = feature.input.safeParse(zip ? args.zip : (args.city ?? ''));
+      const prefix = zip ? 'ZIP' : 'CITY';
+      if (!input.success) return unavailable(`INVALID_${prefix}`, input.error.issues[0]?.message ?? 'Check what you typed.');
+      const result = await weatherOf(ctx).source.get(feature.place(input.data));
       if (result.ok) return inUnits(result.report, args.units);
       return result.reason === 'not_found'
-        ? { __typename: 'WeatherUnavailable', problem: 'CITY_NOT_FOUND', message: 'We could not find that city.' }
-        : { __typename: 'WeatherUnavailable', problem: 'UNAVAILABLE', message: 'The weather service did not answer.' };
+        ? unavailable(`${prefix}_NOT_FOUND`, feature.notices.notFound.title + '.')
+        : unavailable('UNAVAILABLE', 'The weather service did not answer.');
     },
   },
   Mutation: {
-    changeCity: (_: unknown, args: Args, ctx: BffContext) => reply(ctx, args, `Showing ${args.city.trim()}`),
-    changeUnits: (_: unknown, args: Args, ctx: BffContext) => reply(ctx, args, args.units === 'C' ? 'Showing °C' : 'Showing °F'),
+    findWeather: (_: unknown, args: Args, ctx: BffContext) => {
+      // A choice that is not offered (turned off, or unknown) falls back to the first feature.
+      const feature = featureByChoice(args.by ?? undefined) ?? featureFor({});
+      return reply(ctx, { ...args, by: feature.manifest.choice.value }, feature.showing);
+    },
+    changeCity: (_: unknown, args: Args, ctx: BffContext) => reply(ctx, { ...args, by: byCity.manifest.choice.value }, byCity.showing),
+    changeUnits: (_: unknown, args: Args, ctx: BffContext) => reply(ctx, args, () => (args.units === 'C' ? 'Showing °C' : 'Showing °F')),
     async refreshWeather(_: unknown, args: Args, ctx: BffContext) {
       weatherOf(ctx).fresh = true;
-      return reply(ctx, args, 'Weather updated');
+      return reply(ctx, args, () => 'Weather updated');
     },
   },
 };

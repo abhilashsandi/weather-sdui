@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Weather by city: input",
+  "description": "What a person types for \"City\". The query parameter and state field are \"city\".",
+  "type": "string",
+  "minLength": 1,
+  "maxLength": 60,
+  "pattern": "^[\\p{L}][\\p{L} .,'-]*$"
+}

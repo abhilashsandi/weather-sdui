@@ -28,7 +28,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Current weather, three days of forecast and today's hours for a city. */
+        /**
+         * Current weather, three days of forecast and today's hours for a city or a US zip code.
+         * @description Give city or zip, not both.
+         */
         get: operations["getWeather"];
         put?: never;
         post?: never;
@@ -44,11 +47,11 @@ export interface components {
     schemas: {
         Problem: {
             /** @enum {string} */
-            code: "INVALID_CITY" | "CITY_NOT_FOUND" | "PARTNER_UNAVAILABLE";
+            code: "INVALID_CITY" | "CITY_NOT_FOUND" | "INVALID_ZIP" | "ZIP_NOT_FOUND" | "PARTNER_UNAVAILABLE";
             message: string;
         };
         City: {
-            /** @description The city as asked for, lower case with hyphens, such as "new-york". */
+            /** @description The place as asked for, lower case with hyphens, such as "new-york", or the zip code, such as "75201". */
             id: string;
             /** @description The partner's nearest station */
             name: string;
@@ -137,9 +140,11 @@ export interface operations {
     };
     getWeather: {
         parameters: {
-            query: {
+            query?: {
                 /** @description A city, optionally with its region or country, such as "Paris, France". */
-                city: string;
+                city?: string;
+                /** @description A 5-digit US zip code, such as 75201. */
+                zip?: string;
             };
             header?: never;
             path?: never;
@@ -156,7 +161,7 @@ export interface operations {
                     "application/json": components["schemas"]["WeatherReport"];
                 };
             };
-            /** @description The city is not a valid name. */
+            /** @description The city is not a valid name, the zip code is not 5 digits, or both or neither were given. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -165,7 +170,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The partner does not know the city. */
+            /** @description The partner does not know the city or zip code. */
             404: {
                 headers: {
                     [name: string]: unknown;

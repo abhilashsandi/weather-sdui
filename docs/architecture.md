@@ -122,7 +122,8 @@ A module brings everything for its area, and the apps load it without knowing it
 
 | In `modules/weather` | Used by |
 | --- | --- |
-| `module.json`: id, routes, screen per route, hand-built widgets if any | Both apps: the menu, the routes |
+| `module.json`: id, routes, screen per route, hand-built widgets if any, its features | Both apps: the menu, the routes |
+| `features/<name>/`: one feature each, with `feature.json` and its input rule ([features.md](features.md)) | The BFF |
 | `screens/*.json`: starting layouts | Loaded into the screen registry when the BFF starts, once per screen |
 | `bff/`: GraphQL types, resolvers, screen data, adapter | The BFF |
 | `web/`: mutation documents, and any hand-built widgets | The website |
@@ -312,14 +313,21 @@ apps/studio/
 
 ```
 modules/weather/
-├─ module.json                 id, routes, screen per route, widgets
+├─ module.json                 id, routes, screen per route, widgets, features
 ├─ screens/
-│  └─ weather.home.json        The screen's layout as a file: new screens go live, changes become drafts
+│  └─ weather.home.json        The shared layout as a file: new screens go live, changes become drafts
+├─ schemas/
+│  └─ weather.home.state.schema.json  Generated: the data the layout may read
+├─ features/                   One folder per feature (docs/features.md)
+│  ├─ by-city/                 feature.json, the City rule (input.ts), input.schema.json
+│  └─ by-zip/                  The same, for 5-digit US zip codes
 ├─ bff/                        Used by the BFF
 │  ├─ fixtures/dallas-report.json  The backend's answer for Dallas, for tests
 │  ├─ source.ts                WeatherSource: the backend's generated client behind a 10-minute cache
-│  ├─ input.ts                 Checks a city name and the units
-│  ├─ screen-data.ts           The data for weather.home, as text ready to show
+│  ├─ input.ts                 The units; each feature's own rule is in its folder
+│  ├─ state.ts                 The screen's state in Zod, which the state schema is written from
+│  ├─ screen-data.ts           The data for weather.home, as text ready to show, for the chosen feature
+│  ├─ schemas.ts               Writes the JSON Schema files (npm run schemas:update)
 │  ├─ schema.ts                The module's GraphQL types, Query and Mutation fields
 │  ├─ resolvers.ts             Answers them
 │  └─ index.ts                 The BFF module: everything above, for apps/bff
@@ -333,9 +341,9 @@ modules/weather/
 
 Each part of a module sits at its root, side by side: `screens/` (data), `bff/` (code the BFF
 loads), `web/` (code the website loads), `mobile/` (what the mobile app loads), and
-`module.json`. A module could add `agent-tools/` the same way. The build compiles `bff/`, `web/`
-and `mobile/` into `dist/`;
-`screens/` and `module.json` are data and are read as they are, with no build step.
+`module.json`. A module could add `agent-tools/` the same way. The build compiles `bff/`, `web/`,
+`mobile/` and `features/` into `dist/`;
+`screens/`, `schemas/` and `module.json` are data and are read as they are, with no build step.
 
 ### Dependency rules
 
@@ -408,6 +416,9 @@ for the Router features you need first.
   mobile app draws a narrower chart, so its labels stay readable.
 - The mobile app's automated tests run in its browser version and as unit tests. On a real phone it has
   only been tried by hand, in Expo Go.
+- Features are turned on or off in `feature.json`, which needs a rebuild and a restart. There is
+  no feature flag service yet; [features.md](features.md#feature-flags) has the suggested shape and
+  the open questions.
 - Web vitals are only logged by the BFF. Nothing stores or charts them; production would send them
   to the approved monitoring tool.
 - Screenshots exist for Windows and Linux only. A Mac makes its own the first time and fails that run.

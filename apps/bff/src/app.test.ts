@@ -164,22 +164,24 @@ describe('BFF host', () => {
   it('serves each app the version its renderer can draw, from ctx or headers', async () => {
     const { gql, admin } = await setup();
     const PICK = 'query($ctx: ClientContext!) { screen(id: "weather.home", ctx: $ctx, params: { city: "Dallas" }) { version minRenderer hash rev } }';
-    // Version 1 has the hourly chart, which needs renderer 1.1.0.
-    expect((await gql(PICK, { ctx: { rendererVersion: '1.1.0' } })).body.data?.screen).toMatchObject({ version: 1, minRenderer: '1.1.0' });
+    // Version 1 has the hourly chart (renderer 1.1.0) and the search choice (1.2.0).
+    expect((await gql(PICK, { ctx: { rendererVersion: '1.2.0' } })).body.data?.screen).toMatchObject({ version: 1, minRenderer: '1.2.0' });
+    expect((await gql(PICK, { ctx: { rendererVersion: '1.1.0' } })).body.errors?.[0]?.extensions?.code).toBe('UPDATE_REQUIRED');
     expect((await gql(PICK, { ctx: { rendererVersion: '1.0.0' } })).body.errors?.[0]?.extensions?.code).toBe('UPDATE_REQUIRED');
 
     const template = (await admin('{ version(screenId: "weather.home", version: 1) { template } }')).body.data?.version.template;
     const noChart = structuredClone(template);
-    noChart.spec.elements.page.children = noChart.spec.elements.page.children.filter((id: string) => id !== 'hourly');
+    noChart.spec.elements.page.children = noChart.spec.elements.page.children.filter((id: string) => id !== 'hourly' && id !== 'search-by');
     delete noChart.spec.elements.hourly;
+    delete noChart.spec.elements['search-by'];
     const save = 'mutation($t: JSON!, $b: Int!) { saveDraft(screenId: "weather.home", template: $t, baseVersion: $b) { version { version status minRenderer } } }';
     expect((await admin(save, { t: noChart, b: 1 })).body.data?.saveDraft.version).toEqual({ version: 2, status: 'draft', minRenderer: '1.0.0' });
     await admin('mutation { publish(screenId: "weather.home", version: 2) { liveVersion } }');
     await admin(save, { t: template, b: 2 });
     await admin('mutation { publish(screenId: "weather.home", version: 3) { liveVersion } }');
 
-    // Live is version 3, with the chart; an older renderer gets version 2, which it can draw.
-    expect((await gql(PICK, { ctx: { rendererVersion: '1.1.0' } })).body.data?.screen.version).toBe(3);
+    // Live is version 3, with the chart and the choice; an older renderer gets version 2, which it can draw.
+    expect((await gql(PICK, { ctx: { rendererVersion: '1.2.0' } })).body.data?.screen.version).toBe(3);
     const old = (await gql(PICK, { ctx: { rendererVersion: '1.0.0' } })).body.data?.screen;
     expect(old).toMatchObject({ version: 2, minRenderer: '1.0.0', rev: 'weather.home@v2' });
     expect(old.hash).toMatch(/^sha256:[0-9a-f]{64}$/);
@@ -195,7 +197,7 @@ describe('BFF host', () => {
     const log = (await admin('{ audit(screenId: "weather.home", limit: 1) { action correlationId } }')).body.data?.audit[0];
     expect(log).toMatchObject({ action: 'retire' });
     expect(log.correlationId).toBeTruthy();
-    expect((await admin('{ renderer { current supported } }')).body.data?.renderer).toEqual({ current: '1.1.0', supported: ['1.0.0', '1.1.0'] });
+    expect((await admin('{ renderer { current supported } }')).body.data?.renderer).toEqual({ current: '1.2.0', supported: ['1.0.0', '1.1.0', '1.2.0'] });
   });
 
   it('checks layouts in the admin API: problems, conflicts and previews with real data', async () => {

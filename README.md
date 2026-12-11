@@ -75,7 +75,8 @@ and Docker on a Mac without Docker Desktop.
 
 ## Check it
 
-`npm run check` runs the type checks and unit tests, and `npm run e2e` the browser tests.
+`npm run check` runs the type checks and unit tests, and `npm run e2e` the browser tests. After
+changing a feature's input rule or a screen's state, run `npm run schemas:update`.
 Unit tests sit next to the code they test (`*.test.ts`), and the browser tests are in `e2e/tests`.
 `npm run coverage` measures the unit tests only. It counts every source file, so code no unit test
 reaches shows as 0%. On 11 December 2026 that was about 63% of lines; the website, studio and mobile
@@ -133,6 +134,8 @@ admin API, and the studio. [docs/mobile.md](docs/mobile.md) explains the mobile 
 it in a browser, an emulator or on a phone. [docs/rendering.md](docs/rendering.md) explains how the
 page updates after a button press, and the loading skeletons.
 [docs/decision-trees.md](docs/decision-trees.md) helps choose an approach when adding something.
+[docs/features.md](docs/features.md) explains features (weather by city, weather by zip code), how
+to add one or turn one off, and the plan and open questions for feature flags.
 
 ## Folders
 

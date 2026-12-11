@@ -1,14 +1,8 @@
 import { z } from 'zod';
 
-/** A place name: letters, spaces and a little punctuation, as people type them. */
-export const City = z
-  .string()
-  .trim()
-  .min(1, 'Enter a city.')
-  .max(60, 'Use at most 60 characters.')
-  .regex(/^[\p{L}][\p{L} .,'-]*$/u, 'Use letters, spaces, commas and hyphens only.');
-
+/** Temperature units. Shared by every feature; each feature's own input rule is in its folder. */
 export const Units = z.enum(['F', 'C']);
 export type Units = z.infer<typeof Units>;
 
-export const DEFAULT_CITY = 'Dallas';
+export { City } from '../features/by-city/input.js';
+export { ZipCode } from '../features/by-zip/input.js';

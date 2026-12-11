@@ -11,7 +11,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       // Every source file, so code that no unit test reaches shows as 0% instead of being left out.
-      include: ['apps/*/src/**/*.{ts,tsx}', 'apps/*/app/**/*.{ts,tsx}', 'modules/*/{bff,web,mobile}/**/*.ts', 'packages/*/src/**/*.{ts,tsx}'],
+      include: ['apps/*/src/**/*.{ts,tsx}', 'apps/*/app/**/*.{ts,tsx}', 'modules/*/{bff,web,mobile,features}/**/*.ts', 'packages/*/src/**/*.{ts,tsx}'],
       exclude: ['**/*.test.{ts,tsx}', '**/*.fixtures.ts', '**/generated/**', '**/*.d.ts'],
       reporter: ['text-summary', 'text', 'html', 'json-summary'],
       reportsDirectory: 'coverage',

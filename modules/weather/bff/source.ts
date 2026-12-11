@@ -1,4 +1,5 @@
 import { createWeatherCoreClient, type WeatherCoreClient, type WeatherReport } from '@weather-sdui/api-clients';
+import type { Place } from '../features/feature.js';
 
 export type { WeatherReport } from '@weather-sdui/api-clients';
 
@@ -11,7 +12,8 @@ export type WeatherResult =
  * the backend's client directly, so the source can later be a call through a federated router.
  */
 export interface WeatherSource {
-  get(city: string, options?: { fresh?: boolean }): Promise<WeatherResult>;
+  /** A city name, or a place as `{ city }` or `{ zip }`. */
+  get(place: string | Place, options?: { fresh?: boolean }): Promise<WeatherResult>;
 }
 
 export interface SourceOptions {
@@ -32,8 +34,11 @@ export interface SourceOptions {
 export const cityId = (city: string) =>
   city.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 
+/** The cache key of a place: "new-york" for a city, "zip:75201" for a zip code. */
+const placeKey = (place: Place) => ('zip' in place ? `zip:${place.zip.trim()}` : cityId(place.city));
+
 /**
- * The weather backend through its generated OpenAPI client, behind an in-memory cache per city
+ * The weather backend through its generated OpenAPI client, behind an in-memory cache per place
  * shared by all requests of this process. Never throws: every failure becomes a result.
  */
 export function createWeatherSource(options: SourceOptions = {}): WeatherSource {
@@ -43,9 +48,9 @@ export function createWeatherSource(options: SourceOptions = {}): WeatherSource 
   const saved = new Map<string, { until: number; result: WeatherResult }>();
   const loading = new Map<string, Promise<WeatherResult>>();
 
-  async function call(city: string): Promise<WeatherResult> {
+  async function call(place: Place): Promise<WeatherResult> {
     try {
-      const { data, error, response } = await client.GET('/v1/weather', { params: { query: { city } }, signal: AbortSignal.timeout(timeoutMs) });
+      const { data, error, response } = await client.GET('/v1/weather', { params: { query: place }, signal: AbortSignal.timeout(timeoutMs) });
       if (data) return { ok: true, report: data };
       const detail = error?.message ?? `status ${response.status}`;
       if (response.status === 404) return { ok: false, reason: 'not_found', detail };
@@ -57,14 +62,15 @@ export function createWeatherSource(options: SourceOptions = {}): WeatherSource 
   }
 
   return {
-    async get(city, { fresh = false } = {}) {
-      const key = cityId(city);
+    async get(asked, { fresh = false } = {}) {
+      const place: Place = typeof asked === 'string' ? { city: asked } : asked;
+      const key = placeKey(place);
       const hit = saved.get(key);
       if (!fresh && hit && hit.until > now()) return hit.result;
-      // One call per city at a time, however many requests ask.
+      // One call per place at a time, however many requests ask.
       const pending = loading.get(key);
       if (pending) return pending;
-      const request = call(city).then((result) => {
+      const request = call(place).then((result) => {
         const ttl = result.ok ? ttlMs : result.reason === 'not_found' ? notFoundTtlMs : 0;
         if (ttl > 0) saved.set(key, { until: now() + ttl, result });
         return result;

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { ZIP_OFF_REASON, ZIP_ON, ZIP_ON_REASON } from '../features';
 
 const field = (page: Page) => page.getByRole('textbox', { name: 'City' });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -25,10 +26,10 @@ test('buttons call the BFF, which answers with a new screen', async ({ page }) =
   // One call: the mutation's new screen carries the hourly chart too, so nothing else is asked.
   await expect(page.getByRole('img', { name: /Temperature today/ })).toBeVisible();
   expect(calls).toHaveLength(1);
-  expect(calls[0]).toContain('changeCity');
+  expect(calls[0]).toContain('findWeather');
   await expect(page.getByText('Showing Austin')).toBeVisible();
   await expect(page).toHaveURL(/city=Austin/);
-  await expect(page.getByText('Last call from the browser: POST /api/graphql changeCity, status 200')).toBeVisible();
+  await expect(page.getByText('Last call from the browser: POST /api/graphql findWeather, status 200')).toBeVisible();
 
   await button(page, 'Show in °C').click();
   await expect(page.locator('.ui-hero-value')).toHaveText('16°C');
@@ -74,6 +75,55 @@ test.describe('without JavaScript', () => {
     await expect(page.locator('.ui-hero-value')).toHaveText('16°C');
     await expect(page.getByText('Next three days')).toBeVisible();
   });
+});
+
+test('"Zip code" swaps the city box for a zip code box, and finds the weather for it', async ({ page }) => {
+  test.skip(!ZIP_ON, ZIP_OFF_REASON);
+  await page.goto('/weather');
+  const choice = page.getByRole('group', { name: 'Search by' });
+  await expect(choice.getByRole('radio', { name: 'City' })).toBeChecked();
+  await choice.getByRole('radio', { name: 'Zip code' }).check();
+  await expect(field(page)).toBeHidden();
+  const zip = page.getByRole('textbox', { name: 'Zip code' });
+  await zip.fill('75201');
+  await button(page, 'Show weather').click();
+  await expect(page.getByRole('heading', { name: 'Dallas, Texas (75201)' })).toBeVisible();
+  await expect(page.getByText('Showing 75201')).toBeVisible();
+  await expect(page).toHaveURL(/by=zip&zip=75201/);
+
+  // The other buttons keep the zip code.
+  await button(page, 'Show in °C').click();
+  await expect(page.locator('.ui-hero-value')).toHaveText('16°C');
+  await expect(page).toHaveURL(/by=zip&zip=75201&units=C/);
+
+  // A reload, or a shared link, opens the same search.
+  await page.reload();
+  await expect(page.getByRole('group', { name: 'Search by' }).getByRole('radio', { name: 'Zip code' })).toBeChecked();
+  await expect(page.getByRole('textbox', { name: 'Zip code' })).toHaveValue('75201');
+});
+
+test('with zip code search turned off, there is no choice, and a zip code link opens the city search', async ({ page }) => {
+  test.skip(ZIP_ON, ZIP_ON_REASON);
+  await page.goto('/weather?by=zip&zip=75201');
+  await expect(page.getByRole('heading', { name: 'Dallas, Texas' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Search by' })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Zip code' })).toHaveCount(0);
+  await expect(page).toHaveURL(/by=city&city=Dallas/);
+});
+
+test('a zip code that is not 5 digits, or is unknown, shows a notice', async ({ page }) => {
+  test.skip(!ZIP_ON, ZIP_OFF_REASON);
+  await page.goto('/weather?by=zip&zip=7520');
+  await expect(page.getByText('Enter a 5-digit US zip code, such as 75201.')).toBeVisible();
+  await expect(page.getByText('Right now')).toHaveCount(0);
+  await page.goto('/weather?by=zip&zip=00000');
+  await expect(page.getByText('We could not find that zip code')).toBeVisible();
+});
+
+test('a link from before features still opens the city search', async ({ page }) => {
+  await page.goto('/weather?city=Austin');
+  await expect(page.getByRole('heading', { name: 'Austin, Texas' })).toBeVisible();
+  if (ZIP_ON) await expect(page.getByRole('group', { name: 'Search by' }).getByRole('radio', { name: 'City' })).toBeChecked();
 });
 
 test('fits a phone without sideways scrolling', async ({ page }) => {

@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { HourPoints, missingState, Screen, ScreenTemplate, type BffContext } from '@weather-sdui/sdui-contract';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FEATURES } from '../features/index.js';
 import { weatherHome } from './screen-data.js';
+import { WeatherHomeState } from './state.js';
 import { createWeatherSource, type WeatherSource } from './source.js';
 
 /** The weather backend's answer for Dallas, in its canonical model (from a real wttr.in reply). */
@@ -25,6 +27,14 @@ describe('weather source', () => {
     const result = await createWeatherSource({ fetch: get as unknown as typeof fetch, baseUrl: 'http://core' }).get('Dallas');
     expect(result).toMatchObject({ ok: true, report: { city: { id: 'dallas' }, current: { tempF: 62 } } });
     expect(get.mock.calls[0]![0].url).toBe('http://core/v1/weather?city=Dallas');
+  });
+
+  it('asks by zip code, and keeps zip codes and city names apart in its cache', async () => {
+    const get = answering(ok(), ok());
+    const source = createWeatherSource({ fetch: get as unknown as typeof fetch, baseUrl: 'http://core' });
+    await source.get({ zip: '75201' });
+    await source.get({ city: '75201' });
+    expect(get.mock.calls.map((call) => call[0].url)).toEqual(['http://core/v1/weather?zip=75201', 'http://core/v1/weather?city=75201']);
   });
 
   it('turns the backend\'s problems into results', async () => {
@@ -76,7 +86,17 @@ async function filled(params: Record<string, string>, source = fromFixture) {
   };
 }
 
+/**
+ * These tests cover every feature, whatever its switch in feature.json says, so turning one off
+ * for a deployment does not hide a broken feature. Each test sets the switches it needs.
+ */
+const switches = FEATURES.map((feature) => feature.manifest.enabled);
+const turnOn = (...on: string[]) => FEATURES.forEach((feature) => (feature.manifest.enabled = on.includes(feature.manifest.choice.value)));
+
 describe('weather.home', () => {
+  beforeEach(() => turnOn('city', 'zip'));
+  afterEach(() => FEATURES.forEach((feature, index) => (feature.manifest.enabled = switches[index]!)));
+
   it('stores a layout without weather data', () => {
     expect(template.spec.state).not.toHaveProperty('weather');
     expect(JSON.stringify(template)).not.toMatch(/\d+°|Texas|Sunny/);
@@ -110,5 +130,45 @@ describe('weather.home', () => {
     const notFound: WeatherSource = { get: async () => ({ ok: false, reason: 'not_found', detail: '' }) };
     expect((await filled({ city: 'Atlantis' }, notFound)).spec.state).toMatchObject({ status: 'not_found', notice: { title: 'We could not find that city' } });
     expect((await filled({ city: '<script>' })).spec.state).toMatchObject({ status: 'invalid', notice: { message: 'Use letters, spaces, commas and hyphens only.' } });
+  });
+  it('offers both features, and fills the state its schema defines', async () => {
+    const screen = await filled({});
+    expect(screen.params).toEqual({ by: 'city', city: 'Dallas', units: 'F' });
+    expect(screen.spec.state).toMatchObject({
+      search: { by: 'city', many: true, options: [{ value: 'city', label: 'City' }, { value: 'zip', label: 'Zip code' }] },
+      form: { city: 'Dallas', zip: '' },
+      query: { by: 'city', city: 'Dallas', zip: '', units: 'F' },
+    });
+    expect(WeatherHomeState.safeParse(screen.spec.state).error?.issues ?? []).toEqual([]);
+  });
+
+  it('looks up a US zip code with the zip feature\'s own rule, question and wording', async () => {
+    const asked: unknown[] = [];
+    const recording: WeatherSource = { get: async (place) => (asked.push(place), fromFixture.get(place)) };
+    const screen = await filled({ by: 'zip', zip: '75201' }, recording);
+    expect(asked).toEqual([{ zip: '75201' }]);
+    expect(screen.params).toEqual({ by: 'zip', zip: '75201', units: 'F' });
+    expect(screen.spec.state).toMatchObject({ status: 'ok', search: { by: 'zip' }, query: { by: 'zip', zip: '75201', city: '' }, weather: { place: 'Dallas, Texas (75201)' } });
+    expect(WeatherHomeState.safeParse(screen.spec.state).error?.issues ?? []).toEqual([]);
+
+    expect((await filled({ by: 'zip', zip: 'Dallas' })).spec.state).toMatchObject({ status: 'invalid', notice: { title: 'Check the zip code', message: 'Enter a 5-digit US zip code, such as 75201.' } });
+    expect((await filled({ by: 'zip' })).spec.state).toMatchObject({ status: 'invalid', notice: { message: 'Enter a zip code.' } });
+    const notFound: WeatherSource = { get: async () => ({ ok: false, reason: 'not_found', detail: '' }) };
+    expect((await filled({ by: 'zip', zip: '00000' }, notFound)).spec.state).toMatchObject({ status: 'not_found', notice: { title: 'We could not find that zip code' } });
+  });
+
+  it('with a feature turned off, does not offer it and answers its links with the first feature on', async () => {
+    turnOn('city');
+    const screen = await filled({ by: 'zip', zip: '75201' });
+    expect(screen.params).toEqual({ by: 'city', city: 'Dallas', units: 'F' });
+    expect(screen.spec.state).toMatchObject({ search: { by: 'city', many: false, options: [{ value: 'city', label: 'City' }] } });
+    turnOn();
+    await expect(filled({})).rejects.toThrow('no feature turned on');
+  });
+
+  it('still opens links from before features: ?city= picks the city feature, ?zip= the zip feature', async () => {
+    expect((await filled({ city: 'Austin' })).params).toMatchObject({ by: 'city', city: 'Austin' });
+    expect((await filled({ zip: '73301' })).params).toMatchObject({ by: 'zip', zip: '73301' });
+    expect((await filled({ by: 'nonsense', city: 'Austin' })).params).toMatchObject({ by: 'city' });
   });
 });

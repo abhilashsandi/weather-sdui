@@ -1,0 +1,10 @@
+{
+  "id": "weather-by-zip",
+  "title": "Weather by zip code",
+  "description": "Shows the weather for a US zip code, such as 75201.",
+  "enabled": true,
+  "screen": "weather.home",
+  "choice": { "value": "zip", "label": "Zip code" },
+  "input": { "param": "zip", "label": "Zip code", "schema": "input.schema.json" },
+  "actions": ["findWeather", "changeUnits", "refreshWeather"]
+}

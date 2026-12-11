@@ -1,0 +1,10 @@
+{
+  "id": "weather-by-city",
+  "title": "Weather by city",
+  "description": "Shows the weather for a city, optionally with its state or country, such as \"Paris, France\".",
+  "enabled": true,
+  "screen": "weather.home",
+  "choice": { "value": "city", "label": "City" },
+  "input": { "param": "city", "label": "City", "schema": "input.schema.json" },
+  "actions": ["findWeather", "changeUnits", "refreshWeather"]
+}

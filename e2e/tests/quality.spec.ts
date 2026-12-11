@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { ZIP_OFF_REASON, ZIP_ON } from '../features';
 
 /**
  * Checks that are not about one feature: page titles, accessibility, what each screen looks like,
@@ -47,6 +48,11 @@ test.describe('accessibility, WCAG 2.2 AA with axe', () => {
     await page.goto('/weather?city=Atlantis');
     await expect(page.getByText('We could not find that city')).toBeVisible();
     await expectAccessible(page);
+    if (ZIP_ON) {
+      await page.goto('/weather?by=zip&zip=75201');
+      await expect(page.getByRole('heading', { name: 'Dallas, Texas (75201)' })).toBeVisible();
+      await expectAccessible(page);
+    }
   });
 
   test('the mobile app in a browser', async ({ page }) => {
@@ -77,6 +83,14 @@ test.describe('what each screen looks like', () => {
     await page.goto('/weather?city=Atlantis');
     await expect(page.getByText('We could not find that city')).toBeVisible();
     await expect(page).toHaveScreenshot('web-notice.png', { ...steady, mask: [page.locator('.call-log')] });
+  });
+
+  test('weather.home searched by zip code', async ({ page }) => {
+    test.skip(!ZIP_ON, ZIP_OFF_REASON);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/weather?by=zip&zip=75201');
+    await expect(page.getByRole('img', { name: /Temperature today/ })).toBeVisible();
+    await expect(page).toHaveScreenshot('web-zip.png', { ...steady, mask: [page.locator('.call-log')] });
   });
 
   test('weather.home on a phone-sized website and in the mobile app', async ({ page }) => {

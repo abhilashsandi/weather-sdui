@@ -3,7 +3,7 @@
 exports[`screen files > weather.home.json: which supported renderer versions draw it 1`] = `
 {
   "drawable": [
-    "1.1.0",
+    "1.2.0",
   ],
   "name": "weather.home.json",
 }

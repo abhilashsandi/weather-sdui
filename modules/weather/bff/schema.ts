@@ -60,6 +60,8 @@ export const typeDefs = parse(/* GraphQL */ `
   enum WeatherProblem {
     INVALID_CITY
     CITY_NOT_FOUND
+    INVALID_ZIP
+    ZIP_NOT_FOUND
     UNAVAILABLE
   }
 
@@ -72,15 +74,20 @@ export const typeDefs = parse(/* GraphQL */ `
   union WeatherResult = WeatherReport | WeatherUnavailable
 
   extend type Query {
-    weather(city: String!, units: TemperatureUnit = F): WeatherResult!
+    "The weather for a city or a US zip code. Give one of the two."
+    weather(city: String, zip: String, units: TemperatureUnit = F): WeatherResult!
   }
 
+  # The screen's actions. Each feature's input has an argument, named by its feature.json
+  # (input.param); "by" is the feature's choice value. Older layouts send only city.
   extend type Mutation {
-    "Shows another city. Replies with the new screen."
+    "Shows the weather a feature looks up: by is the feature's choice, such as zip. Replies with the new screen."
+    findWeather(by: String!, city: String, zip: String, units: TemperatureUnit = F): ActionReply!
+    "Shows another city. Kept for layouts made before findWeather."
     changeCity(city: String!, units: TemperatureUnit = F): ActionReply!
-    "Shows the same city in other units."
-    changeUnits(city: String!, units: TemperatureUnit!): ActionReply!
+    "Shows the same place in other units."
+    changeUnits(by: String, city: String, zip: String, units: TemperatureUnit!): ActionReply!
     "Gets fresh weather, skipping the cache."
-    refreshWeather(city: String!, units: TemperatureUnit = F): ActionReply!
+    refreshWeather(by: String, city: String, zip: String, units: TemperatureUnit = F): ActionReply!
   }
 `);
