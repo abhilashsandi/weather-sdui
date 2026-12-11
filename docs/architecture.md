@@ -403,7 +403,8 @@ for the Router features you need first.
   be another town: the page names the city as typed, and the station in the small print.
 - The website's chart labels are small on a phone; "Show as a table" gives the same numbers. The
   mobile app draws a narrower chart, so its labels stay readable.
-- The mobile app is tested in its browser version and in unit tests, not on a device or emulator.
+- The mobile app's automated tests run in its browser version and as unit tests. On a real phone it has
+  only been tried by hand, in Expo Go.
 - The Docker image holds the whole workspace (about 1 GB). A slimmer production image is possible.
 
 ## Diagrams

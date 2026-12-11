@@ -47,3 +47,40 @@ test('the mobile app covers old data with skeletons while a slow reply is on its
   await expect(page.getByText(/Slowburg,/)).toBeVisible();
   await expect(page.getByTestId('skeleton')).toHaveCount(0);
 });
+
+test.describe('when the BFF never answers', () => {
+  /** Past the app's 12-second limit for a call. */
+  const PAST_LIMIT = 12_500;
+
+  test('the first load ends in an error, and Try again recovers', async ({ page }) => {
+    await page.clock.install();
+    await page.route('**/graphql', () => {});
+    const asked = page.waitForRequest('**/graphql');
+    await page.goto(MOBILE);
+    await asked;
+    await expect(page.getByTestId('skeleton').first()).toBeVisible();
+    await page.clock.fastForward(PAST_LIMIT);
+    await expect(page.getByText('The screen could not be loaded')).toBeVisible();
+    await expect(page.getByText('The BFF did not answer in time.')).toBeVisible();
+    await expect(page.getByTestId('skeleton')).toHaveCount(0);
+
+    await page.unroute('**/graphql');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByText('Dallas, Texas')).toBeVisible();
+  });
+
+  test('a button gives up, and the weather comes back from behind its skeletons', async ({ page }) => {
+    await page.clock.install();
+    await page.goto(MOBILE);
+    await expect(page.getByText('Dallas, Texas')).toBeVisible();
+    await page.route('**/graphql', () => {});
+    const asked = page.waitForRequest('**/graphql');
+    await page.getByRole('button', { name: 'Show in °C' }).click();
+    await asked;
+    await expect(page.getByTestId('skeleton').first()).toBeVisible();
+    await page.clock.fastForward(PAST_LIMIT);
+    await expect(page.getByText('That did not work. Try again.')).toBeVisible();
+    await expect(page.getByTestId('skeleton')).toHaveCount(0);
+    await expect(page.getByText('Dallas, Texas')).toBeVisible();
+  });
+});

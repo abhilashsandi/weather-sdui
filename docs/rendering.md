@@ -109,6 +109,7 @@ which hear "Loading" instead. The bars do not pulse for people who ask for less 
 | Every mutation shows skeletons | The app cannot tell which ones change data | A future "save" action would cover the page too. It would need a way to opt out |
 
 When a call fails, the skeletons go, the previous data comes back and a toast says it did not work.
+The mobile app treats no reply within 12 seconds as a failure ([mobile.md](mobile.md#when-the-bff-does-not-answer)).
 
 ## Tests
 

@@ -72,6 +72,10 @@ Expo prints a QR code and a menu:
      `npm run start:mobile`.
   3. Allow port 4200 through this computer's firewall if it asks.
 
+  If Docker already uses port 4200, start the BFF on another one, such as `PORT=4210`, and use it in
+  `EXPO_PUBLIC_BFF_URL`. To see studio edits on the phone, that BFF needs the studio's database: set
+  `DYNAMODB_TABLE` and `DYNAMODB_ENDPOINT` ([registry-and-studio.md](registry-and-studio.md)).
+
 `npm run mobile:web:build` builds the browser version into `apps/mobile/dist-web`.
 
 ## How a screen gets to the phone
@@ -88,18 +92,34 @@ Expo prints a QR code and a menu:
    the BFF, and the reply's screen updates the current one in place. Pull down to load the screen again.
    Skeletons cover the data while either is on its way ([rendering.md](rendering.md)).
 
+## When the BFF does not answer
+
+A call gives up after 12 seconds (`TIMEOUT_MS` in `src/bff.ts`). That is longer than the 8 seconds the
+BFF waits for the weather backend, so a slow reply still arrives. Then:
+
+| What the person did | They see |
+| --- | --- |
+| Opened the app | "The screen could not be loaded", with a **Try again** button |
+| Pulled down | The weather that was already there, and "Could not refresh. Try again." |
+| Pressed a button | The weather that was already there, and "That did not work. Try again." |
+
+If the BFF answers but the weather service does not, the BFF sends a screen with a notice instead
+([calls-and-merge.md](calls-and-merge.md)).
+
 ## Tests
 
 - `packages/ui-native`: unit tests draw the native components in jsdom through react-native-web,
   so they run with the other unit tests and need no phone.
 - `e2e/tests/mobile.spec.ts`: Playwright opens the browser version in a phone-sized window, against
-  the test BFF: change the city, switch units, open the hourly table, an unknown city, and skeletons during a slow reply.
+  the test BFF: change the city, switch units, open the hourly table, an unknown city, skeletons during a slow reply,
+  and a BFF that never answers.
   `npm run e2e` builds that version first (`apps/mobile/dist-e2e`, pointed at the test BFF).
 
 ## Limits
 
-- Tested in the browser version and in unit tests only. It has not been run on an iOS or Android
-  device or emulator in this repo.
+- Automated tests cover the browser version and the components only. The app has been tried by hand on
+  one real phone, in Expo Go: the weather screen, a layout published from the studio, and a stopped BFF.
+- The browser version cannot pull to refresh, so no committed test covers that gesture.
 - No deep links, no offline copy of the last screen, and no push notifications.
 - The app has one page per route and no back stack: `navigate` switches to another route from
   the modules, or shows a message when there is none.

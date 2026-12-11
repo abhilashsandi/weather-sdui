@@ -29,12 +29,18 @@ function Shell() {
   const [toast, setToast] = useState<{ message: string; tone: Tone | undefined } | undefined>();
   const [log, setLog] = useState('');
 
-  const open = useCallback(async (target: AppRoute, params: Record<string, string>) => {
+  /** Loads a page. With `keep`, a failure leaves the screen already shown and says so. */
+  const open = useCallback(async (target: AppRoute, params: Record<string, string>, keep = false) => {
     try {
       const screen = await fetchScreen(target.screen, params);
       setLoad({ state: 'ready', screen });
       setLog(`Screen query for ${screen.screenId}, version ${screen.version ?? '?'}`);
     } catch (error) {
+      if (keep) {
+        setToast({ message: 'Could not refresh. Try again.', tone: 'danger' });
+        setLog(`Screen query for ${target.screen}, no answer`);
+        return;
+      }
       setLoad({ state: 'failed', message: error instanceof Error ? error.message : String(error) });
     }
   }, []);
@@ -52,7 +58,8 @@ function Shell() {
   const refresh = async () => {
     if (!route) return;
     setRefreshing(true);
-    await open(route, load.state === 'ready' ? load.screen.params : {});
+    const shown = load.state === 'ready' && load.screen.screenId === route.screen ? load.screen : undefined;
+    await open(route, shown?.params ?? {}, shown !== undefined);
     setRefreshing(false);
   };
 
