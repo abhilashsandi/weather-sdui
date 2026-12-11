@@ -7,7 +7,8 @@ import './globals.css';
 import { Header } from '../src/header';
 import { routes } from '../src/modules';
 
-export const metadata: Metadata = { title: 'Weather SDUI' };
+/** Each page names itself first, so tabs, history and screen readers can tell pages apart. */
+export const metadata: Metadata = { title: { default: 'Weather SDUI', template: '%s · Weather SDUI' } };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

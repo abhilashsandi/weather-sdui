@@ -31,7 +31,7 @@ export function PreviewPane({ preview, city, onCity, onNotice }: Props) {
           <input value={city} maxLength={60} onChange={(event) => onCity(event.target.value)} />
         </label>
       </div>
-      <div className="preview-frame" aria-busy={preview.checking}>
+      <div className="preview-frame" aria-busy={preview.checking} role="region" aria-label="Preview" tabIndex={0}>
         {preview.screen ? (
           <ScreenRenderer key={JSON.stringify(preview.screen.spec)} spec={preview.screen.spec} app={app} />
         ) : (

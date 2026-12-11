@@ -29,7 +29,8 @@ export function JsonEditor({ value, onChange }: Props) {
         json(),
         linter(jsonParseLinter()),
         lintGutter(),
-        EditorView.contentAttributes.of({ 'aria-label': 'Layout JSON' }),
+        // An explicit tab stop on the text, so checkers see the scroll area can be reached by keyboard.
+        EditorView.contentAttributes.of({ 'aria-label': 'Layout JSON', tabindex: '0' }),
         EditorView.updateListener.of(({ docChanged, state }) => {
           if (docChanged) change.current(state.doc.toString());
         }),

@@ -5,7 +5,8 @@ import '@weather-sdui/design-tokens/tokens.css';
 import '@weather-sdui/ui-web/styles.css';
 import './globals.css';
 
-export const metadata: Metadata = { title: 'Screen studio · Weather SDUI' };
+/** Each page names itself first: the screen list, or the screen being edited. */
+export const metadata: Metadata = { title: { default: 'Screens · Screen studio', template: '%s · Screen studio' } };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

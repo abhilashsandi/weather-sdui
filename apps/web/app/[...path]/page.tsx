@@ -1,4 +1,5 @@
 import { ScreenSkeleton } from '@weather-sdui/ui-web/skeleton';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
 import { fetchScreen } from '../../src/bff';
@@ -12,6 +13,13 @@ interface Props {
 
 /** A screen that arrives within this time is sent as finished HTML; after it, a skeleton goes first. */
 const WAIT_MS = 250;
+
+/** The page title is the route's title from its module.json, such as "Weather". */
+export async function generateMetadata({ params }: Pick<Props, 'params'>): Promise<Metadata> {
+  const path = `/${(await params).path.join('/')}`;
+  const route = routes.find((item) => item.path === path);
+  return { title: route?.title ?? 'Page not found' };
+}
 
 /** Every module page. The route comes from a module.json; the screen from the BFF. */
 export default async function Page({ params, searchParams }: Props) {

@@ -107,7 +107,9 @@ flowchart TD
 | Change | Tests |
 | --- | --- |
 | A layout in `screens/` | None to write: every file is checked against the contract and each renderer version |
-| A component | One test on the web and one on mobile. Check it with a keyboard |
+| A component | One test on the web and one on mobile. Check it with a keyboard. If it changes how a screen looks, update the screenshots |
+| Anything a person sees | The axe checks in `quality.spec.ts` must still pass; add the page there if it is new |
+| A new dependency in the website | The page weight check: 200 KB of JavaScript at most |
 | An action, or what happens on a reply | `renderer-core.test.ts`, then a browser test |
 | A GraphQL field | A resolver test. Run `npm run schema:update` |
 | The backend's API | Change the OpenAPI file, run `npm run clients:generate`; the contract tests do the rest |

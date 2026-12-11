@@ -19,7 +19,7 @@ export function DiffView({ before, after, beforeLabel, afterLabel }: Props) {
       {!changed ? (
         <p className="studio-muted">No differences.</p>
       ) : (
-        <pre className="diff-body">
+        <pre className="diff-body" role="region" tabIndex={0} aria-label="Changes">
           {parts.map((part, index) => {
             const lines = part.value.replace(/\n$/, '').split('\n');
             if (part.added || part.removed) {

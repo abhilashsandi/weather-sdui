@@ -98,6 +98,21 @@ components above for data that changes.
 On the web, a busy screen has `aria-busy="true"`. The old values are hidden from screen readers too,
 which hear "Loading" instead. The bars do not pulse for people who ask for less motion.
 
+## Web vitals from real visits
+
+A layout can make a page slower or jumpier with no code change, so each visit reports its Core Web
+Vitals with the screen it showed. `apps/web/src/web-vitals.tsx` uses Next.js's
+`useReportWebVitals` and sends LCP, INP, CLS, FCP and TTFB as a beacon to `/api/vitals`, which
+passes them to the BFF's `/vitals`. Each one carries the screen id, its rev and the path:
+
+```json
+{ "name": "LCP", "value": 812.4, "rating": "good", "screenId": "weather.home", "rev": "weather.home@v5", "path": "/weather" }
+```
+
+The BFF checks it with Zod and logs it as `web vital`. A bad publish shows as a rise for that rev.
+Google's targets are for the 75th percentile of real visits: LCP 2.5 s, INP 200 ms, CLS 0.1. The
+mobile app does not report vitals; React Native has no equivalent of these measures.
+
 ## Choices, and what they cost
 
 | Choice | Why | Cost |
@@ -119,3 +134,5 @@ The mobile app treats no reply within 12 seconds as a failure ([mobile.md](mobil
 - `e2e/tests/weather.spec.ts` and `mobile.spec.ts`: a slow first visit, a slow reply, and keyboard
   focus, in a real browser. The fake weather service answers slowly for any city with "slow" in
   its name.
+- `e2e/tests/quality.spec.ts`: page titles, axe, screenshots, web vitals and page weight.
+- `apps/bff/src/app.test.ts`: the BFF logs a good web vital and turns away anything else.

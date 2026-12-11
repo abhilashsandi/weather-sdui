@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { CLIENT_HEADERS } from './client';
 import { moduleById } from './modules';
+import { WebVitals } from './web-vitals';
 
 interface Props {
   moduleId: string;
@@ -60,6 +61,7 @@ export function ModulePage({ moduleId, widgets, initial }: Props) {
 
   return (
     <>
+      <WebVitals screenId={screen.screenId} rev={screen.rev} />
       <ScreenRenderer key={screen.screenId} spec={screen.spec} app={app} telemetry={(event) => console.warn('[sdui]', event)} />
       {widgets.map((name) => {
         const Widget = module?.widgets[name];

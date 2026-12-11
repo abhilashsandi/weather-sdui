@@ -7,6 +7,7 @@ packages:
 # Every external version lives here, so the workspace has exactly one of each.
 catalog:
   "@apollo/server": 5.5.4
+  "@axe-core/playwright": 4.14.1
   "@aws-sdk/client-dynamodb": 3.1188.0
   "@aws-sdk/lib-dynamodb": 3.1188.0
   "@apidevtools/swagger-parser": 13.1.0

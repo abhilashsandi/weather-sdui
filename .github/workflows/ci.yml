@@ -1,5 +1,6 @@
 # Pull request checks: Nx affected typecheck and tests, the module boundary rules, the GraphQL
-# schema check, screen validation, then the browser tests.
+# schema check, screen validation, then the browser tests: features, accessibility (axe, WCAG 2.2
+# AA), screenshots, web vitals reporting and page weight.
 name: CI
 
 on:
@@ -56,6 +57,16 @@ jobs:
         run: |
           pnpm exec playwright install --with-deps chromium
           pnpm exec playwright test
+
+      # Screenshots are kept per platform. A Linux one that is not checked in yet is made here, and
+      # the test passes; download it from this artifact and commit it to e2e/tests/__screenshots__/linux.
+      - name: Keep the screenshots of each screen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: e2e/tests/__screenshots__
+          retention-days: 14
 
       - name: Keep Playwright traces of failures
         if: failure()

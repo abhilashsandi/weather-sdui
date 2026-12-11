@@ -17,6 +17,11 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   reporter: 'list',
+  // Screenshots depend on the system's fonts, so each platform keeps its own. On CI a missing one
+  // is saved and the test passes; CI uploads them, so they can be checked in.
+  snapshotPathTemplate: '{testDir}/__screenshots__/{platform}/{arg}{ext}',
+  updateSnapshots: process.env.CI ? 'missing' : 'default',
+  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01 } },
   use: { baseURL: `http://localhost:${WEB}`, trace: 'retain-on-failure' },
   // Set PW_CHANNEL=msedge or chrome to use an installed browser instead of downloading one.
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: process.env.PW_CHANNEL } }],

@@ -168,12 +168,15 @@ an import that breaks the dependency rules between apps, modules and packages.
 
 `.github/workflows/ci.yml` runs on every pull request: typecheck and unit tests for what changed
 (including the GraphQL schema check and every screen file against the supported renderers), the
-boundary rules, a full build, and the browser tests with Playwright's own Chromium.
+boundary rules, a full build, and the browser tests with Playwright's own Chromium. It keeps the
+screenshots from each run, and Playwright traces when a test fails.
 
 ### Vitest and Playwright
 
 **Vitest** runs the unit tests: the contract, the renderer, the backend and its adapter, the BFF. **Playwright**
-drives a real browser through the website (`e2e/`), against a fake wttr.in.
+drives a real browser through the website, the studio and the mobile app's browser version (`e2e/`),
+against a fake wttr.in and a fake Gemini. It also takes screenshots of each screen and weighs the page.
+**axe** (`@axe-core/playwright`) checks each page against WCAG 2.2 AA inside those tests.
 
 ### OpenAPI, openapi-typescript and openapi-fetch
 

@@ -15,6 +15,7 @@ import type { Env } from './http/env.js';
 import { serveGraphQL } from './http/graphql.js';
 import { rateLimit } from './http/rate-limit.js';
 import { session } from './http/session.js';
+import { vitals } from './http/vitals.js';
 import { createScreenBuilder } from './screens/builder.js';
 import { createRegistryStore } from './screens/store.js';
 
@@ -66,6 +67,10 @@ export async function createApp({ modules, registry, cacheMs, adminToken, assist
   app.use(session(production));
 
   app.get('/health', (c) => c.json({ ok: true }));
+
+  // Core Web Vitals from real visits, by screen and version (plain HTTP: browsers send them as beacons).
+  app.use('/vitals', limit);
+  app.post('/vitals', vitals(logger));
 
   if (corsOrigins.length > 0) {
     app.use('/graphql', cors({ origin: corsOrigins, allowMethods: ['GET', 'POST'], allowHeaders: ['content-type', 'x-sdui-platform', 'x-sdui-renderer', 'x-sdui-app-version', 'x-sdui-locale'], maxAge: 600 }));

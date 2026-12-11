@@ -20,7 +20,7 @@ const fakeFetch: typeof fetch = async (input) => {
 
 const ADMIN_TOKEN = 'test-admin-token-0123456789';
 
-async function setup(options: { rateLimit?: number; production?: boolean; adminToken?: string; corsOrigins?: string[]; assistant?: Parameters<typeof createApp>[0]['assistant'] } = {}) {
+async function setup(options: { logger?: pino.Logger; rateLimit?: number; production?: boolean; adminToken?: string; corsOrigins?: string[]; assistant?: Parameters<typeof createApp>[0]['assistant'] } = {}) {
   const source = createWeatherSource({ fetch: fakeFetch });
   const module = { ...weatherModule, context: () => ({ source }) };
   const registry = createMemoryRegistry();
@@ -259,5 +259,25 @@ describe('BFF host', () => {
     expect((await admin('{ screens { screenId } }', {}, { authorization: 'Bearer wrong-token-0123456789x' })).status).toBe(401);
     const off = await setup({ adminToken: undefined });
     expect((await off.admin('{ screens { screenId } }')).status).toBe(404);
+  });
+
+  it('logs web vitals with the screen and version, and turns away anything else', async () => {
+    const lines: Record<string, any>[] = [];
+    const logger = pino({ level: 'info' }, { write: (line: string) => void lines.push(JSON.parse(line)) });
+    const { app } = await setup({ logger });
+    const send = (body: unknown) => app.request('/vitals', { method: 'POST', headers: { 'content-type': 'application/json', 'x-sdui-platform': 'web' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+    const vital = { name: 'LCP', value: 812.4, rating: 'good', id: 'v5-1', navigationType: 'navigate', screenId: 'weather.home', rev: '3', path: '/weather' };
+
+    expect((await send(vital)).status).toBe(204);
+    const logged = lines.find((line) => line.msg === 'web vital');
+    expect(logged?.vital).toEqual(vital);
+    expect(logged?.platform).toBe('web');
+
+    expect((await send({ ...vital, name: 'FID' })).status).toBe(400);
+    expect((await send({ ...vital, value: -1 })).status).toBe(400);
+    expect((await send({ ...vital, path: 'https://elsewhere.example' })).status).toBe(400);
+    expect((await send('not json')).status).toBe(400);
+    expect((await send({ ...vital, id: 'x'.repeat(3_000) })).status).toBe(413);
+    expect(lines.filter((line) => line.msg === 'web vital')).toHaveLength(1);
   });
 });

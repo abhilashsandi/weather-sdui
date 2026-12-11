@@ -14,7 +14,7 @@ For how the page updates and loads, see [rendering.md](rendering.md), and for wh
 | Layer | Here |
 | --- | --- |
 | Experience | `apps/web`: Next.js. It renders each page on the server, then json-render takes over in the browser. `apps/mobile`: an Expo app that draws the same screens with React Native ([mobile.md](mobile.md)). `apps/studio`: edits the stored layouts |
-| Platform orchestration: BFF / API gateway | `apps/bff`: Hono does the gateway jobs (session cookie, rate limit, routing, health, the admin token). Apollo Server answers GraphQL at `/graphql`, and a second one the studio's admin API at `/admin/graphql` |
+| Platform orchestration: BFF / API gateway | `apps/bff`: Hono does the gateway jobs (session cookie, rate limit, routing, health, web vitals, the admin token). Apollo Server answers GraphQL at `/graphql`, and a second one the studio's admin API at `/admin/graphql` |
 | Screen registry | `packages/screen-registry`: layout versions in DynamoDB |
 | AI | `apps/bff/src/assistant`: Gemini proposes layout changes for the studio; the BFF checks them |
 | BFF module | `modules/weather/bff`: GraphQL types and resolvers, and the screen's data. It gets weather from the backend through a client generated from its OpenAPI contract (`packages/api-clients`) |
@@ -179,13 +179,14 @@ so `nx run-many -t build` builds the contract before the code that uses it.
 ```
 apps/bff/src/
 ├─ server.ts            Opens the screen registry, loads the starting layouts, starts on port 4200
-├─ app.ts               Puts the app together: middleware, /health, /graphql, /admin/graphql
+├─ app.ts               Puts the app together: middleware, /health, /vitals, /graphql, /admin/graphql
 ├─ modules.ts           The modules this BFF serves: the only place a module is named
 ├─ http/                Hono middleware, one job per file
 │  ├─ env.ts            What the middleware puts on each request
 │  ├─ session.ts        The anonymous session cookie
 │  ├─ rate-limit.ts     Requests per minute for one session
 │  ├─ admin-auth.ts     The admin token check for /admin/*
+│  ├─ vitals.ts         Checks and logs web vitals from real visits
 │  └─ graphql.ts        Hands a request to an Apollo Server and replies through Hono
 ├─ graphql/             The app's GraphQL
 │  ├─ schema.ts         The host's part (Screen, ActionReply, screen(id), JSON), joined with the modules' parts into one Federation 2 subgraph
@@ -218,10 +219,12 @@ apps/bff/src/
 | `app/page.tsx` | The start page: lists the pages the modules offer |
 | `app/[...path]/page.tsx` | Every module page. Finds the route in the modules' `module.json`, asks the BFF for its screen, renders it on the server |
 | `app/api/graphql/route.ts` | Passes the browser's GraphQL calls to the BFF, whose address is read at run time |
+| `app/api/vitals/route.ts` | Passes the browser's web vitals to the BFF's `/vitals` |
 | `app/error.tsx`, `app/not-found.tsx` | What shows when the BFF does not answer, or the page does not exist |
 | `app/globals.css`, `app/modules.css` | Page styles, and each module's styles |
 | `src/module-page.tsx` | Draws the screen, runs its actions (navigate, toast, GraphQL mutations), shows the module's widgets |
 | `src/bff.ts` | Asks the BFF for a screen, on the server |
+| `src/web-vitals.tsx` | Sends each Core Web Vital of a visit, with the screen id and version |
 | `src/header.tsx` | The menu, from the modules' routes |
 | `src/modules.ts` | The list of modules this site shows: the only place a module is named |
 | `next.config.ts` | Next.js settings for the workspace |
@@ -405,6 +408,9 @@ for the Router features you need first.
   mobile app draws a narrower chart, so its labels stay readable.
 - The mobile app's automated tests run in its browser version and as unit tests. On a real phone it has
   only been tried by hand, in Expo Go.
+- Web vitals are only logged by the BFF. Nothing stores or charts them; production would send them
+  to the approved monitoring tool.
+- Screenshot tests have Windows baselines only. CI makes the Linux ones; they still need checking in.
 - The Docker image holds the whole workspace (about 1 GB). A slimmer production image is possible.
 
 ## Diagrams
