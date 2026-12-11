@@ -95,8 +95,9 @@ registry, start DynamoDB Local (`docker compose up -d dynamodb`) and run
 - **Screenshots** of `weather.home`: on a wide and a phone-sized website, with a notice, and in the
   mobile app. They depend on the system's fonts, so each platform keeps its own in
   `e2e/tests/__screenshots__/<platform>`. After a change you meant to make, run
-  `npx playwright test --update-snapshots` in `e2e` and check the new pictures in. CI saves a Linux
-  one that is missing and uploads them all; Linux screenshots are not checked in yet.
+  `npx playwright test --update-snapshots` in `e2e` and check the new pictures in. Windows and Linux
+  (for CI) screenshots are checked in. CI uploads the ones it takes, so a changed Linux picture can
+  be downloaded from the run and checked in.
 - **Web vitals:** a visit sends its Core Web Vitals, tagged with the screen and its version, and the
   BFF logs each one as `web vital` (see [docs/rendering.md](docs/rendering.md#web-vitals-from-real-visits)).
 - **Page weight:** the weather page must stay within 200 KB of JavaScript and 300 KB in all, as

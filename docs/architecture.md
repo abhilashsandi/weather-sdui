@@ -410,7 +410,7 @@ for the Router features you need first.
   only been tried by hand, in Expo Go.
 - Web vitals are only logged by the BFF. Nothing stores or charts them; production would send them
   to the approved monitoring tool.
-- Screenshot tests have Windows baselines only. CI makes the Linux ones; they still need checking in.
+- Screenshots exist for Windows and Linux only. A Mac makes its own the first time and fails that run.
 - The Docker image holds the whole workspace (about 1 GB). A slimmer production image is possible.
 
 ## Diagrams
