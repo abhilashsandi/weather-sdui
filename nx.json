@@ -8,6 +8,9 @@
       "default",
       "!{projectRoot}/**/*.test.ts",
       "!{projectRoot}/**/*.test.tsx"
+    ],
+    "sharedGlobals": [
+      "{workspaceRoot}/contracts/**/*"
     ]
   },
   "targetDefaults": {
@@ -35,7 +38,12 @@
       "dependsOn": [
         "^build"
       ],
-      "cache": true
+      "cache": true,
+      "inputs": [
+        "default",
+        "^production",
+        "sharedGlobals"
+      ]
     },
     "dev": {
       "dependsOn": [

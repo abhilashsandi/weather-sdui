@@ -29,6 +29,23 @@ Fix these three first:
 2. **Request size and cost limits (M1, M2):** add body limits and query cost limits, so that one anonymous request can't buffer hundreds of MB or fan out to thousands of wttr.in calls.
 3. **Studio safety (H1, H4, M18):** bind the studio to localhost and stop it from dropping unsaved edits.
 
+## What was fixed
+
+These were fixed on branch `fix/review-findings`, with tests where a test could show the bug:
+
+- **High:** H1, H3 and H4.
+- **Medium:** M3, M4, M6, M7, M9, M10, M11, M12, M13, M14, M15 and M16. M8 is partly fixed: the docs and the contract's AGENTS.md now say how a new allowed value behaves.
+- **Low:** L2, L4, L10, L11, L12 and L16.
+
+Left for later, by choice, as hardening rather than wrong behaviour:
+
+- **Limits and memory:** H2, M1, M2 and L6.
+- **Saved layouts:** state paths aren't checked on save (M5).
+- **Mobile parity:** M17, L8 and L9.
+- **Tests and tokens:** M18 and M19.
+- **BFF details:** L1, L3, L5 and L7.
+- **Studio headers and CI:** L13 and L14.
+
 ## High
 
 | # | Where | Finding | Failure scenario | Fix | Source |

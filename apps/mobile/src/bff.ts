@@ -20,7 +20,8 @@ async function post(query: string, variables: Record<string, unknown>) {
       body: JSON.stringify({ query, variables }),
       signal: controller.signal,
     });
-    const body = (await response.json()) as { data?: Record<string, unknown>; errors?: { message: string }[] };
+    // A proxy or captive portal may answer with an HTML page: then the status says more than a parse error.
+    const body = (await response.json().catch(() => ({}))) as { data?: Record<string, unknown>; errors?: { message: string }[] };
     return { status: response.status, body };
   } catch (error) {
     throw controller.signal.aborted ? new Error('The BFF did not answer in time.') : error;

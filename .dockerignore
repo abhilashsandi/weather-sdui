@@ -4,8 +4,11 @@ node_modules
 **/.next
 .nx
 .git
-.env*
+**/.env*
+**/*_key.txt
+**/*_key
+**/*.pem
 **/*.tsbuildinfo
-test-results
-playwright-report
+**/test-results
+**/playwright-report
 .data

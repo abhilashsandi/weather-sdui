@@ -6,9 +6,10 @@
 const bff = () => `${process.env.BFF_URL ?? 'http://localhost:4200'}/admin/graphql`;
 
 export async function POST(request: Request): Promise<Response> {
-  // Only this site's own pages may call it, not another site through the visitor's browser.
+  // Only this site's own pages may call it, not another site through the visitor's browser, and
+  // not a script without a browser: browsers always send Origin with a POST from a page.
   const origin = request.headers.get('origin');
-  if (origin && origin !== new URL(request.url).origin) return Response.json({ errors: [{ message: 'Wrong origin.' }] }, { status: 403 });
+  if (!origin || origin !== new URL(request.url).origin) return Response.json({ errors: [{ message: 'Wrong origin.' }] }, { status: 403 });
   if (!request.headers.get('content-type')?.includes('application/json')) {
     return Response.json({ errors: [{ message: 'Send JSON.' }] }, { status: 415 });
   }

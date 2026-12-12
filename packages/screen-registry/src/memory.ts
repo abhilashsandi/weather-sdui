@@ -44,8 +44,25 @@ export function createMemoryRegistry({ now = () => new Date(), initial, persist 
     if (!entry.correlationId) delete entry.correlationId;
     audit.push(entry);
   };
-  const persisted = () =>
-    persist?.({ screens: [...screens.values()], versions: [...versions.values()].flat(), audit }) ?? Promise.resolve();
+  /** The whole state, to put back if writing a change fails. */
+  const remember = () => structuredClone({ screens: [...screens], versions: [...versions], audit: [...audit] });
+  /**
+   * Writes the state after a change. If the write fails, the change is undone in memory too, so
+   * memory never serves what the file does not hold, and the error goes to the caller.
+   */
+  const persisted = async (before: ReturnType<typeof remember>) => {
+    if (!persist) return;
+    try {
+      await persist({ screens: [...screens.values()], versions: [...versions.values()].flat(), audit });
+    } catch (error) {
+      screens.clear();
+      for (const [id, summary] of before.screens) screens.set(id, summary);
+      versions.clear();
+      for (const [id, list] of before.versions) versions.set(id, list);
+      audit.splice(0, audit.length, ...before.audit);
+      throw error;
+    }
+  };
   const find = (screenId: string, version: number) => versions.get(screenId)?.find((v) => v.version === version);
 
   const registry: ScreenRegistry = {
@@ -74,6 +91,7 @@ export function createMemoryRegistry({ now = () => new Date(), initial, persist 
       const version = baseVersion + 1;
       const at = now().toISOString();
       const checked = checkTemplate(screenId, template, version);
+      const before = remember();
       const saved: ScreenVersion = {
         screenId,
         version,
@@ -88,7 +106,7 @@ export function createMemoryRegistry({ now = () => new Date(), initial, persist 
       versions.get(screenId)!.push(saved);
       screens.set(screenId, { ...summary, latestVersion: version, updatedAt: at, updatedBy: saved.createdBy });
       log({ screenId, at, by: saved.createdBy, action: 'save', version, note: saved.note, correlationId: cleanCorrelation(correlationId) });
-      await persisted();
+      await persisted(before);
       return copy(saved);
     },
     async publish({ screenId, version, by, note, correlationId }) {
@@ -97,13 +115,14 @@ export function createMemoryRegistry({ now = () => new Date(), initial, persist 
       const target = find(screenId, version);
       if (!target) throw new RegistryError('NOT_FOUND', `Screen "${screenId}" has no version ${version}.`);
       if (target.status === 'retired') throw new RegistryError('INVALID', `Version ${version} is retired and cannot be published.`);
+      const before = remember();
       const at = now().toISOString();
       if (target.status === 'draft' && summary.liveVersion !== version) target.previous = summary.liveVersion;
       target.status = 'published';
       const next = { ...summary, liveVersion: version, updatedAt: at, updatedBy: cleanName(by) };
       screens.set(screenId, next);
       log({ screenId, at, by: next.updatedBy, action: 'publish', version, note: cleanNote(note), correlationId: cleanCorrelation(correlationId) });
-      await persisted();
+      await persisted(before);
       return copy(next);
     },
     async retire({ screenId, version, by, note, correlationId }) {
@@ -111,11 +130,12 @@ export function createMemoryRegistry({ now = () => new Date(), initial, persist 
       const target = find(screenId, version);
       if (!summary || !target) throw new RegistryError('NOT_FOUND', `Screen "${screenId}" has no version ${version}.`);
       if (summary.liveVersion === version) throw new RegistryError('INVALID', `Version ${version} is live; publish another version first.`);
+      const before = remember();
       const at = now().toISOString();
       target.status = 'retired';
       screens.set(screenId, { ...summary, updatedAt: at, updatedBy: cleanName(by) });
       log({ screenId, at, by: cleanName(by), action: 'retire', version, note: cleanNote(note), correlationId: cleanCorrelation(correlationId) });
-      await persisted();
+      await persisted(before);
       return copy(target);
     },
     async audit(screenId, limit = 50) {
@@ -127,6 +147,7 @@ export function createMemoryRegistry({ now = () => new Date(), initial, persist 
       if (screens.has(screenId)) return false;
       const at = now().toISOString();
       const checked = checkTemplate(screenId, value, 1);
+      const before = remember();
       const first: ScreenVersion = {
         screenId,
         version: 1,
@@ -141,7 +162,7 @@ export function createMemoryRegistry({ now = () => new Date(), initial, persist 
       versions.set(screenId, [first]);
       screens.set(screenId, { screenId, liveVersion: 1, latestVersion: 1, updatedAt: at, updatedBy: first.createdBy });
       log({ screenId, at, by: first.createdBy, action: 'seed', version: 1, note: first.note });
-      await persisted();
+      await persisted(before);
       return true;
     },
   };

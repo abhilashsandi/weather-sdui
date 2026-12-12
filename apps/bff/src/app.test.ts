@@ -80,6 +80,14 @@ describe('BFF host', () => {
     expect(Object.keys(screen.spec.elements)).toContain('forecast-grid');
   });
 
+  it('takes a variable inside the params written in the query', async () => {
+    const { gql } = await setup();
+    const query = 'query($c: String) { screen(id: "weather.home", ctx: { platform: "test" }, params: { city: $c }) { params } }';
+    const { body } = await gql(query, { c: 'Dallas' });
+    expect(body.errors).toBeUndefined();
+    expect(body.data?.screen).toMatchObject({ params: { city: 'Dallas' } });
+  });
+
   it('answers mutations with a new screen and a message', async () => {
     const { gql } = await setup();
     const { body } = await gql(`mutation { changeUnits(city: "Dallas", units: C) { ${REPLY} } }`);

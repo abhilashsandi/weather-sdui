@@ -58,12 +58,15 @@ const typeDefs = parse(/* GraphQL */ `
   }
 `);
 
-const literal = (node: ValueNode): unknown => {
+/** A JSON value written in the query; a $variable inside it takes the variable's value. */
+const literal = (node: ValueNode, variables?: Record<string, unknown> | null): unknown => {
   switch (node.kind) {
     case Kind.OBJECT:
-      return Object.fromEntries(node.fields.map((field) => [field.name.value, literal(field.value)]));
+      return Object.fromEntries(node.fields.map((field) => [field.name.value, literal(field.value, variables)]));
     case Kind.LIST:
-      return node.values.map(literal);
+      return node.values.map((value) => literal(value, variables));
+    case Kind.VARIABLE:
+      return variables?.[node.name.value] ?? null;
     case Kind.INT:
     case Kind.FLOAT:
       return Number(node.value);

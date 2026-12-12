@@ -3,9 +3,9 @@ import type { ScreenEnvelope } from '@weather-sdui/sdui-contract';
 import type { AppActions } from '@weather-sdui/sdui-renderer-core';
 import { DISPLAY_FONT, ScreenRenderer, ScreenSkeleton } from '@weather-sdui/ui-native';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchScreen, runMutation } from './bff';
 import { BFF_URL } from './config';
 import { ROUTES, type AppRoute } from './modules';
@@ -28,14 +28,20 @@ function Shell() {
   const [refreshing, setRefreshing] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: Tone | undefined } | undefined>();
   const [log, setLog] = useState('');
+  const insets = useSafeAreaInsets();
+  // Counts screen changes, so a slow reply cannot replace a screen that arrived after it was asked for.
+  const turn = useRef(0);
 
   /** Loads a page. With `keep`, a failure leaves the screen already shown and says so. */
   const open = useCallback(async (target: AppRoute, params: Record<string, string>, keep = false) => {
+    const mine = ++turn.current;
     try {
       const screen = await fetchScreen(target.screen, params);
+      if (mine !== turn.current) return;
       setLoad({ state: 'ready', screen });
       setLog(`Screen query for ${screen.screenId}, version ${screen.version ?? '?'}`);
     } catch (error) {
+      if (mine !== turn.current) return;
       if (keep) {
         setToast({ message: 'Could not refresh. Try again.', tone: 'danger' });
         setLog(`Screen query for ${target.screen}, no answer`);
@@ -51,6 +57,8 @@ function Shell() {
 
   useEffect(() => {
     if (!toast) return;
+    // role="status" is announced only in a browser; on a phone, ask the screen reader directly.
+    if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(toast.message);
     const timer = setTimeout(() => setToast(undefined), 5000);
     return () => clearTimeout(timer);
   }, [toast]);
@@ -82,7 +90,10 @@ function Shell() {
         return undefined;
       }
     },
-    showScreen: (screen) => setLoad({ state: 'ready', screen }),
+    showScreen: (screen) => {
+      turn.current += 1;
+      setLoad({ state: 'ready', screen });
+    },
   };
 
   return (
@@ -103,13 +114,13 @@ function Shell() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.page}
+        contentContainerStyle={[styles.page, { paddingBottom: 20 + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={COLORS.accent} colors={[COLORS.accent]} />}
       >
         {load.state === 'loading' ? <ScreenSkeleton /> : null}
         {load.state === 'failed' ? (
-          <View style={styles.failed} role="alert">
+          <View style={styles.failed} role="alert" accessibilityLiveRegion="assertive">
             <Text style={styles.failedTitle}>The screen could not be loaded</Text>
             <Text style={styles.body}>{load.message}</Text>
             <Text style={styles.muted}>This app asks the BFF at {BFF_URL}. Check that it is running and that this device can reach it.</Text>
@@ -131,7 +142,7 @@ function Shell() {
       </ScrollView>
 
       {toast ? (
-        <View style={[styles.toast, { borderLeftColor: TONE_COLORS[toast.tone ?? 'default'] }]} role="status">
+        <View style={[styles.toast, { bottom: insets.bottom + 16, borderLeftColor: TONE_COLORS[toast.tone ?? 'default'] }]} role="status" accessibilityLiveRegion="polite">
           <Text style={styles.body}>{toast.message}</Text>
         </View>
       ) : null}
@@ -155,7 +166,7 @@ const styles = StyleSheet.create({
   retry: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 999, backgroundColor: COLORS.accent },
   retryText: { color: '#fff', fontWeight: '600' },
   toast: {
-    position: 'absolute', left: 16, right: 16, bottom: 24, padding: 14, borderRadius: RADIUS.sm, borderLeftWidth: 6,
+    position: 'absolute', left: 16, right: 16, padding: 14, borderRadius: RADIUS.sm, borderLeftWidth: 6,
     backgroundColor: COLORS.surface, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4,
   },
 });

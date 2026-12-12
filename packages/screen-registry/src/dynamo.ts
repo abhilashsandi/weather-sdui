@@ -306,6 +306,9 @@ export function createDynamoRegistry(options: DynamoRegistryOptions): ScreenRegi
     async seed(value, by) {
       const screenId = (value as { screenId?: unknown })?.screenId;
       if (typeof screenId !== 'string') throw new RegistryError('INVALID', 'The layout has no screenId.');
+      // A screen it already has is left alone before any check, as in the memory registry: a
+      // changed file is handled by seedFromFiles as a draft, and must not stop the BFF starting.
+      if (await meta(screenId)) return false;
       const at = now().toISOString();
       const checked = checkTemplate(screenId, value, 1);
       const first: ScreenVersion = {

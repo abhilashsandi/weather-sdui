@@ -1,6 +1,7 @@
 import { useBoundProp } from '@json-render/react-native';
 import { COLORS } from '@weather-sdui/design-tokens';
 import type { ChoiceOption } from '@weather-sdui/sdui-contract';
+import { useId } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { CatalogComponent } from './types';
 
@@ -24,10 +25,12 @@ interface GroupProps {
 
 function Group({ label, value, options, path }: GroupProps) {
   const [current, setCurrent] = useBoundProp<string>(value, path);
+  const labelId = `choice-${useId()}`;
   return (
     <View style={styles.group}>
-      <Text style={styles.label} nativeID={`choice-${label}`}>{label}</Text>
-      <View role="radiogroup" accessibilityLabelledBy={`choice-${label}`} style={styles.options}>
+      <Text style={styles.label} nativeID={labelId}>{label}</Text>
+      {/* accessibilityLabelledBy works on Android only; the label names the group on iOS too. */}
+      <View role="radiogroup" accessibilityLabel={label} accessibilityLabelledBy={labelId} style={styles.options}>
         {options.map((option) => {
           const chosen = current === option.value;
           return (

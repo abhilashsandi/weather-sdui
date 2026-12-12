@@ -3,7 +3,8 @@ export type Status = { tone: 'success' | 'danger' | 'info'; text: string; action
 /** The result of the last action, read out by screen readers. */
 export function StatusLine({ status }: { status: Status }) {
   return (
-    <div className="studio-status" role="status">
+    // tabIndex -1: after an action removes the button that had focus, focus moves here.
+    <div id="studio-status" className="studio-status" role="status" tabIndex={-1}>
       {status && (
         <p className={`status status-${status.tone}`}>
           {status.text}

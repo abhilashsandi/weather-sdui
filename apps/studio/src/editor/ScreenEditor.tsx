@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { adminFromBrowser, pretty, PROPOSE, PUBLISH, RETIRE, SAVE_DRAFT, SCREEN_PAGE, type AssistantStatus, type RendererInfo, type AuditEntry, type Proposal, type ScreenSummary, type ScreenVersion } from '../admin';
 import { AssistantBox } from './AssistantBox';
 import { ChangeLog } from './ChangeLog';
@@ -41,6 +41,9 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
   // What the comparison shows: a version or the editor against live, or the editor before and after a proposal.
   const [compare, setCompare] = useState<{ label: string; text: string; before?: { label: string; text: string } } | undefined>();
   const [asking, setAsking] = useState(false);
+  // The editor's text right now, for code that resumes after a call and must not overwrite newer typing.
+  const textRef = useRef(text);
+  textRef.current = text;
 
   useEffect(() => setName(localStorage.getItem(NAME_KEY) ?? ''), []);
   const editor = name.trim() || 'studio user';
@@ -57,6 +60,17 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
   const preview = usePreview(parsed, city, editor);
   const dirty = text !== pretty(data.versions.find((v) => v.version === openVersion)?.template ?? {});
   const canSave = !busy && !('error' in parsed) && preview.problems.length === 0 && !preview.checking;
+
+  // Leaving the page with unsaved changes asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  /** After publish, roll back or retire, the button that had focus is gone; the result takes focus. */
+  const focusStatus = () => requestAnimationFrame(() => document.getElementById('studio-status')?.focus());
 
   async function reload() {
     const fresh = await adminFromBrowser<{ renderer: RendererInfo; assistant: AssistantStatus; screen: ScreenSummary; versions: ScreenVersion[]; audit: AuditEntry[] }>(
@@ -83,6 +97,7 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
   const save = () =>
     run(async () => {
       if ('error' in parsed) throw new Error('Fix the JSON before saving.');
+      const sent = text;
       const { saveDraft } = await adminFromBrowser<{ saveDraft: { version: ScreenVersion | null; problems: string[]; conflict: boolean } }>(
         SAVE_DRAFT,
         { id: screenId, t: parsed.value, base, note },
@@ -99,9 +114,14 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
       const next = await reload();
       setBase(next.summary.latestVersion);
       setOpenVersion(saveDraft.version.version);
-      setText(pretty(saveDraft.version.template));
       setNote('');
-      setStatus({ tone: 'success', text: `Saved version ${saveDraft.version.version} as a draft. The app still shows version ${next.summary.liveVersion}.` });
+      if (textRef.current === sent) {
+        setText(pretty(saveDraft.version.template));
+        setStatus({ tone: 'success', text: `Saved version ${saveDraft.version.version} as a draft. The app still shows version ${next.summary.liveVersion}.` });
+      } else {
+        // Typed while the save ran: keep it, unsaved.
+        setStatus({ tone: 'success', text: `Saved version ${saveDraft.version.version} as a draft. What you typed during the save is still in the editor, not saved yet.` });
+      }
     });
 
   const publish = (version: number) =>
@@ -109,6 +129,7 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
       const rollback = version < (live?.version ?? 0);
       await adminFromBrowser(PUBLISH, { id: screenId, v: version, note: rollback ? 'Rolled back' : '' }, editor);
       await reload();
+      focusStatus();
       setStatus({ tone: 'success', text: rollback ? `Rolled back. The app now shows version ${version}.` : `Published. The app now shows version ${version}.` });
     });
 
@@ -116,6 +137,7 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
     run(async () => {
       await adminFromBrowser(RETIRE, { id: screenId, v: version }, editor);
       await reload();
+      focusStatus();
       setStatus({ tone: 'success', text: `Retired version ${version}. No app is served it from now on.` });
     });
 
@@ -139,6 +161,16 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
         setStatus({ tone: 'info', text: `Gemini made no change: ${proposal.summary}` });
       } else {
         const after = pretty(proposal.template);
+        if (textRef.current !== before) {
+          // The layout was edited while Gemini worked: keep those edits, and offer the proposal.
+          setCompare({ label: `Gemini's proposal`, text: after, before: { label: 'Before', text: before } });
+          setStatus({
+            tone: 'info',
+            text: `${proposal.summary} You changed the layout while Gemini was working, so the editor keeps your text. The proposal, made from the text before your changes, is in the comparison.`,
+            action: { label: "Use Gemini's version", run: () => { setText(after); setNote(`Gemini: ${instruction}`.slice(0, 200)); setStatus({ tone: 'info', text: "The editor now holds Gemini's version; your later edits were replaced." }); } },
+          });
+          return;
+        }
         setText(after);
         setCompare({ label: `Gemini's proposal`, text: after, before: { label: 'Before', text: before } });
         setNote(`Gemini: ${instruction}`.slice(0, 200));
@@ -164,6 +196,7 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
   }
 
   const open = (version: ScreenVersion) => {
+    if (dirty && !window.confirm(`Open version ${version.version}? Your unsaved changes will be lost.`)) return;
     setText(pretty(version.template));
     setOpenVersion(version.version);
     setStatus({ tone: 'info', text: `Opened version ${version.version}. Saving creates a new version from it.` });

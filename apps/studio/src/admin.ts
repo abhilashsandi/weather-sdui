@@ -89,8 +89,12 @@ export async function adminFromBrowser<T>(query: string, variables: object, edit
   return body.data;
 }
 
+/**
+ * A short date and time, always in UTC: the server and the browser then write the same text, so
+ * React's hydration matches (a local time zone would differ between the two).
+ */
 export const when = (iso: string) =>
-  new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  `${new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })} UTC`;
 
 export const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 

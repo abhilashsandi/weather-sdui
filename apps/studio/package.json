@@ -6,8 +6,8 @@
   "description": "The screen studio: edit stored layouts as JSON, preview them with real data, save versions, publish and roll back.",
   "scripts": {
     "build": "next build",
-    "dev": "node --env-file-if-exists=../../.env node_modules/next/dist/bin/next dev -p 3300",
-    "start": "node --env-file-if-exists=../../.env node_modules/next/dist/bin/next start -p 3300",
+    "dev": "node --env-file-if-exists=../../.env node_modules/next/dist/bin/next dev -H 127.0.0.1 -p 3300",
+    "start": "node --env-file-if-exists=../../.env node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3300",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

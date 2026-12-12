@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ScreenTemplate } from '@weather-sdui/sdui-contract';
 import { hashOf } from './check.js';
-import type { ScreenRegistry } from './types.js';
+import { RegistryError, type ScreenRegistry } from './types.js';
 
 export interface SeedResult {
   /** Screens the registry did not have: added as live version 1. */
@@ -28,17 +28,26 @@ export async function seedFromFiles(registry: ScreenRegistry, dirs: readonly str
       const parsed = ScreenTemplate.safeParse(template);
       if (!parsed.success) continue;
       const hash = hashOf(parsed.data);
-      const versions = await registry.versions(parsed.data.screenId);
-      if (versions.some((version) => version.hash === hash)) continue;
-      const saved = await registry.save({
-        screenId: parsed.data.screenId,
-        template,
-        baseVersion: versions[0]?.version ?? 1,
-        by: 'screens folder',
-        note: `Changed in screens/${name}`,
-        source: 'file',
-      });
-      result.drafted.push({ screenId: saved.screenId, version: saved.version, file: name });
+      // Several BFF copies may start together and race to save the same draft. The one that
+      // loses gets CONFLICT; it reads the versions again and finds the draft already there.
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const versions = await registry.versions(parsed.data.screenId);
+        if (versions.some((version) => version.hash === hash)) break;
+        try {
+          const saved = await registry.save({
+            screenId: parsed.data.screenId,
+            template,
+            baseVersion: versions[0]?.version ?? 1,
+            by: 'screens folder',
+            note: `Changed in screens/${name}`,
+            source: 'file',
+          });
+          result.drafted.push({ screenId: saved.screenId, version: saved.version, file: name });
+          break;
+        } catch (error) {
+          if (!(error instanceof RegistryError && error.code === 'CONFLICT') || attempt === 2) throw error;
+        }
+      }
     }
   }
   return result;

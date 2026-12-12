@@ -5,6 +5,10 @@ dist
 next-env.d.ts
 *.tsbuildinfo
 .env*
+# Secrets kept as files, such as an API key file
+*_key.txt
+*_key
+*.pem
 test-results
 playwright-report
 .data/

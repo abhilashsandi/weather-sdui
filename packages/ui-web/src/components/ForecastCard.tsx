@@ -13,8 +13,15 @@ function Card(props: Resolved<Parameters<CatalogComponent<'ForecastCard'>>[0]['p
       </h3>
       <p className="ui-forecast-summary">{props.summary}</p>
       <p className="ui-forecast-temps">
-        <span aria-label={`High ${props.high}`}>{props.high}</span>
-        <span aria-label={`Low ${props.low}`}>{props.low}</span>
+        {/* Hidden words, not aria-label: screen readers ignore aria-label on a plain span. */}
+        <span>
+          <span className="ui-hidden">High </span>
+          {props.high}
+        </span>
+        <span>
+          <span className="ui-hidden">Low </span>
+          {props.low}
+        </span>
       </p>
       {props.rainChance && <p className="ui-forecast-rain">Rain {props.rainChance}</p>}
     </article>

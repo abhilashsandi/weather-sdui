@@ -65,7 +65,9 @@ It allows a subset of json-render, on purpose:
 State paths are plain names only, so a screen cannot reach an object prototype. The client
 checks every screen again before drawing it (`sanitizeSpec`): it draws a component's fallback
 when it does not know the component, leaves out unknown components with no fallback it knows,
-drops props it does not know, leaves out invalid props and actions, and stops loops.
+drops props it does not know, and stops loops. An element whose known props are invalid is left
+out with its children (`node_invalid`), and so is an invalid action. Renderer versions track components and
+props, not values, so add a new prop rather than a new allowed value (such as a new spacing token).
 
 ## Opening a page
 

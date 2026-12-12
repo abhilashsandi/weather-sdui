@@ -22,14 +22,16 @@ export async function createFileRegistry(path: string, now?: () => Date): Promis
 
   await mkdir(dirname(path), { recursive: true });
   // One write at a time; each goes to a temporary file first, so a crash never leaves half a file.
-  let queue = Promise.resolve();
+  // A failed write fails only its own change: the queue carries on, so the next write can succeed.
+  let queue: Promise<void> = Promise.resolve();
   const persist = (snapshot: RegistrySnapshot) => {
     const text = `${JSON.stringify(snapshot, null, 2)}\n`;
-    queue = queue.then(async () => {
+    const write = queue.then(async () => {
       await writeFile(`${path}.tmp`, text, 'utf8');
       await rename(`${path}.tmp`, path);
     });
-    return queue;
+    queue = write.catch(() => undefined);
+    return write;
   };
   return createMemoryRegistry({ ...(now && { now }), ...(initial && { initial }), persist });
 }

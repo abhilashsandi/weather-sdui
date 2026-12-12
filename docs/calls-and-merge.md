@@ -202,7 +202,8 @@ User-Agent: weather-sdui/0.1
 | --- | --- |
 | JSON that passes the Zod check | 200 with the canonical `WeatherReport` |
 | Text such as `location not found`, even with status 500 | 404 `CITY_NOT_FOUND` |
-| Another error, a timeout (4 s), or JSON in another shape | Tries once more, then 503 `PARTNER_UNAVAILABLE` |
+| Another error or a timeout (4 s) | Tries once more, then 503 `PARTNER_UNAVAILABLE` |
+| JSON in another shape | 503 `PARTNER_UNAVAILABLE` at once: asking again would get the same reply |
 
 ## Headers on every call
 
