@@ -48,7 +48,8 @@ A version's registry record, as the admin API returns it (the layout itself is l
 - **`previous`** is the version that was live when this one was first published: where a rollback
   goes.
 - **The layout is stored as a document,** exactly as the studio shows it, and checked against the
-  contract (Zod) when saved and again when read.
+  contract (Zod) when saved and again when read. The same rules are published as JSON Schema in
+  `contracts/screen/screen.schema.json`, and CI checks every screen file against both.
 - **`rev` is set by the registry:** version 2 of `weather.home` is `weather.home@v2`, whatever
   the editor wrote there. The app shows it at the bottom of the page.
 - **Two editors cannot overwrite each other.** A save names the newest version the editor started

@@ -157,7 +157,8 @@ weather-sdui/
 │  └─ weather/                 The weather area: adapter, GraphQL, starting layout
 ├─ contracts/
 │  ├─ graphql/bff.graphql      The public GraphQL schema; tests fail on a breaking change to it
-│  └─ openapi/weather-core.yaml  The weather backend's REST API; the client is generated from it
+│  ├─ openapi/weather-core.yaml  The weather backend's REST API; the client is generated from it
+│  └─ screen/screen.schema.json  Generated: a screen layout and every component's props, as JSON Schema
 ├─ e2e/                        Browser tests against a fake wttr.in and a fake Gemini
 ├─ docs/                       This document and its diagrams
 ├─ .github/                    CODEOWNERS, and the CI workflow run on every pull request
@@ -293,6 +294,7 @@ apps/studio/
 | | `src/screen.ts` | The screen format, the stored layout format (`ScreenTemplate`), and the checks |
 | | `src/graph.ts` | Checks that the elements form a tree, so nothing loops |
 | | `src/renderer.ts` | The renderer version (semver), the supported versions, and `minRendererFor`: the oldest renderer that draws a spec |
+| | `src/json-schema.ts` | Writes `contracts/screen/screen.schema.json` from the Zod component schema, for other languages and tools |
 | | `src/modules.ts` | What a module provides: `module.json`'s shape and the BFF module interface |
 | `sdui-renderer-core` | `src/sanitize.ts` | Before drawing, swaps in fallbacks, leaves out what this app cannot draw, drops unknown props and stops loops |
 | | `src/actions.ts` | json-render's action handlers: check params, then call the app |
@@ -367,7 +369,8 @@ not resolve it. `.github/CODEOWNERS` names who reviews each folder.
 
 1. `packages/sdui-contract/src/components/<name>.ts`: its Zod props, description, and `since`,
    the renderer version that first draws it; then add it to `components/index.ts`. Raise
-   `RENDERER_VERSION` in `src/renderer.ts` and add it to `SUPPORTED_RENDERERS`.
+   `RENDERER_VERSION` in `src/renderer.ts` and add it to `SUPPORTED_RENDERERS`. Run
+   `npm run schemas:update` so `contracts/screen/screen.schema.json` includes it.
 2. `packages/ui-web/src/components/<Name>.tsx`: its React component, then add it to
    `components/index.ts`. TypeScript fails until both sides have it.
 3. Its styles in `packages/ui-web/src/styles.css`, from token variables only.

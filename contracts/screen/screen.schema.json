@@ -1,0 +1,1962 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://weather-sdui.local/contracts/screen/screen.schema.json",
+  "title": "Screen layout",
+  "description": "A stored screen layout: a json-render spec (root, elements, state) with no live data. Generated from packages/sdui-contract; do not edit by hand.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "screenId",
+    "rev",
+    "maxAgeSec",
+    "spec"
+  ],
+  "properties": {
+    "screenId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rev": {
+      "type": "string",
+      "minLength": 1
+    },
+    "maxAgeSec": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "elements"
+      ],
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "elements": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/element"
+          }
+        },
+        "state": {
+          "type": "object"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "actions": {
+      "anyOf": [
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "navigate"
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "to": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "pattern": "^\\/(?![/\\\\])[A-Za-z0-9/_?=&.-]*$"
+                    }
+                  },
+                  "required": [
+                    "to"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "action",
+                "params"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "toast"
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "tone": {
+                      "type": "string",
+                      "enum": [
+                        "default",
+                        "muted",
+                        "success",
+                        "warning",
+                        "danger",
+                        "info"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "action",
+                "params"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "callMutation"
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[a-z][A-Za-z0-9]{0,60}$"
+                    },
+                    "variables": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "pattern": "^[a-z][A-Za-z0-9]*$"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 200
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "$state": {
+                                "type": "string",
+                                "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                              }
+                            },
+                            "required": [
+                              "$state"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "action",
+                "params"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        {
+          "minItems": 1,
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "navigate"
+                  },
+                  "params": {
+                    "type": "object",
+                    "properties": {
+                      "to": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "pattern": "^\\/(?![/\\\\])[A-Za-z0-9/_?=&.-]*$"
+                      }
+                    },
+                    "required": [
+                      "to"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "params"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "toast"
+                  },
+                  "params": {
+                    "type": "object",
+                    "properties": {
+                      "message": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "tone": {
+                        "type": "string",
+                        "enum": [
+                          "default",
+                          "muted",
+                          "success",
+                          "warning",
+                          "danger",
+                          "info"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "params"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "callMutation"
+                  },
+                  "params": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[a-z][A-Za-z0-9]{0,60}$"
+                      },
+                      "variables": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z][A-Za-z0-9]*$"
+                        },
+                        "additionalProperties": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 200
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "boolean"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "$state": {
+                                  "type": "string",
+                                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                                }
+                              },
+                              "required": [
+                                "$state"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "params"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "visible": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$state": {
+              "type": "string",
+              "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+            },
+            "not": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "$state"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$state": {
+              "type": "string",
+              "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+            },
+            "eq": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            }
+          },
+          "required": [
+            "$state",
+            "eq"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$state": {
+              "type": "string",
+              "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+            },
+            "neq": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            }
+          },
+          "required": [
+            "$state",
+            "neq"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "props.Stack": {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "description": "Default: vertical.",
+          "type": "string",
+          "enum": [
+            "vertical",
+            "horizontal"
+          ]
+        },
+        "gap": {
+          "description": "Space between the children.",
+          "type": "string",
+          "enum": [
+            "sm",
+            "md",
+            "lg"
+          ]
+        },
+        "align": {
+          "description": "Where the children sit across.",
+          "type": "string",
+          "enum": [
+            "start",
+            "center",
+            "end"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "props.Grid": {
+      "type": "object",
+      "properties": {
+        "minWidth": {
+          "description": "How narrow a column may get.",
+          "type": "string",
+          "enum": [
+            "narrow",
+            "wide"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "props.Hero": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "The main heading, such as the city."
+        },
+        "value": {
+          "description": "A large value, such as the temperature.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "summary": {
+          "description": "One line below the value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "caption": {
+          "description": "Small print, such as when it was measured.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "props.Heading": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "The heading."
+        },
+        "subtitle": {
+          "description": "A line below it.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "props.Text": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "The words to show."
+        },
+        "tone": {
+          "description": "The colour of the text.",
+          "type": "string",
+          "enum": [
+            "default",
+            "muted",
+            "success",
+            "warning",
+            "danger",
+            "info"
+          ]
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "props.Stat": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "What is measured."
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "The measurement, with its unit."
+        },
+        "detail": {
+          "description": "Extra detail below it.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "props.ForecastCard": {
+      "type": "object",
+      "properties": {
+        "day": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Day name, such as Today."
+        },
+        "date": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "The date, written for people."
+        },
+        "high": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Highest temperature, with its unit."
+        },
+        "low": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Lowest temperature, with its unit."
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "The weather in a few words."
+        },
+        "rainChance": {
+          "description": "Chance of rain, such as 20%.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "day",
+        "date",
+        "high",
+        "low",
+        "summary"
+      ],
+      "additionalProperties": false
+    },
+    "props.HourlyChart": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "The heading above the chart."
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "The temperature unit, such as °F."
+        },
+        "hours": {
+          "anyOf": [
+            {
+              "minItems": 1,
+              "maxItems": 24,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "time": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10,
+                    "description": "Time label, such as 15:00."
+                  },
+                  "temperature": {
+                    "type": "number",
+                    "minimum": -100,
+                    "maximum": 150,
+                    "description": "Temperature in the screen unit."
+                  },
+                  "rainChance": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Chance of rain, in percent."
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "description": "The weather in a few words."
+                  }
+                },
+                "required": [
+                  "time",
+                  "temperature",
+                  "rainChance",
+                  "description"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "The points, or { \"$state\": \"/weather/hourly\" }."
+        }
+      },
+      "required": [
+        "title",
+        "unit",
+        "hours"
+      ],
+      "additionalProperties": false
+    },
+    "props.TextField": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The label above the box."
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$bindState": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$bindState"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Use { \"$bindState\": \"/form/field\" } so typing changes state."
+        },
+        "placeholder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "maxLength": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 200
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "props.Choice": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "What is being chosen, such as \"Search by\"."
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 40
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$bindState": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$bindState"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Use { \"$bindState\": \"/search/by\" } so choosing changes state."
+        },
+        "options": {
+          "anyOf": [
+            {
+              "minItems": 1,
+              "maxItems": 6,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "value",
+                  "label"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "The options, in order, or { \"$state\": \"/search/options\" }."
+        }
+      },
+      "required": [
+        "label",
+        "value",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "props.Button": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The words on the button."
+        },
+        "emphasis": {
+          "description": "Default: primary.",
+          "type": "string",
+          "enum": [
+            "primary",
+            "secondary"
+          ]
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "props.Alert": {
+      "type": "object",
+      "properties": {
+        "tone": {
+          "type": "string",
+          "enum": [
+            "info",
+            "warning",
+            "danger"
+          ],
+          "description": "How serious it is."
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "The main message."
+        },
+        "message": {
+          "description": "More detail.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$state": {
+                  "type": "string",
+                  "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                }
+              },
+              "required": [
+                "$state"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "tone",
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "fallback": {
+      "description": "What an app too old for the element draws instead: another component, with its own props, and maybe its own fallback.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Stack"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Stack"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Grid"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Grid"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Hero"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Hero"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Heading"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Heading"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Text"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Text"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Stat"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Stat"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "ForecastCard"
+            },
+            "props": {
+              "$ref": "#/$defs/props.ForecastCard"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "HourlyChart"
+            },
+            "props": {
+              "$ref": "#/$defs/props.HourlyChart"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "TextField"
+            },
+            "props": {
+              "$ref": "#/$defs/props.TextField"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Choice"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Choice"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Button"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Button"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Alert"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Alert"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        }
+      ]
+    },
+    "element": {
+      "description": "One element of the layout. Its name in elements is its id.",
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "Puts its children below or beside each other.",
+          "x-since": "1.0.0",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Stack"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Stack"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "on": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "press": {
+                  "$ref": "#/$defs/actions"
+                },
+                "submit": {
+                  "$ref": "#/$defs/actions"
+                }
+              }
+            },
+            "visible": {
+              "$ref": "#/$defs/visible"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "Puts its children in columns that wrap on narrow screens.",
+          "x-since": "1.0.0",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Grid"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Grid"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "on": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "press": {
+                  "$ref": "#/$defs/actions"
+                },
+                "submit": {
+                  "$ref": "#/$defs/actions"
+                }
+              }
+            },
+            "visible": {
+              "$ref": "#/$defs/visible"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "The large banner at the top of a page.",
+          "x-since": "1.0.0",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Hero"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Hero"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "on": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "press": {
+                  "$ref": "#/$defs/actions"
+                },
+                "submit": {
+                  "$ref": "#/$defs/actions"
+                }
+              }
+            },
+            "visible": {
+              "$ref": "#/$defs/visible"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "A section heading, with an optional line below it.",
+          "x-since": "1.0.0",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Heading"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Heading"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "on": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "press": {
+                  "$ref": "#/$defs/actions"
+                },
+                "submit": {
+                  "$ref": "#/$defs/actions"
+                }
+              }
+            },
+            "visible": {
+              "$ref": "#/$defs/visible"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "A paragraph.",
+          "x-since": "1.0.0",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Text"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Text"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "on": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "press": {
+                  "$ref": "#/$defs/actions"
+                },
+                "submit": {
+                  "$ref": "#/$defs/actions"
+                }
+              }
+            },
+            "visible": {
+              "$ref": "#/$defs/visible"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "One measurement with its label.",
+          "x-since": "1.0.0",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Stat"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Stat"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "on": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "press": {
+                  "$ref": "#/$defs/actions"
+                },
+                "submit": {
+                  "$ref": "#/$defs/actions"
+                }
+              }
+            },
+            "visible": {
+              "$ref": "#/$defs/visible"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "The weather for one day.",
+          "x-since": "1.0.0",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "ForecastCard"
+            },
+            "props": {
+              "$ref": "#/$defs/props.ForecastCard"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "on": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "press": {
+                  "$ref": "#/$defs/actions"
+                },
+                "submit": {
+                  "$ref": "#/$defs/actions"
+                }
+              }
+            },
+            "visible": {
+              "$ref": "#/$defs/visible"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "A line chart of temperatures through the day, with a table of the same numbers for screen readers.",
+          "x-since": "1.1.0",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "HourlyChart"
+            },
+            "props": {
+              "$ref": "#/$defs/props.HourlyChart"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "on": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "press": {
+                  "$ref": "#/$defs/actions"
+                },
+                "submit": {
+                  "$ref": "#/$defs/actions"
+                }
+              }
+            },
+            "visible": {
+              "$ref": "#/$defs/visible"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "A text box. Bind its value to state with $bindState.",
+          "x-since": "1.0.0",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "TextField"
+            },
+            "props": {
+              "$ref": "#/$defs/props.TextField"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "on": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "press": {
+                  "$ref": "#/$defs/actions"
+                },
+                "submit": {
+                  "$ref": "#/$defs/actions"
+                }
+              }
+            },
+            "visible": {
+              "$ref": "#/$defs/visible"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "Picks one of a few options, shown as radio buttons. Bind its value with $bindState; the options can be fixed or read from state with $state.",
+          "x-since": "1.2.0",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Choice"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Choice"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "on": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "press": {
+                  "$ref": "#/$defs/actions"
+                },
+                "submit": {
+                  "$ref": "#/$defs/actions"
+                }
+              }
+            },
+            "visible": {
+              "$ref": "#/$defs/visible"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "A button. Its on.press says what it does.",
+          "x-since": "1.0.0",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Button"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Button"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "on": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "press": {
+                  "$ref": "#/$defs/actions"
+                },
+                "submit": {
+                  "$ref": "#/$defs/actions"
+                }
+              }
+            },
+            "visible": {
+              "$ref": "#/$defs/visible"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "A message about a problem or a change.",
+          "x-since": "1.0.0",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "props"
+          ],
+          "properties": {
+            "type": {
+              "const": "Alert"
+            },
+            "props": {
+              "$ref": "#/$defs/props.Alert"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "on": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "press": {
+                  "$ref": "#/$defs/actions"
+                },
+                "submit": {
+                  "$ref": "#/$defs/actions"
+                }
+              }
+            },
+            "visible": {
+              "$ref": "#/$defs/visible"
+            },
+            "fallback": {
+              "$ref": "#/$defs/fallback"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

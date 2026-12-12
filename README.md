@@ -76,7 +76,9 @@ and Docker on a Mac without Docker Desktop.
 ## Check it
 
 `npm run check` runs the type checks and unit tests, and `npm run e2e` the browser tests. After
-changing a feature's input rule or a screen's state, run `npm run schemas:update`.
+changing a component's props, a feature's input rule or a screen's state, run `npm run schemas:update`:
+it rewrites the generated JSON Schema files, including `contracts/screen/screen.schema.json` (every
+component's props), and the tests fail when one is out of date.
 Unit tests sit next to the code they test (`*.test.ts`), and the browser tests are in `e2e/tests`.
 `npm run coverage` measures the unit tests only. It counts every source file, so code no unit test
 reaches shows as 0%. On 11 December 2026 that was about 63% of lines; the website, studio and mobile
@@ -153,7 +155,8 @@ packages/screen-registry/  Layout versions (status, hash, minRenderer), live poi
 packages/ui-web/       React components, json-render registry, screen renderer
 packages/ui-native/    React Native components, json-render registry, screen renderer
 modules/weather/       The weather module: GraphQL, screen data, screen layout, web and mobile entries
-contracts/             The public GraphQL schema snapshot, and the backend's OpenAPI contract
+contracts/             The public GraphQL schema snapshot, the backend's OpenAPI contract, and the
+                       generated screen JSON Schema
 e2e/                   Playwright tests with a fake wttr.in and a fake Gemini
 docs/                  Architecture and diagrams
 .github/               CI workflow and CODEOWNERS

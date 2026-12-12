@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { templateProblems } from '@weather-sdui/screen-registry';
+import Ajv2020 from 'ajv/dist/2020.js';
 import { canDraw, compareVersions, minRendererFor, RENDERER_VERSION, SUPPORTED_RENDERERS } from '@weather-sdui/sdui-contract';
 import { describe, expect, it } from 'vitest';
 import { screenDirs } from '../modules.js';
@@ -17,6 +18,13 @@ describe('screen files', () => {
 
   it.each(files)('$name passes the contract', ({ layout }) => {
     expect(templateProblems(layout)).toEqual([]);
+  });
+
+  // The generated JSON Schema, for other languages and tools, agrees with the Zod contract.
+  const schema = JSON.parse(readFileSync(new URL('../../../../contracts/screen/screen.schema.json', import.meta.url), 'utf8'));
+  const validate = new Ajv2020.default({ strict: false, allErrors: true }).compile(schema);
+  it.each(files)('$name passes contracts/screen/screen.schema.json', ({ layout }) => {
+    expect(validate(layout), JSON.stringify(validate.errors)).toBe(true);
   });
 
   it.each(files)('$name can be drawn by the current renderer', ({ layout }) => {

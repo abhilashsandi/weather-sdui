@@ -136,7 +136,7 @@ gives a TypeScript type, a check that never throws (`safeParse`), and readable e
 | Where | What it checks |
 | --- | --- |
 | The wttr.in adapter | The reply has the fields we use. It turns wttr.in's numbers-as-text into numbers |
-| The contract | Each component's props and each action's params; the screen format |
+| The contract | Each component's props and each action's params; the screen format. `z.toJSONSchema` turns the same rules into `contracts/screen/screen.schema.json`, so a tool or client in another language can check a layout or generate types from it |
 | json-render's catalog | The same Zod schemas, passed to `defineCatalog` |
 | The BFF | Every screen, before it is sent |
 | The website | Every screen and action again, before drawing or running |
