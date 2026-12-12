@@ -198,6 +198,10 @@ GET https://wttr.in/Dallas?format=j1
 User-Agent: weather-sdui/0.1
 ```
 
+A zip code goes as `75201,us` (`GET https://wttr.in/75201%2Cus?format=j1`). wttr.in reads a bare
+number as a place name anywhere in the world, and `75201` alone is a town in Estonia. The report
+keeps the zip code as the city's id.
+
 | wttr.in answers | The backend answers |
 | --- | --- |
 | JSON that passes the Zod check | 200 with the canonical `WeatherReport` |

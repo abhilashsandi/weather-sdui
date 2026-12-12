@@ -158,10 +158,34 @@ modules/weather/       The weather module: GraphQL, screen data, screen layout, 
 contracts/             The public GraphQL schema snapshot, the backend's OpenAPI contract, and the
                        generated screen JSON Schema
 e2e/                   Playwright tests with a fake wttr.in and a fake Gemini
-docs/                  Architecture and diagrams
+docs/                  Architecture, diagrams, and code reviews (docs/reviews/)
 .github/               CI workflow and CODEOWNERS
+.claude/               Coding-agent skills and settings (see "Working with coding agents")
 ```
 
 The weather data is cached in memory for 10 minutes per city. There is no sign-in: every visitor
 gets an anonymous session cookie, and the studio is protected only by a shared admin token and by
-listening on this computer only.
+listening on this computer only (127.0.0.1 with `npm start`, ports bound to 127.0.0.1 in Docker).
+Open it at http://localhost:3300: its admin calls accept only that origin.
+
+## Working with coding agents
+
+`AGENTS.md` at the root, and one in each app, the weather module and the contract package, tell
+a coding agent the commands, the rules and what "done" means; the nearest one applies.
+`CLAUDE.md` imports the root one for Claude Code.
+
+Skills in `.claude/skills/` hold this repo's repeated workflows:
+
+| Skill | For |
+| --- | --- |
+| `add-sdui-component` | A new component: contract, web, mobile, renderer version, tests |
+| `add-feature` | A new feature of a module, such as search by airport code |
+| `change-screen-layout` | Changing a layout file, with fallbacks for older apps |
+| `graphql-change` | Changing the GraphQL schema without breaking clients |
+| `renderer-compat-check` | What each supported renderer version gets from a running BFF: `node .claude/skills/renderer-compat-check/scripts/check.mjs` |
+| `sdui-code-review` | Reviewing a change or the whole repo against these rules |
+
+Skills from the libraries' own publishers (Vercel, json-render, Apollo, Nx, web quality, Sentry)
+are pinned in `skills-lock.json`. Run `npx skills install` to fetch them; their folders are not
+committed. The first whole-repo review, and what was fixed, is in
+[docs/reviews/2026-12-12-whole-repo.md](docs/reviews/2026-12-12-whole-repo.md).
