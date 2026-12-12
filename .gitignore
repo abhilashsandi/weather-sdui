@@ -17,3 +17,25 @@ apps/mobile/ios
 apps/mobile/android
 apps/mobile/dist-e2e
 coverage
+
+# Vendor agent skills: pinned in skills-lock.json, restored with `npx skills install`.
+# The skills written for this repo (.claude/skills/<name> not listed here) are committed.
+.claude/skills/accessibility/
+.claude/skills/apollo-federation/
+.claude/skills/apollo-server/
+.claude/skills/find-bugs/
+.claude/skills/graphql-operations/
+.claude/skills/graphql-schema/
+.claude/skills/json-render-core/
+.claude/skills/json-render-next/
+.claude/skills/json-render-react/
+.claude/skills/json-render-react-native/
+.claude/skills/nx-run-tasks/
+.claude/skills/nx-workspace/
+.claude/skills/performance/
+.claude/skills/sentry-security-review/
+.claude/skills/vercel-composition-patterns/
+.claude/skills/vercel-react-best-practices/
+.claude/skills/vercel-react-native-skills/
+.claude/skills/web-design-guidelines/
+.claude/settings.local.json

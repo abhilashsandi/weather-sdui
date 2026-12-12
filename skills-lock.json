@@ -1,0 +1,136 @@
+{
+  "skills": {
+    "accessibility": {
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "computedHash": "c668809f5df57feb87cc06f1bc37fb340d1d92e26bacb6edbeab9258d22e76a5",
+      "skillPath": "skills/accessibility/SKILL.md",
+      "source": "addyosmani/web-quality-skills",
+      "sourceType": "github"
+    },
+    "apollo-federation": {
+      "commit": "02e1fc572a830921a7109d34b566289d05117389",
+      "computedHash": "e8050344a9dfa0672e2ad0d9cdae82926385dc1437a836c341390c558743fbed",
+      "skillPath": "skills/apollo-federation/SKILL.md",
+      "source": "apollographql/skills",
+      "sourceType": "github"
+    },
+    "apollo-server": {
+      "commit": "02e1fc572a830921a7109d34b566289d05117389",
+      "computedHash": "1eca761ae31f0b95aed093eb4a98ba5315067fe09401ea1c9f8815d96c8a42f9",
+      "skillPath": "skills/apollo-server/SKILL.md",
+      "source": "apollographql/skills",
+      "sourceType": "github"
+    },
+    "find-bugs": {
+      "commit": "c6bfe453920f579a497019f3b03e8adbf182c32d",
+      "computedHash": "bc847a0fed89a1855a12ad20fc5046f455fadd9951d2ac6ec440e053db71ba52",
+      "skillPath": "skills/find-bugs/SKILL.md",
+      "source": "getsentry/skills",
+      "sourceType": "github"
+    },
+    "graphql-operations": {
+      "commit": "02e1fc572a830921a7109d34b566289d05117389",
+      "computedHash": "fbd5cf6835031c44a882369774d4e1b18060a31c96672ae3871304c6842db9aa",
+      "skillPath": "skills/graphql-operations/SKILL.md",
+      "source": "apollographql/skills",
+      "sourceType": "github"
+    },
+    "graphql-schema": {
+      "commit": "02e1fc572a830921a7109d34b566289d05117389",
+      "computedHash": "0b256b74d90106da9be91b2d9bec3090e054fd9c6c11ce70be38f57a3de600ff",
+      "skillPath": "skills/graphql-schema/SKILL.md",
+      "source": "apollographql/skills",
+      "sourceType": "github"
+    },
+    "json-render-core": {
+      "commit": "bcf640a72b9bec62d43d340de8c38b4c1dddcb3e",
+      "computedHash": "9fcccf8a7c21603444182e84e83b4821f3ad690b30ce9dab0eb261c0dc74a15a",
+      "skillName": "core",
+      "skillPath": "skills/core/SKILL.md",
+      "source": "vercel-labs/json-render",
+      "sourceType": "github"
+    },
+    "json-render-next": {
+      "commit": "bcf640a72b9bec62d43d340de8c38b4c1dddcb3e",
+      "computedHash": "b3381231153cbd4bac8bb3970ccc469445d601a90593c9775c41efb0bfd241ca",
+      "skillName": "next",
+      "skillPath": "skills/next/SKILL.md",
+      "source": "vercel-labs/json-render",
+      "sourceType": "github"
+    },
+    "json-render-react": {
+      "commit": "bcf640a72b9bec62d43d340de8c38b4c1dddcb3e",
+      "computedHash": "339b4b94214898037ff3041ecf62a834400d2e0c6ec297b69014dd557dc1604b",
+      "skillName": "react",
+      "skillPath": "skills/react/SKILL.md",
+      "source": "vercel-labs/json-render",
+      "sourceType": "github"
+    },
+    "json-render-react-native": {
+      "commit": "bcf640a72b9bec62d43d340de8c38b4c1dddcb3e",
+      "computedHash": "ff04262417a6bd0cafb3d1580e86bc7b8188cd58250486433317c30f5480c680",
+      "skillName": "react-native",
+      "skillPath": "skills/react-native/SKILL.md",
+      "source": "vercel-labs/json-render",
+      "sourceType": "github"
+    },
+    "nx-run-tasks": {
+      "commit": "945df2960bd3eb4531c90793a184b26fd0e2f7f1",
+      "computedHash": "60b9ce79b342b2b95a56294abe89407884eb18fce0a04c9bb199564201403297",
+      "skillPath": "skills/nx-run-tasks/SKILL.md",
+      "source": "nrwl/nx-ai-agents-config",
+      "sourceType": "github"
+    },
+    "nx-workspace": {
+      "commit": "945df2960bd3eb4531c90793a184b26fd0e2f7f1",
+      "computedHash": "f3353821bc40fef50e72ae05cce3efcf1f187b52d515239e728a2f29c04175e3",
+      "skillPath": "skills/nx-workspace/SKILL.md",
+      "source": "nrwl/nx-ai-agents-config",
+      "sourceType": "github"
+    },
+    "performance": {
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "computedHash": "06902ebc4a8b91bfb8d1a99a03f186f0535b03d1a776ef751206104ef9b86c4c",
+      "skillPath": "skills/performance/SKILL.md",
+      "source": "addyosmani/web-quality-skills",
+      "sourceType": "github"
+    },
+    "sentry-security-review": {
+      "commit": "c6bfe453920f579a497019f3b03e8adbf182c32d",
+      "computedHash": "c7b174dc1de58d7afa55d85593689d9beb488bda4f691a5c9285431cc7af6d0f",
+      "skillName": "security-review",
+      "skillPath": "skills/security-review/SKILL.md",
+      "source": "getsentry/skills",
+      "sourceType": "github"
+    },
+    "vercel-composition-patterns": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "b65525acaa709f7565aefd21d5def822cb4169cb1e78cd0e4fef630f084ff088",
+      "skillPath": "skills/composition-patterns/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vercel-react-best-practices": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5b2570ca07db182833ba721f0f2c4482370a91a2d4b494050c3388fb8efe6a05",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vercel-react-native-skills": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "90da57bae48f3e5c53c0aa83348a246c535f1fe7a27e2df12082542edd4fe642",
+      "skillPath": "skills/react-native-skills/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "web-design-guidelines": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
