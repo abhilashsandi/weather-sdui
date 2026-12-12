@@ -82,7 +82,8 @@ describe('weather core API', () => {
     const get = answering(json());
     const body = await expectContract(await app(get).request('/v1/weather?zip=75201'), 200);
     expect(body.city.id).toBe('75201');
-    expect(String((get.mock.calls[0] as unknown[])[0])).toContain('/75201?format=j1');
+    // A bare number is a place name anywhere in the world to wttr.in, so the country is named.
+    expect(String((get.mock.calls[0] as unknown[])[0])).toContain('/75201%2Cus?format=j1');
     expect((await expectContract(await app(answering()).request('/v1/weather?zip=7520'), 400)).code).toBe('INVALID_ZIP');
     expect((await expectContract(await app(answering()).request('/v1/weather?zip=75201&city=Dallas'), 400)).code).toBe('INVALID_CITY');
     const missing = answering(new Response('location not found', { status: 500 }));

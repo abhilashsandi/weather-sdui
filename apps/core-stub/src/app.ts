@@ -2,7 +2,7 @@ import type { WeatherProblem, WeatherReport } from '@weather-sdui/api-clients';
 import { Hono } from 'hono';
 import { requestId } from 'hono/request-id';
 import pino, { type Logger } from 'pino';
-import { fetchWeather, type WttrOptions } from './adapters/wttr/client.js';
+import { fetchWeather, fetchWeatherForZip, type WttrOptions } from './adapters/wttr/client.js';
 import { City, ZipCode } from './city.js';
 
 export interface CoreOptions {
@@ -40,8 +40,7 @@ export function createCoreApp({ wttr = {}, logger = pino() }: CoreOptions = {}) 
       place = city.data;
     }
 
-    // wttr.in takes a US zip code in the same place as a city name.
-    const result = await fetchWeather(place, wttr);
+    const result = byZip ? await fetchWeatherForZip(place, wttr) : await fetchWeather(place, wttr);
     if (result.ok) {
       const report: WeatherReport = result.report;
       return c.json(report, 200);

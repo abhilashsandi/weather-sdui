@@ -18,9 +18,22 @@ const NOT_FOUND = /location not found|unknown location|cannot find/i;
  * Calls wttr.in once, with a retry for a network error or a server error that is not
  * "not found". Never throws: every failure becomes a result.
  */
-export async function fetchWeather(city: string, options: WttrOptions = {}): Promise<WttrResult> {
+export function fetchWeather(city: string, options: WttrOptions = {}): Promise<WttrResult> {
+  return fetchPlace(city, city, options);
+}
+
+/**
+ * Weather for a US zip code. wttr.in reads a bare number as a place name anywhere in the
+ * world ("75201" is a town in Estonia), so the query names the country: "75201,us".
+ */
+export function fetchWeatherForZip(zip: string, options: WttrOptions = {}): Promise<WttrResult> {
+  return fetchPlace(`${zip},us`, zip, options);
+}
+
+/** `query` is what wttr.in is asked; `requested` is what the caller asked for, which gives the report its id. */
+async function fetchPlace(query: string, requested: string, options: WttrOptions): Promise<WttrResult> {
   const { baseUrl = 'https://wttr.in', timeoutMs = 4000, fetch: get = fetch } = options;
-  const url = `${baseUrl.replace(/\/$/, '')}/${encodeURIComponent(city)}?format=j1`;
+  const url = `${baseUrl.replace(/\/$/, '')}/${encodeURIComponent(query)}?format=j1`;
   let detail = 'no answer';
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -38,7 +51,7 @@ export async function fetchWeather(city: string, options: WttrOptions = {}): Pro
       }
       const parsed = WttrReply.safeParse(JSON.parse(body));
       if (!parsed.success) return { ok: false, reason: 'unavailable', detail: 'unexpected reply' };
-      return { ok: true, report: toReport(city, parsed.data) };
+      return { ok: true, report: toReport(requested, parsed.data) };
     } catch (error) {
       detail = error instanceof Error ? error.message : String(error);
     }
