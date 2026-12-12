@@ -1,5 +1,5 @@
 import type { ScreenVersion } from '@weather-sdui/screen-registry';
-import { missingState, Screen, SCHEMA_VERSION, type BffContext, type BffModule, type ScreenTemplate } from '@weather-sdui/sdui-contract';
+import { isSemver, missingState, RENDERER_VERSION, Screen, SCHEMA_VERSION, specFor, type BffContext, type BffModule, type ScreenTemplate } from '@weather-sdui/sdui-contract';
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
 import type { ScreenStore } from './store.js';
@@ -39,7 +39,10 @@ export function createScreenBuilder(store: ScreenStore, modules: readonly BffMod
       const missing = missingState(checked.data.spec);
       if (missing.length > 0) ctx.log('screen reads values its state lacks', { screenId: template.screenId, missing });
     }
-    return { screen: checked.data, problems: [] };
+    // Each part this app is too old for becomes its fallback; apps never see `fallback` itself.
+    const asked = ctx.client?.rendererVersion;
+    const renderer = asked && isSemver(asked) ? asked : RENDERER_VERSION;
+    return { screen: { ...checked.data, spec: specFor(checked.data.spec, renderer) }, problems: [] };
   }
 
   async function build(screenId: string, params: Record<string, string>, ctx: BffContext): Promise<Screen> {

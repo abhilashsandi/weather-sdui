@@ -58,7 +58,12 @@ flowchart TD
   B -->|No| C{Is there an older published<br/>version it can draw?}
   C -->|Yes| O[The newest of those]
   C -->|No| U[UPDATE_REQUIRED:<br/>ask the person to update]
+  L --> F[Parts it is too old for<br/>become their fallbacks]
+  O --> F
 ```
+
+A layout counts as drawable by the oldest renderer along each element's fallback chain, so
+fallbacks let older apps keep the live version.
 
 A version that has been retired is never sent. See
 [registry-and-studio.md](registry-and-studio.md#how-the-bff-picks-a-version).

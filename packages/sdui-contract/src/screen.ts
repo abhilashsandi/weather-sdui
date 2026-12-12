@@ -4,9 +4,51 @@ import { ActionList } from './actions.js';
 import { COMPONENT_TYPES, validateProps } from './catalog.js';
 import { graphIssues } from './graph.js';
 import { rejectProtoKeys } from './proto-key.js';
+import { compareVersions, elementSince, type Drawable } from './renderer.js';
 import { VisibleCondition } from './state.js';
 
 export const SCHEMA_VERSION = 1;
+
+/** Copies a component's prop problems onto the element, under `props`. */
+const checkProps = (element: { type: string; props: unknown }, ctx: z.RefinementCtx) => {
+  const result = validateProps(element.type, element.props);
+  if (result.success) return;
+  for (const issue of result.error.issues) ctx.addIssue({ code: 'custom', path: ['props', ...issue.path], message: issue.message });
+};
+
+/** How many fallbacks an element may chain. */
+export const MAX_FALLBACKS = 3;
+
+export type Fallback = { type: (typeof COMPONENT_TYPES)[number]; props: Record<string, unknown>; fallback?: Fallback | undefined };
+
+/**
+ * What to draw instead of an element on an app too old for it: another component, with its own
+ * props, and maybe its own fallback. It replaces only the component; the element's place,
+ * visibility, actions and children stay. Each fallback must need an older renderer than the
+ * one it stands in for.
+ */
+export const FallbackElement: z.ZodType<Fallback> = z.lazy(() =>
+  z.strictObject({ type: z.enum(COMPONENT_TYPES), props: z.record(z.string(), z.unknown()), fallback: FallbackElement.optional() }).superRefine(checkProps),
+);
+
+/** Problems with an element's fallback chain: too long, or a fallback no older than what it replaces. */
+const checkFallbacks = (element: Drawable, ctx: z.RefinementCtx) => {
+  let current: Drawable = element;
+  let path: string[] = [];
+  for (let depth = 1; current.fallback; depth += 1) {
+    path = [...path, 'fallback'];
+    if (depth > MAX_FALLBACKS) {
+      ctx.addIssue({ code: 'custom', path, message: `at most ${MAX_FALLBACKS} fallbacks in a row` });
+      return;
+    }
+    const before = elementSince(current);
+    const after = elementSince(current.fallback);
+    if (before && after && compareVersions(after, before) >= 0) {
+      ctx.addIssue({ code: 'custom', path, message: `a fallback must be drawable by an older renderer than ${before}` });
+    }
+    current = current.fallback;
+  }
+};
 
 /** One element of a json-render spec. Its name in `elements` is its id. */
 export const ScreenElement = z
@@ -17,13 +59,12 @@ export const ScreenElement = z
     on: z.strictObject({ press: ActionList.optional(), submit: ActionList.optional() }).optional(),
     /** json-render's visibility: shows the element only when state matches. */
     visible: VisibleCondition.optional(),
+    /** What an app too old for this element draws instead. The BFF swaps it in per app. */
+    fallback: FallbackElement.optional(),
   })
   .superRefine((element, ctx) => {
-    const result = validateProps(element.type, element.props);
-    if (result.success) return;
-    for (const issue of result.error.issues) {
-      ctx.addIssue({ code: 'custom', path: ['props', ...issue.path], message: issue.message });
-    }
+    checkProps(element, ctx);
+    checkFallbacks(element, ctx);
   });
 
 /** A json-render spec, unchanged: root, elements and state. */
@@ -73,6 +114,7 @@ export const ScreenEnvelope = z.object({
         children: z.array(z.string()).optional(),
         on: z.record(z.string(), z.unknown()).optional(),
         visible: z.unknown().optional(),
+        fallback: z.unknown().optional(),
       }),
     ),
     state: z.record(z.string(), z.unknown()).optional(),

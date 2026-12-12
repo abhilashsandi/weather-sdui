@@ -1,6 +1,6 @@
 {
   "screenId": "weather.home",
-  "rev": "weather-home-3",
+  "rev": "weather-home-4",
   "maxAgeSec": 600,
   "spec": {
     "root": "page",
@@ -30,7 +30,8 @@
       "search-by": {
         "type": "Choice",
         "props": { "label": "Search by", "value": { "$bindState": "/search/by" }, "options": { "$state": "/search/options" } },
-        "visible": { "$state": "/search/many" }
+        "visible": { "$state": "/search/many" },
+        "fallback": { "type": "Text", "props": { "text": "Search by city name.", "tone": "muted" } }
       },
       "controls": {
         "type": "Stack",
@@ -183,7 +184,8 @@
           "unit": { "$state": "/weather/unit" },
           "hours": { "$state": "/weather/hourly" }
         },
-        "visible": { "$state": "/status", "eq": "ok" }
+        "visible": { "$state": "/status", "eq": "ok" },
+        "fallback": { "type": "Text", "props": { "text": "Update the app to see the weather hour by hour.", "tone": "muted" } }
       }
     }
   }

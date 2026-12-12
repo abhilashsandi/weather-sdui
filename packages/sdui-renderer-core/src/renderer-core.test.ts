@@ -42,6 +42,21 @@ describe('sanitizeSpec', () => {
     expect(issues(safe)).toEqual(['prop_ignored:go', 'prop_ignored:bad', 'node_invalid:bad']);
   });
 
+  it('draws the fallback of a component this app does not have, if one arrives', () => {
+    const spec: EnvelopeSpec = {
+      root: 'root',
+      elements: {
+        root: stack(['map', 'gone']),
+        map: { type: 'Map', props: { zoom: 3 }, fallback: { type: 'Radar', props: {}, fallback: { type: 'Text', props: { text: 'No map here' } } } },
+        gone: { type: 'Map', props: {} },
+      },
+    };
+    const safe = sanitizeSpec(spec, (type) => type !== 'Map' && type !== 'Radar');
+    expect(safe.elements.map).toMatchObject({ type: 'Text', props: { text: 'No map here' } });
+    expect(safe.elements.root?.children).toEqual(['map']);
+    expect(issues(safe)).toEqual(['node_fallback:map', 'node_unsupported:gone']);
+  });
+
   it('keeps a valid visibility condition and drops an element with an invalid one', () => {
     const shown = { $state: '/status', eq: 'ok' };
     const spec: EnvelopeSpec = { root: 'root', elements: { root: stack(['a', 'b']), a: text('a', { visible: shown }), b: text('b', { visible: { $and: [] } }) } };

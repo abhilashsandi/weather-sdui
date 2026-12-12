@@ -155,6 +155,31 @@ describe('renderer versions', () => {
     expect(minRendererFor({ elements: { ...withChart.elements, d: { type: 'Choice' } } })).toBe('1.2.0');
   });
 
+  it('lets a fallback lower the renderer a layout needs, and swaps it in per app', async () => {
+    const { minRendererFor, specFor } = await import('./renderer.js');
+    const { ScreenElement } = await import('./screen.js');
+    const chart = { type: 'HourlyChart', props: { title: 'Hours', unit: '°F', hours: { $state: '/h' } }, visible: { $state: '/ok' } };
+    const withFallback = { ...chart, fallback: { type: 'Text', props: { text: 'Update the app' } } };
+    expect(minRendererFor({ elements: { c: chart } })).toBe('1.1.0');
+    expect(minRendererFor({ elements: { c: withFallback } })).toBe('1.0.0');
+
+    const old = specFor({ elements: { c: withFallback } }, '1.0.0').elements.c;
+    expect(old).toEqual({ type: 'Text', props: { text: 'Update the app' }, visible: { $state: '/ok' } });
+    expect(specFor({ elements: { c: withFallback } }, '1.1.0').elements.c).toEqual(chart);
+
+    // A chain: Choice (1.2.0) → HourlyChart (1.1.0) → Text (1.0.0); each app gets the newest it can draw.
+    const chain = { type: 'Choice', props: { label: 'By', value: 'a', options: [{ value: 'a', label: 'A' }] }, fallback: withFallback };
+    expect(minRendererFor({ elements: { x: chain } })).toBe('1.0.0');
+    expect(specFor({ elements: { x: chain } }, '1.1.0').elements.x.type).toBe('HourlyChart');
+    expect(specFor({ elements: { x: chain } }, '1.0.0').elements.x.type).toBe('Text');
+
+    expect(ScreenElement.safeParse(withFallback).success).toBe(true);
+    // A fallback must be older than what it replaces, valid, and the chain short.
+    expect(ScreenElement.safeParse({ type: 'Text', props: { text: 'a' }, fallback: { type: chart.type, props: chart.props } }).error?.issues[0]?.message).toMatch(/older renderer/);
+    expect(ScreenElement.safeParse({ ...chart, fallback: { type: 'Text', props: { text: 3 } } }).success).toBe(false);
+    expect(ScreenElement.safeParse({ ...chart, fallback: { type: 'Radar', props: {} } }).success).toBe(false);
+  });
+
   it('counts a prop added after its component, and checks props leniently for apps', async () => {
     const { minRendererFor, propSince } = await import('./renderer.js');
     const { components } = await import('./components/index.js');

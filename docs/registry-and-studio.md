@@ -87,12 +87,17 @@ screen(id, ctx) ──▶ screen store ──▶ 30-second cache ──▶ regis
                          ├─ renderer ≥ live version's minRenderer → the live version
                          ├─ else the newest older published version it can draw
                          └─ else UPDATE_REQUIRED ("Update the app to see this screen.")
+                         then: each part this renderer is too old for becomes its fallback
 ```
 
 - The renderer version lives in the contract (`RENDERER_VERSION`, now `1.2.0`, with
   `SUPPORTED_RENDERERS` `1.0.0`, `1.1.0` and `1.2.0`). `1.1.0` added the hourly chart and `1.2.0` the
-  `Choice` (the "Search by" control), so an older app gets a version without them, or is asked to
-  update.
+  `Choice` (the "Search by" control). Both have fallbacks in `weather.home`, so an older app gets
+  the live version with a line of text in their place. A layout without fallbacks needs the newer
+  renderer, and an older app gets an older version or is asked to update.
+- `minRenderer` counts the oldest renderer along each element's fallback chain, and the BFF swaps
+  in the fallbacks for the app's renderer before sending
+  ([architecture.md](architecture.md#giving-a-component-a-fallback)).
 - The answer says which version it is: `version`, `hash` and `minRenderer` beside `rev`.
 - Each request goes through a short cache (`SCREEN_CACHE_MS`, 30 seconds), so most requests do
   not touch the database. A publish or retire through this BFF clears that screen's entries; other
@@ -271,8 +276,6 @@ several BFF copies need DynamoDB.
 - Several environments (dev, prod): today there is one live version per screen.
 - Rollout by tenant, flag and percentage, and AppConfig. [features.md](features.md#feature-flags)
   suggests OpenFeature in the BFF, with a provider chosen later, and lists the open questions.
-- Component fallback chains (such as HourlyChart → Stat): an app that cannot draw a component
-  gets an older version or an update request, not a version with that component swapped.
 - "Not modified" answers with an ETag, and the cache keyed by tenant.
 - The screen tree in S3: the layout sits in the DynamoDB record.
 - Sign-in, roles and approval by a second person.

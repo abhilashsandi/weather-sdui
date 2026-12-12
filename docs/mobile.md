@@ -86,7 +86,8 @@ Expo prints a QR code and a menu:
    `ctx: { platform, rendererVersion, appVersion }`, and the same values as `x-sdui-*` headers.
 3. The BFF picks the newest published layout this renderer can draw, merges in the weather, and
    answers with the screen JSON: the same as the website gets.
-4. `ScreenRenderer` leaves out anything this app cannot draw, then json-render's React Native
+4. The BFF has already swapped in fallbacks for parts this renderer is too old for. `ScreenRenderer`
+   leaves out anything it still cannot draw, then json-render's React Native
    renderer draws the components from `ui-native`.
 5. A button runs the shared action handlers. `callMutation` posts the module's mutation document to
    the BFF, and the reply's screen updates the current one in place. Pull down to load the screen again.

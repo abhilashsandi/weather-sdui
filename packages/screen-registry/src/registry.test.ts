@@ -70,7 +70,8 @@ function behavesLikeARegistry(name: string, make: () => Promise<ScreenRegistry>,
       const registry = await make();
       await registry.seed(layout, 'seed');
       const first = (await registry.version(ID, 1))!;
-      expect(first).toMatchObject({ status: 'published', minRenderer: '1.2.0' });
+      // The chart (1.1.0) and the choice (1.2.0) have fallbacks the oldest renderer draws.
+      expect(first).toMatchObject({ status: 'published', minRenderer: '1.0.0' });
       expect(first.hash).toMatch(/^sha256:[0-9a-f]{64}$/);
       // Without the hourly chart (1.1.0) and the search choice (1.2.0), the oldest renderer can draw it.
       const noChart = structuredClone(layout);

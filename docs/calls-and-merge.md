@@ -386,7 +386,8 @@ contract check.
 | Screen store | The stored file is a valid layout | Zod, `ScreenTemplate` |
 | BFF, before sending | The merged screen meets the contract | Zod, `Screen` |
 | BFF, GraphQL | Query shape, types, depth of 8 or less | Apollo Server, `limits.ts` |
-| Browser, before drawing | Unknown components, invalid props or actions are left out, loops stopped | `sanitizeSpec` |
+| BFF, before replying | Parts the app's renderer is too old for become their fallbacks | `specFor` |
+| Browser, before drawing | Fallbacks for unknown components; unknown components without one, unknown props, invalid props or actions left out; loops stopped | `sanitizeSpec` |
 | Browser, before acting | The action's params, after `$state` is filled in | Zod, action handlers |
 
 ## Caching

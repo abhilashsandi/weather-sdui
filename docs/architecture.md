@@ -63,8 +63,9 @@ It allows a subset of json-render, on purpose:
 | Actions `navigate`, `toast` and `callMutation` | json-render's built-in actions, such as `setState`, and `confirm` |
 
 State paths are plain names only, so a screen cannot reach an object prototype. The client
-checks every screen again before drawing it (`sanitizeSpec`): it leaves out unknown components,
-invalid props and invalid actions, and stops loops.
+checks every screen again before drawing it (`sanitizeSpec`): it draws a component's fallback
+when it does not know the component, leaves out unknown components with no fallback it knows,
+drops props it does not know, leaves out invalid props and actions, and stops loops.
 
 ## Opening a page
 
@@ -293,7 +294,7 @@ apps/studio/
 | | `src/graph.ts` | Checks that the elements form a tree, so nothing loops |
 | | `src/renderer.ts` | The renderer version (semver), the supported versions, and `minRendererFor`: the oldest renderer that draws a spec |
 | | `src/modules.ts` | What a module provides: `module.json`'s shape and the BFF module interface |
-| `sdui-renderer-core` | `src/sanitize.ts` | Before drawing, leaves out what this app cannot draw and stops loops |
+| `sdui-renderer-core` | `src/sanitize.ts` | Before drawing, swaps in fallbacks, leaves out what this app cannot draw, drops unknown props and stops loops |
 | | `src/actions.ts` | json-render's action handlers: check params, then call the app |
 | `ui-web` | `src/components/*.tsx` | One React component per catalog type, typed from the catalog, including `HourlyChart` |
 | | `src/registry.tsx` | Registers them with `defineRegistry`, which fails the build if one is missing |
@@ -376,6 +377,31 @@ not resolve it. `.github/CODEOWNERS` names who reviews each folder.
 
 If it shows data, let skeletons cover it: see
 [rendering.md](rendering.md#a-new-component-that-shows-data).
+
+### Giving a component a fallback
+
+A layout can say what an older app draws instead of an element, in the element's `fallback`:
+another component, with its own props, and maybe its own fallback (at most three).
+
+```json
+"hourly": {
+  "type": "HourlyChart",
+  "props": { "title": "Today, hour by hour", "unit": { "$state": "/weather/unit" }, "hours": { "$state": "/weather/hourly" } },
+  "visible": { "$state": "/status", "eq": "ok" },
+  "fallback": { "type": "Text", "props": { "text": "Update the app to see the weather hour by hour.", "tone": "muted" } }
+}
+```
+
+- Each fallback must be drawable by an older renderer than what it replaces; saving refuses one
+  that is not. It replaces only the component: the element's place, `visible`, actions and
+  children stay.
+- `minRenderer` counts the oldest renderer along each chain, so a layout with fallbacks reaches
+  older apps instead of sending them an older version. `weather.home` needs only 1.0.0: the hourly
+  chart falls back to a line of text, and the "Search by" choice to "Search by city name."
+- The BFF swaps in the fallback for each app's renderer version and removes `fallback` before
+  sending (`specFor` in the contract), so apps never need to read it. If a screen still reaches an
+  app with a part it cannot draw, the app draws that part's fallback (`node_fallback` in its
+  telemetry).
 
 ### Adding or changing a prop
 

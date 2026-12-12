@@ -172,11 +172,10 @@ Say, weather by airport code:
 ## The "Search by" control
 
 The control is a new component, `Choice`: radio buttons in a fieldset on the web, a radio group on
-phones. It came in renderer version 1.2.0, so a layout that uses it needs an app with renderer
-1.2.0 or newer. An older app gets the newest published version it can draw, which in a fresh
-registry means none, and it is asked to update. The mutations still accept the arguments older
-layouts send (`changeCity`, and `changeUnits` with only a city), so a published older version
-keeps working.
+phones. It came in renderer version 1.2.0. In `weather.home` it has a fallback, the line "Search
+by city name.", so an older app gets the same layout with that line in its place and searches by
+city. The mutations still accept the arguments older layouts send (`changeCity`, and
+`changeUnits` with only a city), so a published older version keeps working too.
 
 When the screen file changes in a registry that already has the screen (such as the Docker one),
 it arrives as a draft. Publish it in the studio to make the choice appear in the apps.
