@@ -377,6 +377,18 @@ not resolve it. `.github/CODEOWNERS` names who reviews each folder.
 If it shows data, let skeletons cover it: see
 [rendering.md](rendering.md#a-new-component-that-shows-data).
 
+### Adding or changing a prop
+
+- **A new prop** must be optional, with a default that looks right when it is left out. Record
+  the renderer version that first understands it in the component's `propsSince`, such as
+  `propsSince: { icon: '1.3.0' }`, and raise `RENDERER_VERSION`. A layout that sets the prop then
+  needs that renderer: older apps are served an older version, or asked to update.
+- **If an older app gets it anyway** (a stale cache, a bug), it draws the element without the
+  prop and reports `prop_ignored`, instead of dropping the element. The server still refuses an
+  unknown prop when a layout is saved, so a typo is caught.
+- **Changing what a prop means, or removing one,** is a new component, such as `ChartV2`. Keep
+  the old one until the oldest supported app no longer uses it.
+
 The studio checks and previews the new component as soon as the BFF and studio are rebuilt.
 
 ### Adding a module

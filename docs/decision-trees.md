@@ -44,7 +44,9 @@ flowchart TD
   A -->|Where a value comes from| B[Change the module's screen data.<br/>Deploy the BFF]
   A -->|How a component looks or works| C[Change ui-web and ui-native.<br/>Deploy the website, update the app]
   A -->|A new kind of component| D[Add it to the contract, ui-web and<br/>ui-native, and raise RENDERER_VERSION.<br/>Deploy and release, then publish]
+  A -->|A new prop on a component| P[Optional, with a default and propsSince.<br/>Raise RENDERER_VERSION.<br/>Deploy and release, then publish]
   D --> E[Older apps keep the newest<br/>version they can draw]
+  P --> E
 ```
 
 ## Which version of a screen does an app get?

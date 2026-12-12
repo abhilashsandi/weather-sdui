@@ -15,6 +15,13 @@ export interface ComponentDefinition<P extends z.ZodType = z.ZodType> {
   container?: true;
   /** The first renderer version that can draw it (semver). Leave out for 1.0.0. */
   since?: string;
+  /**
+   * Props added after the component itself, with the first renderer version that understands
+   * each, such as `{ icon: '1.3.0' }`. A layout that sets one needs that renderer: an older app
+   * is served an older version, or ignores the prop if it gets the layout anyway. A new prop
+   * must be optional, so leaving it out is safe.
+   */
+  propsSince?: Record<string, string>;
 }
 
 export const defineComponent = <P extends z.ZodType>(definition: ComponentDefinition<P>) => definition;

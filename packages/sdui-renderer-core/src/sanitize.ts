@@ -1,4 +1,4 @@
-import { ActionList, validateProps, VisibleCondition, type ActionList as Actions, type EnvelopeSpec } from '@weather-sdui/sdui-contract';
+import { ActionList, validatePropsForApp, VisibleCondition, type ActionList as Actions, type EnvelopeSpec } from '@weather-sdui/sdui-contract';
 
 type VisibleCondition = import('zod').infer<typeof VisibleCondition>;
 import type { TelemetryEvent } from './telemetry.js';
@@ -26,6 +26,7 @@ export interface SafeSpec {
  * json-render trusts its input, so check a screen first. Walks once from the root and keeps an
  * element only if this client has its type and its props are valid. Each element is used once
  * and nesting stops at MAX_DEPTH, so a loop cannot hang the page. Invalid actions are removed.
+ * A prop the app does not know is dropped and reported; the element is still drawn.
  */
 export function sanitizeSpec(spec: EnvelopeSpec, supports: (type: string) => boolean): SafeSpec {
   const kept = new Map<string, SafeElement>();
@@ -43,7 +44,9 @@ export function sanitizeSpec(spec: EnvelopeSpec, supports: (type: string) => boo
       issues.push({ type: 'node_unsupported', nodeId: id, message: element.type });
       return undefined;
     }
-    const props = validateProps(element.type, element.props);
+    // A prop this app does not know (from a newer layout) is dropped, not the whole element.
+    const props = validatePropsForApp(element.type, element.props);
+    if (props.ignored.length > 0) issues.push({ type: 'prop_ignored', nodeId: id, message: props.ignored.join(', ') });
     if (!props.success) {
       issues.push({ type: 'node_invalid', nodeId: id, message: props.error.issues.map((issue) => issue.message).join('; ') });
       return undefined;

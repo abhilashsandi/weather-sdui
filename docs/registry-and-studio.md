@@ -42,8 +42,9 @@ A version's registry record, as the admin API returns it (the layout itself is l
 - **`hash`** is `sha256:` and the SHA-256 of the layout without its `rev`, with object keys
   sorted: the same layout always has the same hash, whoever saved it.
 - **`minRenderer`** is the oldest renderer version that can draw the layout. The registry works
-  it out from the components it uses: each component in the contract records the renderer
-  version that first draws it (`since`), and `minRenderer` is the newest of those.
+  it out from the components it uses and the props it sets: each component in the contract
+  records the renderer version that first draws it (`since`), and a prop added later records
+  its own (`propsSince`). `minRenderer` is the newest of those.
 - **`previous`** is the version that was live when this one was first published: where a rollback
   goes.
 - **The layout is stored as a document,** exactly as the studio shows it, and checked against the

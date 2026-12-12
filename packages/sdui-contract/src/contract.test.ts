@@ -154,6 +154,26 @@ describe('renderer versions', () => {
     // The Choice came in 1.2.0.
     expect(minRendererFor({ elements: { ...withChart.elements, d: { type: 'Choice' } } })).toBe('1.2.0');
   });
+
+  it('counts a prop added after its component, and checks props leniently for apps', async () => {
+    const { minRendererFor, propSince } = await import('./renderer.js');
+    const { components } = await import('./components/index.js');
+    const { validateProps, validatePropsForApp } = await import('./catalog.js');
+    const button = components.Button as { propsSince?: Record<string, string> };
+    button.propsSince = { emphasis: '1.3.0' };
+    try {
+      expect(propSince('Button', 'emphasis')).toBe('1.3.0');
+      expect(propSince('Button', 'label')).toBe('1.0.0');
+      expect(minRendererFor({ elements: { a: { type: 'Button', props: { label: 'Go' } } } })).toBe('1.0.0');
+      expect(minRendererFor({ elements: { a: { type: 'Button', props: { label: 'Go', emphasis: 'secondary' } } } })).toBe('1.3.0');
+    } finally {
+      delete button.propsSince;
+    }
+    // The server refuses an unknown prop; an app drops it and keeps the element.
+    expect(validateProps('Button', { label: 'Go', icon: 'arrow' }).success).toBe(false);
+    expect(validatePropsForApp('Button', { label: 'Go', icon: 'arrow' })).toMatchObject({ success: true, data: { label: 'Go' }, ignored: ['icon'] });
+    expect(validatePropsForApp('Button', { label: 7, icon: 'arrow' })).toMatchObject({ success: false, ignored: ['icon'] });
+  });
 });
 
 describe('features', () => {

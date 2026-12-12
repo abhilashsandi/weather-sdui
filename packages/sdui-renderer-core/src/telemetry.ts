@@ -1,5 +1,6 @@
 export interface TelemetryEvent {
-  type: 'node_unsupported' | 'node_invalid' | 'node_dropped' | 'action_invalid' | 'action_failed';
+  /** prop_ignored: the element is drawn without a prop this app does not know. */
+  type: 'node_unsupported' | 'node_invalid' | 'node_dropped' | 'prop_ignored' | 'action_invalid' | 'action_failed';
   nodeId?: string;
   message?: string;
 }

@@ -47,6 +47,20 @@ export const catalog = defineCatalog(schema, {
 
 export const isComponentType = (type: string): type is ComponentType => Object.hasOwn(componentProps, type);
 
+/**
+ * How an app checks props it got from the server: like `validateProps`, but a prop this app
+ * does not know is dropped instead of failing the element, so a newer layout still draws on an
+ * older app. The server keeps checking strictly, so a typo is still caught when a layout is saved.
+ */
+export function validatePropsForApp(type: string, props: unknown): ReturnType<typeof validateProps> & { ignored: string[] } {
+  const strict = validateProps(type, props);
+  if (strict.success || !props || typeof props !== 'object') return { ...strict, ignored: [] };
+  const unknown = strict.error.issues.flatMap((issue) => (issue.code === 'unrecognized_keys' && issue.path.length === 0 ? issue.keys : []));
+  if (unknown.length === 0) return { ...strict, ignored: [] };
+  const known = Object.fromEntries(Object.entries(props).filter(([key]) => !unknown.includes(key)));
+  return { ...validateProps(type, known), ignored: unknown };
+}
+
 export function validateProps(type: string, props: unknown) {
   if (!isComponentType(type)) {
     return { success: false as const, error: new z.ZodError([{ code: 'custom', path: [], message: `unknown component "${type}"`, input: type }]) };

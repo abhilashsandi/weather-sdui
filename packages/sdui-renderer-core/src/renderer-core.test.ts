@@ -30,6 +30,18 @@ describe('sanitizeSpec', () => {
     expect(issues(safe)).toEqual(['node_unsupported:new', 'node_invalid:bad']);
   });
 
+  it('draws an element from a newer layout without the prop this app does not know, and says so', () => {
+    const spec: EnvelopeSpec = {
+      root: 'root',
+      elements: { root: stack(['go', 'bad']), go: { type: 'Button', props: { label: 'Go', icon: 'arrow' } }, bad: { type: 'Button', props: { label: 7, icon: 'x' } } },
+    };
+    const safe = sanitizeSpec(spec, all);
+    expect(safe.elements.go?.props).toEqual({ label: 'Go' });
+    expect(safe.elements.root?.children).toEqual(['go']);
+    // An unknown prop is forgiven; a known prop with a wrong value still drops the element.
+    expect(issues(safe)).toEqual(['prop_ignored:go', 'prop_ignored:bad', 'node_invalid:bad']);
+  });
+
   it('keeps a valid visibility condition and drops an element with an invalid one', () => {
     const shown = { $state: '/status', eq: 'ok' };
     const spec: EnvelopeSpec = { root: 'root', elements: { root: stack(['a', 'b']), a: text('a', { visible: shown }), b: text('b', { visible: { $and: [] } }) } };
