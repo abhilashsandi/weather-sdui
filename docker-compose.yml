@@ -30,7 +30,10 @@ services:
   # The weather backend the BFF calls: a stand-in for a domain service, with the wttr.in
   # partner adapter behind a REST API (contracts/openapi/weather-core.yaml).
   core:
-    build: .
+    build:
+      context: .
+      # A network that inspects HTTPS: its root certificate, so the build can download packages.
+      secrets: [extra_ca]
     image: weather-sdui
     command: node apps/core-stub/dist/server.js
     environment:
@@ -120,3 +123,8 @@ secrets:
   # for a key kept in another repo. The default is an empty file, which leaves AI edits off.
   gemini_api_key:
     file: ${GEMINI_API_KEY_FILE:-./docker/no-gemini-key}
+  # A PEM file of extra root certificates to trust, for a network that inspects HTTPS (a company
+  # proxy). The same NODE_EXTRA_CA_CERTS that Node on this computer reads, from the shell or .env.
+  # The default is an empty file: only the usual certificates are trusted.
+  extra_ca:
+    file: ${NODE_EXTRA_CA_CERTS:-./docker/no-extra-ca}

@@ -41,6 +41,33 @@ docker compose down                          # stop; layouts stay in the volume
 docker compose down -v                       # stop and delete the layouts; next start loads the starting ones
 ```
 
+### Behind a company proxy: `SELF_SIGNED_CERT_IN_CHAIN`
+
+A network that inspects HTTPS signs every site with its own root certificate. The image's Node
+does not know it, so the build stops at `npm install -g pnpm` with `SELF_SIGNED_CERT_IN_CHAIN`,
+and the backend could not reach wttr.in either. Trusting it on your computer
+(`NODE_EXTRA_CA_CERTS` in your shell) does not reach inside the image.
+
+Give the image the same file. If your shell already exports `NODE_EXTRA_CA_CERTS`, nothing more is
+needed; otherwise set it in `.env` as an absolute path:
+
+```
+NODE_EXTRA_CA_CERTS=/Users/you/ca-bundle.pem
+```
+
+Then build again: `docker compose --profile tools up -d --build`. Compose passes the file to the
+build as a secret (`extra_ca`). The Dockerfile adds it to the certificates Node trusts, and sets
+`NODE_EXTRA_CA_CERTS` in the image, so npm and pnpm can download packages and the containers can
+call out. Without the setting, an empty file is passed and only the usual certificates are
+trusted. A root certificate is public, so it is fine in your local image; it is not in the repo.
+
+On macOS, a file with the system's and your company's root certificates can be made with:
+
+```
+security find-certificate -a -p /Library/Keychains/System.keychain \
+  /System/Library/Keychains/SystemRootCertificates.keychain > "$HOME/ca-bundle.pem"
+```
+
 ## With the docker CLI only, without Compose
 
 Two scripts run the same containers with plain `docker` commands. Run them from the repository
@@ -56,7 +83,7 @@ the same scripts.
 ./scripts/docker-down.sh --reset  # also delete the layouts
 ```
 
-They read `GEMINI_API_KEY_FILE` and `ADMIN_TOKEN` from the environment, not from `.env`:
+They read `GEMINI_API_KEY_FILE`, `ADMIN_TOKEN` and `NODE_EXTRA_CA_CERTS` from the environment, not from `.env`:
 `GEMINI_API_KEY_FILE=../SDUI/gemini_key.txt ./scripts/docker-up.sh`. The key file defaults to
 `../SDUI/gemini_key.txt`; if it is not there, AI edits are off. Compose and the scripts use the
 same ports, so run one or the other.

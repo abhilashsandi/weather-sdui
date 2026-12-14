@@ -6,6 +6,7 @@
 #   GEMINI_API_KEY_FILE  file holding the Gemini key, relative to the repo (default ../SDUI/gemini_key.txt)
 #   ADMIN_TOKEN          shared by the BFF and the studio (default local-only-admin-token)
 #   SESSION_SECRET       signs the demo sign-in's tokens, 32+ characters (default local only)
+#   NODE_EXTRA_CA_CERTS  a PEM file of extra root certificates, for a network that inspects HTTPS
 #   --tools              also start the database UI on http://localhost:8001
 set -euo pipefail
 
@@ -20,7 +21,10 @@ case "$KEY_FILE" in /* | [A-Za-z]:*) ;; *) KEY_FILE="$ROOT/$KEY_FILE" ;; esac
 
 docker network inspect "$NET" >/dev/null 2>&1 || docker network create "$NET" >/dev/null
 docker volume inspect weather-sdui-dynamodb >/dev/null 2>&1 || docker volume create weather-sdui-dynamodb >/dev/null
-docker build -t weather-sdui "$ROOT"
+# A network that inspects HTTPS: its root certificate goes into the build as a secret.
+CA_ARGS=()
+if [ -n "${NODE_EXTRA_CA_CERTS:-}" ] && [ -f "$NODE_EXTRA_CA_CERTS" ]; then CA_ARGS=(--secret "id=extra_ca,src=$NODE_EXTRA_CA_CERTS"); fi
+DOCKER_BUILDKIT=1 docker build "${CA_ARGS[@]}" -t weather-sdui "$ROOT"
 
 # The database, its data in a volume.
 docker run -d --name wsdui-dynamodb --network "$NET" --user root -w /home/dynamodblocal \
