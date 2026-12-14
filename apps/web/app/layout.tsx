@@ -6,6 +6,7 @@ import './modules.css';
 import './globals.css';
 import { allowed, fetchMe, fetchPages } from '../src/bff';
 import { Header } from '../src/header';
+import { PersonaMenu } from '../src/persona-menu';
 
 /** Each page names itself first, so tabs, history and screen readers can tell pages apart. */
 export const metadata: Metadata = { title: { default: 'Weather SDUI', template: '%s · Weather SDUI' } };
@@ -16,7 +17,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <Header links={pages.filter((route) => allowed(route, me)).map(({ path, title }) => ({ path, title }))} persona={me.persona} personas={me.personas} />
+        <Header links={pages.filter((route) => allowed(route, me)).map(({ path, title }) => ({ path, title }))} account={<PersonaMenu persona={me.persona} personas={me.personas} />} />
         <main>{children}</main>
       </body>
     </html>

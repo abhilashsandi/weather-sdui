@@ -405,7 +405,7 @@ variables: { "id": "weather.home",
 <section class="band" id="personas">
 <div class="wrap">
 <h2>Personas: the same app, a different screen for each person</h2>
-<p class="col">"Signed in as" picks a persona: <b>Everyday</b> (everyone, by default) or <b>Expert</b>. It's a demo sign-in standing in for an identity provider: the BFF signs the choice into a token, and from then on decides on the server which layout, which parts and which pages the person gets. The app never says who the person is.</p>
+<p class="col">The account menu at the top right (an avatar and a name) picks a persona: <b>Everyday</b> (everyone, by default) or <b>Expert</b>. It's a demo sign-in standing in for an identity provider: the BFF signs the choice into a token, and from then on decides on the server which layout, which parts and which pages the person gets. The app never says who the person is.</p>
 <figure>
 <div class="fig">
 <svg viewBox="0 0 1000 300" role="img" aria-label="An Expert's app sends its signed token with the screen query. The BFF tries the expert variant of weather.home first, falling back to the default layout if the app can't draw it, merges the same data, removes parts marked requires that the persona lacks, swaps in fallbacks, and answers with variant expert. An Everyday person gets the default layout with the Station readings button removed.">
@@ -455,7 +455,7 @@ variables: { "id": "weather.home",
 <dt>graphql: me</dt><dd>Who is signed in, for menus only; screens are checked again</dd>
 </dl>
 <dl class="tree">
-<dt>Website</dt><dd>"Signed in as" in the header; the <code>auth</code> cookie is httpOnly and passed on with every screen query</dd>
+<dt>Website</dt><dd>The account menu in the header: a popover with a form button per persona, no JavaScript needed; the <code>auth</code> cookie is httpOnly and passed on with every screen query</dd>
 <dt>Phone app</dt><dd>Persona buttons; the token is kept in memory and sent as <code>Authorization: Bearer</code></dd>
 <dt>Studio</dt><dd>Variants listed as their own rows; the preview's <b>As</b> shows a layout as a persona</dd>
 </dl>
@@ -468,7 +468,7 @@ variables: { "id": "weather.home",
 <div class="v" id="xgot" style="margin-top:4px"></div>
 <p id="xnote" role="status"></p>
 <p class="col mute">A simplified example: in the real repo both layouts give the chart a text fallback, so every supported app gets its persona’s layout.</p>
-<p class="col" style="margin-top:16px">Try it: choose Expert at the top of the weather page, press Station readings, then choose Everyday again. Details: <a href="personas.md">docs/personas.md</a>.</p>
+<p class="col" style="margin-top:16px">Try it: open the account menu at the top right of the weather page, choose Expert, press Station readings, then choose Everyday again. Details: <a href="personas.md">docs/personas.md</a>.</p>
 </div>
 </section>
 <section class="band" id="pages">
@@ -707,7 +707,7 @@ const Fl={'Open a page':[
 [2,1,'The screen comes back with a notice','The layout has a warning that shows when the data’s status is not ok. No GraphQL error, no crash.','"status": "unavailable"'],
 [1,0,'The notice replaces the skeletons','The old numbers stayed hidden during the wait, so nobody mistook them for new ones. The buttons stay, so the person can try again.','Weather is unavailable right now']],
 'Sign in as Expert':[
-[0,1,'Someone chooses Expert','“Signed in as” on the website, or the persona buttons in the phone app. This stands in for the identity provider’s sign-in.','POST /auth/sign-in\n{ "persona": "expert" }'],
+[0,1,'Someone chooses Expert','The account menu on the website, or the persona buttons in the phone app. This stands in for the identity provider’s sign-in.','POST /auth/sign-in\n{ "persona": "expert" }'],
 [1,2,'The BFF signs a token','It checks the persona exists and signs who it is with SESSION_SECRET. Change one letter and the signature no longer matches.','{ "persona": "expert",\n  "entitlements": ["weather.station"],\n  "token": "eyJzaWQi…" }','The website keeps it in an httpOnly cookie; the phone app sends it as Authorization: Bearer.'],
 [1,2,'The app asks for the same screen','The page still asks for weather.home. The app never says it is an expert: the token does.','screen(id: "weather.home", …)\nCookie: auth=eyJzaWQi…'],
 [2,3,'The BFF picks the Expert layout','It tries the persona’s variant first, weather.home~expert. If the app can draw no version of it, the default layout is used instead.','weather.home~expert → version 1\n(else weather.home)'],

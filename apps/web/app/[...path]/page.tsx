@@ -52,7 +52,7 @@ export default async function Page({ params, searchParams }: Props) {
 const NeedsPersona = ({ title }: { title: string }) => (
   <div className="ui-alert ui-alert-warning" role="alert">
     <p className="ui-alert-title">{title} needs another persona</p>
-    <p>Choose Expert in &ldquo;Signed in as&rdquo; at the top of the page to open it.</p>
+    <p>Choose Expert in the account menu at the top of the page to open it.</p>
   </div>
 );
 

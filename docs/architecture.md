@@ -234,7 +234,8 @@ apps/bff/src/
 | `src/module-page.tsx` | Draws the screen, runs its actions (navigate, toast, GraphQL mutations), shows the module's widgets |
 | `src/bff.ts` | Asks the BFF for a screen, who is signed in, and the pages list, on the server |
 | `src/web-vitals.tsx` | Sends each Core Web Vital of a visit, with the screen id and version |
-| `src/header.tsx` | The fixed header; its menu links are the pages this person may open, from the BFF |
+| `src/header.tsx` | The fixed header, in two rows: the wordmark and the account menu, then a tab for each page this person may open (from the BFF), scrolling sideways when they do not fit |
+| `src/persona-menu.tsx` | The account menu: avatar and persona, opening a popover with a form button per persona. No JavaScript |
 | `src/modules.ts` | The list of modules this site shows: the only place a module is named |
 | `next.config.ts` | Next.js settings for the workspace |
 

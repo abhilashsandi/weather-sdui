@@ -29,7 +29,9 @@ test('a page made in the studio reaches the menus and its own address only when 
   // Still a draft: the website has no such page yet.
   const site = await page.context().newPage();
   await site.goto('/weather');
-  await site.getByLabel('Signed in as').selectOption('expert');
+  await site.getByRole('button', { name: /^Signed in as/ }).click();
+  await site.locator('#persona-menu').getByRole('button', { name: /^Expert/ }).click();
+  await expect(site.getByRole('button', { name: 'Signed in as Expert' })).toBeVisible();
   await expect(site.getByRole('navigation').getByRole('link', { name: 'Readings', exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Publish v1' }).click();
@@ -41,7 +43,8 @@ test('a page made in the studio reaches the menus and its own address only when 
   await expect(site).toHaveTitle(/^Readings/);
   await expect(site.getByText('Feels like')).toBeVisible();
   // A guest gets neither the menu entry nor the page.
-  await site.getByLabel('Signed in as').selectOption('everyday');
+  await site.getByRole('button', { name: /^Signed in as/ }).click();
+  await site.locator('#persona-menu').getByRole('button', { name: /^Everyday/ }).click();
   await expect(site.getByText('needs another persona')).toBeVisible();
   await expect(site.getByRole('navigation').getByRole('link', { name: 'Readings', exact: true })).toHaveCount(0);
 

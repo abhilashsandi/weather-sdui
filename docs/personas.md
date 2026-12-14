@@ -75,9 +75,11 @@ App ── POST /auth/sign-in { "persona": "expert" } ──▶ BFF
 App ◀── { persona, label, entitlements, personas, token } + Set-Cookie: auth=<token>
 ```
 
-- **Website:** "Signed in as" in the header. The browser posts to the website's own
-  `/api/auth/sign-in`, which passes it to the BFF and hands back the `auth` cookie (httpOnly, so
-  page scripts never see the token). The website sends the cookie on with every screen query, both
+- **Website:** the account menu at the top right: an avatar and the persona's name. It opens a
+  small list of the personas (a native popover), and each is a button in a plain form that posts
+  to the website's own `/api/auth/sign-in`. That route passes it to the BFF as JSON, sets the
+  `auth` cookie (httpOnly, so page scripts never see the token) and sends the browser back to the
+  page it was on. It needs no JavaScript, and takes a form post only from the site's own pages. The website sends the cookie on with every screen query, both
   from the server for the first page and from the browser for buttons.
 - **Phone app:** the persona buttons under the title. The app posts to the BFF itself and keeps
   the token in memory, sending `Authorization: Bearer <token>`. Closing the app signs out.
@@ -144,9 +146,9 @@ opens previewed as its own persona.
 
 ## Try it
 
-1. Open http://localhost:3200/weather. "Signed in as" says Everyday; the call log under the page
+1. Open http://localhost:3200/weather. The account menu at the top right says Everyday; the call log under the page
    says "the default layout". There is no Station readings button and no menu link.
-2. Choose **Expert**. The chart moves to the top, "Right now" becomes "All readings now", the log
+2. Open the account menu and choose **Expert**. The chart moves to the top, "Right now" becomes "All readings now", the log
    says "the expert variant", and Station readings appears as a button and in the menu.
 3. Press **Station readings**: every reading, in both units.
 4. Choose **Everyday** again: the page says it needs another persona.
