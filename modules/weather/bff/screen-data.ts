@@ -1,6 +1,6 @@
 import type { ScreenData } from '@weather-sdui/sdui-contract';
 import { GraphQLError } from 'graphql';
-import { enabledFeatures, FEATURES, featureFor, type WeatherFeature } from '../features/index.js';
+import { FEATURES, featureFor, offeredFor, type WeatherFeature } from '../features/index.js';
 import { Units } from './input.js';
 import type { WeatherReport, WeatherSource } from './source.js';
 import type { ReadingsState, ReportState, WeatherHomeState } from './state.js';
@@ -61,10 +61,14 @@ const UNAVAILABLE = { title: 'Weather is unavailable right now', message: 'The w
 const fields = () => Object.fromEntries(FEATURES.map((feature) => [feature.manifest.input.param, ''])) as Record<string, string>;
 
 /** The choices on offer, for the screen's Choice. */
-const search = (feature: WeatherFeature): WeatherHomeState['search'] => {
-  const offered = enabledFeatures();
-  return { by: feature.manifest.choice.value, many: offered.length > 1, options: offered.map((item) => item.manifest.choice) };
-};
+const search = (feature: WeatherFeature, offered: readonly WeatherFeature[]): WeatherHomeState['search'] => ({
+  by: feature.manifest.choice.value,
+  many: offered.length > 1,
+  options: offered.map((item) => item.manifest.choice),
+});
+
+/** What the screens say when every way to search is turned off. */
+const OFF = { title: 'Searching is turned off', message: 'No way to look up the weather is on right now. Try again later.' };
 
 /** A link to a page of this module for the same place and units, such as `/weather/station?by=city&city=Austin&units=F`. */
 const linkTo = (path: string, params: Record<string, string>) => `${path}?${new URLSearchParams(params).toString()}`;
@@ -79,7 +83,8 @@ const linkTo = (path: string, params: Record<string, string>) => `${path}?${new 
  */
 export async function inspectWeather(params: Record<string, string>, ctx: Parameters<ScreenData>[1]): Promise<unknown> {
   const { source } = ctx.modules.weather as WeatherContext;
-  const feature = featureFor(params);
+  // The studio may look at a search that is turned off.
+  const feature = featureFor(params, FEATURES)!;
   const asked = params[feature.manifest.input.param] ?? feature.defaultValue;
   const parsed = feature.input.safeParse(asked);
   if (!parsed.success) return { problem: parsed.error.issues[0]?.message ?? 'Check what you typed.' };
@@ -89,9 +94,12 @@ export async function inspectWeather(params: Record<string, string>, ctx: Parame
 
 async function lookUp(params: Record<string, string>, ctx: Parameters<ScreenData>[1]) {
   const { source, fresh } = ctx.modules.weather as WeatherContext;
-  const feature = featureFor(params);
-  const { param } = feature.manifest.input;
   const units = Units.catch('F').parse(params.units);
+  // The features the flags turn on for this request; a choice that is off is not offered.
+  const offered = await offeredFor(ctx);
+  const feature = featureFor(params, offered);
+  if (!feature) return { off: true as const, units, out: { units } };
+  const { param } = feature.manifest.input;
   const asked = params[param] ?? feature.defaultValue;
   const parsed = feature.input.safeParse(asked);
   const value = parsed.success ? parsed.data : asked.slice(0, 60);
@@ -99,7 +107,7 @@ async function lookUp(params: Record<string, string>, ctx: Parameters<ScreenData
   const out = { by, [param]: value, units };
   if (!parsed.success) {
     const message = parsed.error.issues[0]?.message ?? 'Check what you typed.';
-    return { feature, param, value, by, units, out, failed: { status: 'invalid' as const, notice: { title: feature.notices.invalid, message } } };
+    return { feature, offered, param, value, by, units, out, failed: { status: 'invalid' as const, notice: { title: feature.notices.invalid, message } } };
   }
   const result = await source.get(feature.place(value), { fresh: fresh ?? false });
   if (!result.ok) {
@@ -109,9 +117,9 @@ async function lookUp(params: Record<string, string>, ctx: Parameters<ScreenData
         : result.reason === 'not_found'
           ? feature.notices.notFound
           : UNAVAILABLE;
-    return { feature, param, value, by, units, out, failed: { status: result.reason, notice } };
+    return { feature, offered, param, value, by, units, out, failed: { status: result.reason, notice } };
   }
-  return { feature, param, value, by, units, out, report: result.report };
+  return { feature, offered, param, value, by, units, out, report: result.report };
 }
 
 /**
@@ -120,9 +128,15 @@ async function lookUp(params: Record<string, string>, ctx: Parameters<ScreenData
  * Only the chosen feature's rule, backend question and wording are used.
  */
 export const weatherHome: ScreenData = async (params, ctx) => {
-  const { feature, param, value, by, units, out, failed, report } = await lookUp(params, ctx);
+  const found = await lookUp(params, ctx);
+  if ('off' in found) {
+    const query = { ...fields(), by: '', units: found.units };
+    const state = { status: 'unavailable', notice: OFF, search: { by: '', many: false, options: [] }, form: fields(), query, links: { station: linkTo('/weather/station', found.out) } };
+    return { params: found.out, state, maxAgeSec: 0 };
+  }
+  const { feature, offered, param, value, by, units, out, failed, report } = found;
   const state = {
-    search: search(feature),
+    search: search(feature, offered),
     form: { ...fields(), [param]: value },
     query: { ...fields(), [param]: value, by, units },
     links: { station: linkTo('/weather/station', out) },
@@ -166,7 +180,9 @@ export const weatherStation: ScreenData = async (params, ctx) => {
   if (!ctx.session.entitlements.includes('weather.station')) {
     throw new GraphQLError('This page needs the Expert persona.', { extensions: { code: 'FORBIDDEN' } });
   }
-  const { feature, value, units, out, failed, report } = await lookUp(params, ctx);
+  const found = await lookUp(params, ctx);
+  if ('off' in found) return { params: found.out, state: { status: 'unavailable', notice: OFF, links: { home: linkTo('/weather', found.out) } }, maxAgeSec: 0 };
+  const { feature, value, units, out, failed, report } = found;
   const links = { home: linkTo('/weather', out) };
   if (failed) return { params: out, state: { ...failed, links }, maxAgeSec: 0 };
   // Readings are per person's permission, so they are not kept by shared caches.

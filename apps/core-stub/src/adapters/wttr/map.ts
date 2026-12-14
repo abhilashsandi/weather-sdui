@@ -18,7 +18,9 @@ const defined = <T extends Record<string, unknown>>(value: T) =>
 
 /** The city's id: what was asked for, in lower case with hyphens, such as "new-york". */
 export const cityId = (city: string) =>
-  city.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+  /^-?[\d.]+,-?[\d.]+$/.test(city.trim())
+    ? city.trim() // A latitude and longitude, such as "32.78,-96.8", stays as it is.
+    : city.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 
 type Hour = WttrReply['weather'][number]['hourly'][number];
 

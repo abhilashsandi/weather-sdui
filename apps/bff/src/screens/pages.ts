@@ -15,6 +15,17 @@ export interface AppPage {
   hidden: boolean;
   /** For a studio page: the screen whose loader fills it. */
   dataFrom?: string;
+  /** A feature flag that shows or hides the page, and the answer when it is not set. Module pages only. */
+  flag?: { key: string; default: boolean };
+}
+
+/**
+ * The pages this request may see: a page whose flag is off (for this person, now) is left out,
+ * as if it were not there. Without a flag function, each page's default decides.
+ */
+export async function shownPages(pages: readonly AppPage[], flag?: (key: string, fallback: boolean) => Promise<boolean>): Promise<AppPage[]> {
+  const shown = await Promise.all(pages.map((page) => (!page.flag ? true : flag ? flag(page.flag.key, page.flag.default) : page.flag.default)));
+  return pages.filter((_, index) => shown[index]);
 }
 
 /** What the module pages are: every loader a module has, with the route that shows it, if any. */
@@ -26,6 +37,7 @@ export function modulePages(modules: readonly BffModule[]): AppPage[] {
       screenId: route.screen,
       module: module.manifest.id,
       ...(route.requires && { requires: route.requires }),
+      ...(route.flag && { flag: route.flag }),
       source: 'module' as const,
       hidden: false,
     })),

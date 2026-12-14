@@ -61,11 +61,19 @@
         },
         "zip": {
           "type": "string"
+        },
+        "airport": {
+          "type": "string"
+        },
+        "coords": {
+          "type": "string"
         }
       },
       "required": [
         "city",
-        "zip"
+        "zip",
+        "airport",
+        "coords"
       ],
       "additionalProperties": false
     },
@@ -76,6 +84,12 @@
           "type": "string"
         },
         "zip": {
+          "type": "string"
+        },
+        "airport": {
+          "type": "string"
+        },
+        "coords": {
           "type": "string"
         },
         "by": {
@@ -92,6 +106,8 @@
       "required": [
         "city",
         "zip",
+        "airport",
+        "coords",
         "by",
         "units"
       ],

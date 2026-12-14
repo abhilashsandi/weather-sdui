@@ -3,7 +3,7 @@ import type { FeatureManifest } from '@weather-sdui/sdui-contract';
 import type { z } from 'zod';
 
 /** Where to get weather for: what the weather backend accepts. */
-export type Place = { city: string } | { zip: string };
+export type Place = { city: string } | { zip: string } | { airport: string } | { lat: number; lon: number };
 
 /**
  * One way to look up the weather. Everything that differs between features lives here and in

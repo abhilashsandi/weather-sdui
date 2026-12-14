@@ -19,6 +19,9 @@ catalog:
   ajv: 8.20.0
   "@json-render/core": 0.23.2
   "@nx/eslint-plugin": 24.1.1
+  "@openfeature/core": 1.12.0
+  "@openfeature/ofrep-provider": 0.2.5
+  "@openfeature/server-sdk": 1.23.0
   "@json-render/react": 0.23.2
   "@json-render/react-native": 0.23.2
   "@playwright/test": 1.65.2

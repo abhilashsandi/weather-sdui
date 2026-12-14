@@ -1,5 +1,27 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`screen files > weather.about.json: which supported renderer versions draw it 1`] = `
+{
+  "drawable": [
+    "1.0.0",
+    "1.1.0",
+    "1.2.0",
+  ],
+  "name": "weather.about.json",
+}
+`;
+
+exports[`screen files > weather.alerts.json: which supported renderer versions draw it 1`] = `
+{
+  "drawable": [
+    "1.0.0",
+    "1.1.0",
+    "1.2.0",
+  ],
+  "name": "weather.alerts.json",
+}
+`;
+
 exports[`screen files > weather.home.json: which supported renderer versions draw it 1`] = `
 {
   "drawable": [
@@ -19,6 +41,17 @@ exports[`screen files > weather.home~expert.json: which supported renderer versi
     "1.2.0",
   ],
   "name": "weather.home~expert.json",
+}
+`;
+
+exports[`screen files > weather.outlook.json: which supported renderer versions draw it 1`] = `
+{
+  "drawable": [
+    "1.0.0",
+    "1.1.0",
+    "1.2.0",
+  ],
+  "name": "weather.outlook.json",
 }
 `;
 

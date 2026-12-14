@@ -18,4 +18,6 @@ COPY . .
 RUN pnpm --filter '!@weather-sdui/mobile' --filter '!@weather-sdui/ui-native' install --frozen-lockfile \
   && pnpm exec nx run-many -t build --skip-nx-cache --exclude=@weather-sdui/mobile,@weather-sdui/ui-native
 ENV NODE_ENV=production
+# Where the flag service keeps its flags: a volume in docker-compose.yml, writable by the node user.
+RUN mkdir -p /data && chown node:node /data
 USER node

@@ -49,7 +49,7 @@ describe('page generator', () => {
     const manifest = JSON.parse(writes['modules/weather/module.json']!);
     expect(manifest.routes.at(-1)).toEqual({ path: '/weather/rain-alerts', title: 'Rain alerts', screen: 'weather.rain-alerts', widgets: [] });
     // Short lists stay on one line, as the file had them.
-    expect(writes['modules/weather/module.json']).toContain('"features": ["by-city", "by-zip"]');
+    expect(writes['modules/weather/module.json']).toMatch(/"features": \["by-city", "by-zip"[^\n]*\]/);
     expect(writes['modules/weather/bff/index.ts']).toContain("import { rainAlertsPage } from './pages/rain-alerts.js';");
     expect(writes['modules/weather/bff/index.ts']).toMatch(/screens: \{ 'weather\.home': weatherHome, .*'weather\.rain-alerts': rainAlertsPage \}/);
     expect(writes['modules/weather/bff/schemas.ts']).toContain("'schemas/weather.rain-alerts.state.schema.json'");
@@ -58,26 +58,26 @@ describe('page generator', () => {
   });
 
   it('checks the permission in the loader when the page needs one', () => {
-    const { writes } = plan(read, { module: 'weather', name: 'alerts', title: 'Weather alerts', requires: 'weather.station' });
+    const { writes } = plan(read, { module: 'weather', name: 'storms', title: 'Weather alerts', requires: 'weather.station' });
     expect(JSON.parse(writes['modules/weather/module.json']!).routes.at(-1)).toMatchObject({ title: 'Weather alerts', requires: 'weather.station' });
-    expect(writes['modules/weather/bff/pages/alerts.ts']).toContain("ctx.session.entitlements.includes('weather.station')");
-    expect(writes['modules/weather/bff/pages/alerts.test.ts']).toContain('refuses people without weather.station');
+    expect(writes['modules/weather/bff/pages/storms.ts']).toContain("ctx.session.entitlements.includes('weather.station')");
+    expect(writes['modules/weather/bff/pages/storms.test.ts']).toContain('refuses people without weather.station');
   });
 
   it('with --static, adds only the route and a layout, served by the contract\'s noData loader', () => {
-    const { writes, notes } = plan(read, { module: 'weather', name: 'about', static: true });
-    expect(Object.keys(writes).sort()).toEqual(['modules/weather/bff/index.ts', 'modules/weather/module.json', 'modules/weather/screens/weather.about.json']);
+    const { writes, notes } = plan(read, { module: 'weather', name: 'help', static: true });
+    expect(Object.keys(writes).sort()).toEqual(['modules/weather/bff/index.ts', 'modules/weather/module.json', 'modules/weather/screens/weather.help.json']);
     expect(notes).toEqual([]);
     const index = writes['modules/weather/bff/index.ts']!;
     // noData joins the existing import from the contract, rather than a second import.
     expect(index).toMatch(/import \{ [^}]*\bnoData \} from '@weather-sdui\/sdui-contract';/);
     expect(index.match(/from '@weather-sdui\/sdui-contract'/g)).toHaveLength(1);
-    expect(index).toContain("'weather.about': noData");
-    const layout = JSON.parse(writes['modules/weather/screens/weather.about.json']!);
+    expect(index).toContain("'weather.help': noData");
+    const layout = JSON.parse(writes['modules/weather/screens/weather.help.json']!);
     expect(layout.spec.state).toBeUndefined();
     expect(JSON.stringify(layout)).not.toContain('$state');
     // A permission goes on the route; the BFF checks it for every page, so a static page needs no loader for it.
-    const closed = plan(read, { module: 'weather', name: 'about', static: true, requires: 'weather.station' });
+    const closed = plan(read, { module: 'weather', name: 'help', static: true, requires: 'weather.station' });
     expect(JSON.parse(closed.writes['modules/weather/module.json']!).routes.at(-1)).toMatchObject({ requires: 'weather.station' });
     expect(closed.notes).toEqual([]);
   });
@@ -98,9 +98,9 @@ describe('page generator', () => {
     expect(await complete({}, ['weather'], ui)).toMatchObject({ module: 'weather', name: 'today', data: 'static' });
     expect(asked).toHaveLength(2);
     const none = scripted({});
-    expect(await complete({ module: 'weather', name: 'alerts', endpoint: '/v2/alerts' }, ['news', 'weather'], none.ui)).toMatchObject({ data: 'endpoint', endpoint: '/v2/alerts' });
-    expect(await complete({ module: 'weather', name: 'alerts', source: true }, ['weather'], none.ui)).toMatchObject({ data: 'source' });
-    expect(await complete({ module: 'weather', name: 'alerts', static: true }, ['weather'], none.ui)).toMatchObject({ data: 'static' });
+    expect(await complete({ module: 'weather', name: 'storms', endpoint: '/v2/storms' }, ['news', 'weather'], none.ui)).toMatchObject({ data: 'endpoint', endpoint: '/v2/storms' });
+    expect(await complete({ module: 'weather', name: 'storms', source: true }, ['weather'], none.ui)).toMatchObject({ data: 'source' });
+    expect(await complete({ module: 'weather', name: 'storms', static: true }, ['weather'], none.ui)).toMatchObject({ data: 'static' });
     expect(none.asked).toEqual([]);
   });
 
@@ -111,54 +111,54 @@ describe('page generator', () => {
   });
 
   it('without a terminal, says what to pass instead of asking, and uses placeholder data', async () => {
-    await expect(complete({ name: 'alerts' }, ['news', 'weather'])).rejects.toThrow('Say which module with --module. Modules: news, weather.');
+    await expect(complete({ name: 'storms' }, ['news', 'weather'])).rejects.toThrow('Say which module with --module. Modules: news, weather.');
     await expect(complete({ module: 'weather' }, ['weather'])).rejects.toThrow(/Give the page a name/);
-    expect(await complete({ module: 'weather', name: 'alerts' }, ['weather'])).toMatchObject({ data: 'own' });
-    expect(await complete({ module: 'weather', name: 'alerts', data: 'endpoint' }, ['weather'])).toMatchObject({ endpoint: '/v1/alerts' });
+    expect(await complete({ module: 'weather', name: 'storms' }, ['weather'])).toMatchObject({ data: 'own' });
+    expect(await complete({ module: 'weather', name: 'storms', data: 'endpoint' }, ['weather'])).toMatchObject({ endpoint: '/v1/storms' });
     await expect(complete({}, [])).rejects.toThrow(/no modules/);
   });
 
   it('with --source, writes a loader that reads the module\'s source, and a test with a stand-in source', () => {
-    const { writes } = plan(read, { module: 'weather', name: 'outlook', data: 'source' });
-    const loader = writes['modules/weather/bff/pages/outlook.ts']!;
+    const { writes } = plan(read, { module: 'weather', name: 'sunshine', data: 'source' });
+    const loader = writes['modules/weather/bff/pages/sunshine.ts']!;
     expect(loader).toContain("import type { WeatherContext } from '../screen-data.js';");
     expect(loader).toContain("const { source } = ctx.modules['weather'] as WeatherContext;");
     expect(loader).toContain("z.enum(['ok', 'unavailable'])");
-    expect(writes['modules/weather/bff/pages/outlook.test.ts']).toContain("{ 'weather': { source: { get: async () => answer } } }");
+    expect(writes['modules/weather/bff/pages/sunshine.test.ts']).toContain("{ 'weather': { source: { get: async () => answer } } }");
     expect(Object.keys(writes)).not.toContain('modules/weather/bff/source.ts');
   });
 
   it('with --endpoint, adds the path and answer to the contract, the type to the client, a source method, a backend stub and a loader', () => {
-    const { writes, notes } = plan(read, { module: 'weather', name: 'alerts', endpoint: '/v1/alerts' });
+    const { writes, notes } = plan(read, { module: 'weather', name: 'storms', endpoint: '/v1/storms' });
     expect(Object.keys(writes).sort()).toEqual([
       'apps/core-stub/src/app.ts',
       'contracts/openapi/weather-core.yaml',
       'modules/weather/bff/index.ts',
-      'modules/weather/bff/pages/alerts.test.ts',
-      'modules/weather/bff/pages/alerts.ts',
+      'modules/weather/bff/pages/storms.test.ts',
+      'modules/weather/bff/pages/storms.ts',
       'modules/weather/bff/schemas.ts',
       'modules/weather/bff/source.ts',
       'modules/weather/module.json',
-      'modules/weather/screens/weather.alerts.json',
+      'modules/weather/screens/weather.storms.json',
       'packages/api-clients/src/weather-core.ts',
     ]);
     const contract = writes['contracts/openapi/weather-core.yaml']!;
-    expect(contract).toMatch(/\n {2}\/v1\/alerts:\n {4}get:\n {6}operationId: getAlerts/);
-    expect(contract).toContain('$ref: "#/components/schemas/AlertsAnswer"');
-    expect(contract).toMatch(/\n {2}schemas:\n {4}AlertsAnswer:/);
+    expect(contract).toMatch(/\n {2}\/v1\/storms:\n {4}get:\n {6}operationId: getStorms/);
+    expect(contract).toContain('$ref: "#/components/schemas/StormsAnswer"');
+    expect(contract).toMatch(/\n {2}schemas:\n {4}StormsAnswer:/);
     // The path goes before components, after the existing paths.
-    expect(contract.indexOf('/v1/alerts:')).toBeGreaterThan(contract.indexOf('/v1/weather:'));
-    expect(contract.indexOf('/v1/alerts:')).toBeLessThan(contract.indexOf('\ncomponents:'));
-    expect(writes['packages/api-clients/src/weather-core.ts']).toContain("export type AlertsAnswer = components['schemas']['AlertsAnswer'];");
+    expect(contract.indexOf('/v1/storms:')).toBeGreaterThan(contract.indexOf('/v1/weather:'));
+    expect(contract.indexOf('/v1/storms:')).toBeLessThan(contract.indexOf('\ncomponents:'));
+    expect(writes['packages/api-clients/src/weather-core.ts']).toContain("export type StormsAnswer = components['schemas']['StormsAnswer'];");
     const source = writes['modules/weather/bff/source.ts']!;
-    expect(source).toContain('type AlertsAnswer } from \'@weather-sdui/api-clients\';');
+    expect(source).toContain('type StormsAnswer } from \'@weather-sdui/api-clients\';');
     expect(source).toContain('export type Answer<T> =');
-    expect(source).toContain('alerts?(query?: { city?: string }): Promise<Answer<AlertsAnswer>>;');
-    expect(source).toContain("await client.GET('/v1/alerts', { params: { query }, signal: AbortSignal.timeout(timeoutMs) })");
-    expect(writes['apps/core-stub/src/app.ts']).toContain("app.get('/v1/alerts', (c) => {");
-    expect(writes['apps/core-stub/src/app.ts']).toMatch(/import type \{ [^}]*AlertsAnswer \} from '@weather-sdui\/api-clients';/);
-    expect(writes['modules/weather/bff/pages/alerts.ts']).toContain('await source.alerts?.(params.city ? { city: params.city } : {})');
-    expect(writes['modules/weather/bff/pages/alerts.test.ts']).toContain("expect(asked[0]).toBe('http://backend.test/v1/alerts?city=Austin');");
+    expect(source).toContain('storms?(query?: { city?: string }): Promise<Answer<StormsAnswer>>;');
+    expect(source).toContain("await client.GET('/v1/storms', { params: { query }, signal: AbortSignal.timeout(timeoutMs) })");
+    expect(writes['apps/core-stub/src/app.ts']).toContain("app.get('/v1/storms', (c) => {");
+    expect(writes['apps/core-stub/src/app.ts']).toMatch(/import type \{ [^}]*StormsAnswer \} from '@weather-sdui\/api-clients';/);
+    expect(writes['modules/weather/bff/pages/storms.ts']).toContain('await source.storms?.(params.city ? { city: params.city } : {})');
+    expect(writes['modules/weather/bff/pages/storms.test.ts']).toContain("expect(asked[0]).toBe('http://backend.test/v1/storms?city=Austin');");
     expect(notes.join()).toMatch(/real backend must answer it/);
   });
 

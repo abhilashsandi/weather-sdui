@@ -7,8 +7,8 @@
     "state": {
       "status": "loading",
       "search": { "by": "city", "many": false, "options": [] },
-      "form": { "city": "", "zip": "" },
-      "query": { "by": "city", "city": "", "zip": "", "units": "F" },
+      "form": { "city": "", "zip": "", "airport": "", "coords": "" },
+      "query": { "by": "city", "city": "", "zip": "", "airport": "", "coords": "", "units": "F" },
       "notice": { "title": "", "message": "" },
       "links": { "station": "/weather/station" }
     },
@@ -37,7 +37,7 @@
       "controls": {
         "type": "Stack",
         "props": { "direction": "horizontal", "gap": "sm", "align": "end" },
-        "children": ["city", "zip", "show", "to-celsius", "to-fahrenheit", "refresh", "station-link"]
+        "children": ["city", "zip", "airport", "coords", "show", "to-celsius", "to-fahrenheit", "refresh", "station-link"]
       },
       "city": {
         "type": "TextField",
@@ -48,7 +48,7 @@
             "action": "callMutation",
             "params": {
               "name": "findWeather",
-              "variables": { "by": { "$state": "/search/by" }, "city": { "$state": "/form/city" }, "zip": { "$state": "/form/zip" }, "units": { "$state": "/query/units" } }
+              "variables": { "by": { "$state": "/search/by" }, "city": { "$state": "/form/city" }, "zip": { "$state": "/form/zip" }, "airport": { "$state": "/form/airport" }, "coords": { "$state": "/form/coords" }, "units": { "$state": "/query/units" } }
             }
           }
         }
@@ -62,7 +62,35 @@
             "action": "callMutation",
             "params": {
               "name": "findWeather",
-              "variables": { "by": { "$state": "/search/by" }, "city": { "$state": "/form/city" }, "zip": { "$state": "/form/zip" }, "units": { "$state": "/query/units" } }
+              "variables": { "by": { "$state": "/search/by" }, "city": { "$state": "/form/city" }, "zip": { "$state": "/form/zip" }, "airport": { "$state": "/form/airport" }, "coords": { "$state": "/form/coords" }, "units": { "$state": "/query/units" } }
+            }
+          }
+        }
+      },
+      "airport": {
+        "type": "TextField",
+        "props": { "label": "Airport code", "value": { "$bindState": "/form/airport" }, "placeholder": "DFW", "maxLength": 3 },
+        "visible": { "$state": "/search/by", "eq": "airport" },
+        "on": {
+          "submit": {
+            "action": "callMutation",
+            "params": {
+              "name": "findWeather",
+              "variables": { "by": { "$state": "/search/by" }, "city": { "$state": "/form/city" }, "zip": { "$state": "/form/zip" }, "airport": { "$state": "/form/airport" }, "coords": { "$state": "/form/coords" }, "units": { "$state": "/query/units" } }
+            }
+          }
+        }
+      },
+      "coords": {
+        "type": "TextField",
+        "props": { "label": "Latitude, longitude", "value": { "$bindState": "/form/coords" }, "placeholder": "32.78, -96.80", "maxLength": 40 },
+        "visible": { "$state": "/search/by", "eq": "coords" },
+        "on": {
+          "submit": {
+            "action": "callMutation",
+            "params": {
+              "name": "findWeather",
+              "variables": { "by": { "$state": "/search/by" }, "city": { "$state": "/form/city" }, "zip": { "$state": "/form/zip" }, "airport": { "$state": "/form/airport" }, "coords": { "$state": "/form/coords" }, "units": { "$state": "/query/units" } }
             }
           }
         }
@@ -75,7 +103,7 @@
             "action": "callMutation",
             "params": {
               "name": "findWeather",
-              "variables": { "by": { "$state": "/search/by" }, "city": { "$state": "/form/city" }, "zip": { "$state": "/form/zip" }, "units": { "$state": "/query/units" } }
+              "variables": { "by": { "$state": "/search/by" }, "city": { "$state": "/form/city" }, "zip": { "$state": "/form/zip" }, "airport": { "$state": "/form/airport" }, "coords": { "$state": "/form/coords" }, "units": { "$state": "/query/units" } }
             }
           }
         }
@@ -87,7 +115,7 @@
         "on": {
           "press": {
             "action": "callMutation",
-            "params": { "name": "changeUnits", "variables": { "by": { "$state": "/query/by" }, "city": { "$state": "/query/city" }, "zip": { "$state": "/query/zip" }, "units": "C" } }
+            "params": { "name": "changeUnits", "variables": { "by": { "$state": "/query/by" }, "city": { "$state": "/query/city" }, "zip": { "$state": "/query/zip" }, "airport": { "$state": "/query/airport" }, "coords": { "$state": "/query/coords" }, "units": "C" } }
           }
         }
       },
@@ -98,7 +126,7 @@
         "on": {
           "press": {
             "action": "callMutation",
-            "params": { "name": "changeUnits", "variables": { "by": { "$state": "/query/by" }, "city": { "$state": "/query/city" }, "zip": { "$state": "/query/zip" }, "units": "F" } }
+            "params": { "name": "changeUnits", "variables": { "by": { "$state": "/query/by" }, "city": { "$state": "/query/city" }, "zip": { "$state": "/query/zip" }, "airport": { "$state": "/query/airport" }, "coords": { "$state": "/query/coords" }, "units": "F" } }
           }
         }
       },
@@ -110,7 +138,7 @@
             "action": "callMutation",
             "params": {
               "name": "refreshWeather",
-              "variables": { "by": { "$state": "/query/by" }, "city": { "$state": "/query/city" }, "zip": { "$state": "/query/zip" }, "units": { "$state": "/query/units" } }
+              "variables": { "by": { "$state": "/query/by" }, "city": { "$state": "/query/city" }, "zip": { "$state": "/query/zip" }, "airport": { "$state": "/query/airport" }, "coords": { "$state": "/query/coords" }, "units": { "$state": "/query/units" } }
             }
           }
         }

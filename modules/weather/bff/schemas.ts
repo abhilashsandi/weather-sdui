@@ -2,6 +2,8 @@ import { z } from 'zod';
 import moduleJson from '../module.json' with { type: 'json' };
 import { FEATURES } from '../features/index.js';
 import { WeatherHomeState, WeatherStationState } from './state.js';
+import { AlertsPageState } from './pages/alerts.js';
+import { OutlookPageState } from './pages/outlook.js';
 
 const DRAFT = 'https://json-schema.org/draft/2020-12/schema';
 
@@ -23,6 +25,18 @@ export function generatedSchemas(): Record<string, object> {
       title: 'weather.station state',
       description: 'The data the BFF puts into screens/weather.station.json: every reading, for people with the weather.station permission.',
       ...withoutDraft(z.toJSONSchema(WeatherStationState, { io: 'output' })),
+    },
+    'schemas/weather.alerts.state.schema.json': {
+      $schema: DRAFT,
+      title: 'weather.alerts state',
+      description: 'The data the BFF puts into screens/weather.alerts.json.',
+      ...withoutDraft(z.toJSONSchema(AlertsPageState, { io: 'output' })),
+    },
+    'schemas/weather.outlook.state.schema.json': {
+      $schema: DRAFT,
+      title: 'weather.outlook state',
+      description: 'The data the BFF puts into screens/weather.outlook.json.',
+      ...withoutDraft(z.toJSONSchema(OutlookPageState, { io: 'output' })),
     },
   };
   moduleJson.features.forEach((folder, index) => {

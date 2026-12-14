@@ -1,12 +1,15 @@
 # Features
 
 A feature is one thing a person can do, defined in its own folder so it can be changed or turned
-off without touching the others. The weather module has two: **weather by city** and **weather
-by zip code**. Both appear on the same page, `/weather`, as the choices of a "Search by" control.
+off without touching the others. The weather module has four: weather **by city**, **by zip code**,
+**by airport** (a 3-letter code, such as DFW) and **by latitude and longitude** (such as
+32.78, -96.80). They appear on the same page, `/weather`, as the choices of a "Search by" control.
+Each can be turned on or off while the apps run, through a feature flag in the flag service, a
+separate service with its own page ([below](#feature-flags)).
 
 ## What a feature owns, and what it shares
 
-The two features draw almost the same screen, so they share one layout. Each owns only what is
+The features draw almost the same screen, so they share one layout. Each owns only what is
 different about it.
 
 | Part | Owned by each feature | Shared by the module |
@@ -27,7 +30,7 @@ screen file then. A layout is data, so the split is a small change in review.
 
 ```
 modules/weather/
-├─ module.json                         Lists the features: "features": ["by-city", "by-zip"]
+├─ module.json                         Lists the features: "features": ["by-city", "by-zip", "by-airport", "by-coords"]
 ├─ screens/weather.home.json           The shared layout
 ├─ schemas/weather.home.state.schema.json   Generated: the data the layout may read
 ├─ features/
@@ -37,7 +40,9 @@ modules/weather/
 │  │  ├─ feature.json                  Checked by FeatureManifest in sdui-contract
 │  │  ├─ input.ts                      The City rule, heading and notices
 │  │  └─ input.schema.json             Generated from the City rule
-│  └─ by-zip/                          The same files, for 5-digit US zip codes
+│  ├─ by-zip/                          The same files, for 5-digit US zip codes
+│  ├─ by-airport/                      3-letter airport codes, asked as ?airport=DFW
+│  └─ by-coords/                       "32.78, -96.80", asked as ?lat=32.78&lon=-96.8
 └─ bff/
    ├─ state.ts                         The screen's state in Zod; one form field per feature
    ├─ screen-data.ts                   Builds the state with the chosen feature
@@ -90,68 +95,90 @@ version, as every layout is.
 
 ## Turn a feature off
 
-Set `"enabled": false` in its `feature.json`, then rebuild and restart the BFF (with Docker:
-`docker compose up -d --build`). Its choice disappears and its input is refused; with one feature
-left, the "Search by" control is hidden. A link to it, such as `?by=zip&zip=75201`, opens the
-first feature that is on. No layout change is needed.
+Open the flag service's page, http://localhost:4400, and sign in with your name and
+`FLAGS_ADMIN_TOKEN` (`local-only-flags-admin-token` locally). Set the feature's flag to **Off**. The
+apps stop offering it on their next request: its choice disappears, its input is refused, and with one feature left the "Search by"
+control is hidden. A link to it, such as `?by=zip&zip=75201`, opens the first feature that is on.
+With every feature off, the page says "Searching is turned off". **App default** removes the flag,
+so the feature is what its `feature.json` says again. No deploy, no restart, no layout change.
+
+Without a flag service, `"enabled"` in `feature.json` decides, and changing it needs a rebuild and
+a restart of the BFF.
 
 The tests follow the switch. The unit tests turn every feature on, so a feature that is off is
-still tested, and one test turns zip code off to check the fallback. The browser tests read
-`feature.json`: they skip a feature that is off and check that it is hidden instead. Screenshots
-show the page as the switches leave it, so after changing a switch, update them
-(`npx playwright test --update-snapshots` in `e2e`) and check the pictures.
+still tested, and they check that a feature's flag wins over its `feature.json`. The browser tests
+turn a search off on the flag service's page and check the website no longer offers it.
 
 ## Feature flags
 
-`enabled` is a setting in a file, not a feature flag: changing it needs a rebuild and a restart,
-and it is the same for everyone. A flag service would let a feature be turned on or off while the
-apps run, for some people only, or for a share of visits.
+Built as the plan below described: **OpenFeature** in the BFF, and a **flag service** of our own,
+a separate service that speaks OpenFeature's open remote evaluation protocol (**OFREP**). The BFF
+only reads flags; people change them on the flag service's own page. Nothing else links to it.
 
-The design is ready for one. The BFF already decides which features to offer on each request, so
-`enabledFeatures()` in `features/index.ts` would ask the flag service, with `enabled` as the
-default when it cannot be reached. The apps would not change: they draw the choices the screen
-data gives them.
+```
+a person ─▶ flag service page, http://localhost:4400 (name + FLAGS_ADMIN_TOKEN) ─▶ the flag, with who and when
+website / phone ─▶ BFF: offeredFor(ctx) ─▶ ctx.flag(key, default) ─▶ OpenFeature ─▶ OFREP provider
+                                                                    ─▶ flag service /ofrep/v1/evaluate/flags/{key}
+```
 
-| | Today | With a flag service |
+| Part | Where | What it does |
 | --- | --- | --- |
-| Where the switch is | `"enabled"` in `feature.json` | The flag service, by feature id, such as `weather-by-zip` |
-| How a change takes effect | Rebuild and restart the BFF | Next request, no deploy |
-| Who sees it | Everyone | By tenant, role, platform, app version or share of visits |
-| Turning off a broken feature | A deploy | A switch, in seconds |
-| Audit | Git history | The flag service's log |
+| Flag service | `apps/flags`, port 4400 | OFREP: `POST /ofrep/v1/evaluate/flags/{key}` answers a flag's value, or `FLAG_NOT_FOUND` for one never set. Its own page at `/` lists the flags in `apps/flags/flags.json` and any other that was set, with **On**, **Off** and **App default** for each, and the recent changes. Plain HTML forms, behind the browser's sign-in box: any name (kept in the change log) and `FLAGS_ADMIN_TOKEN`. The same as JSON at `/admin`, for scripts. Flags are kept in a JSON file (`FLAGS_FILE`; a volume in Docker) |
+| OpenFeature in the BFF | `apps/bff/src/flags.ts` | The OpenFeature server SDK with the OFREP provider, pointed at `FLAGS_URL`. Each request gets `ctx.flag(key, fallback)`: each key is asked once per request, so a screen and its button presses agree |
+| The features | `modules/weather/features/index.ts` | `offeredFor(ctx)` asks each feature's flag, keyed by the feature's id (`weather-by-zip`), with its `feature.json` `enabled` as the fallback |
 
-The suggested shape, not built yet:
+**The fallback is always the feature's `feature.json`.** A flag never set, a flag service that is
+not running (`FLAGS_URL` unset), or one that does not answer all give the default, so the apps
+keep working. The evaluation context sent with each request is the session id (as the targeting
+key), persona, tenant, role and platform, never a token: it is ready for targeting rules, which the
+service does not have yet; a flag is on or off for everyone.
 
-- **OpenFeature** in the BFF: an open, vendor-neutral API for feature flags (Apache 2.0, a CNCF
-  project). The code asks OpenFeature, and a provider connects it to the flag service, so the
-  service can change without changing feature code.
-- **flagd** for local work and Docker: OpenFeature's own flag server, reading a JSON file of flags,
-  with targeting and percentage rollouts.
-- **A provider for production:** LaunchDarkly, AWS AppConfig, or another, plugged in at the BFF's
-  start.
-- **In tests:** OpenFeature's in-memory provider with fixed values.
-- **One answer per request:** the BFF evaluates the flags once and passes the result on, so a
-  screen and its button presses never disagree.
+Because the BFF only knows OpenFeature, the flag service can be swapped for flagd, LaunchDarkly,
+AWS AppConfig or another provider by changing the provider in `flags.ts`; the features do not
+change.
+
+### Pages behind a flag
+
+A whole page can be shown or hidden by a flag too. Its route in `module.json` names the flag and
+the answer when it is not set:
+
+```json
+{ "path": "/weather/about", "title": "About", "screen": "weather.about", "widgets": [],
+  "flag": { "key": "weather-page-about", "default": false } }
+```
+
+When the flag is off for a request, the BFF leaves the page out of the `pages` list (so no menu,
+start page or phone tab shows it) and answers its screen with `NOT_FOUND` (so its address shows
+"There is no such page"). The weather module has three:
+
+| Page | Flag | When not set |
+| --- | --- | --- |
+| Weather alerts, `/weather/alerts` | `weather-page-alerts` | Shown. Warnings made from the forecast: thunder, heavy rain, snow, frost, strong gusts and heat, the most pressing three |
+| 3-day outlook, `/weather/outlook` | `weather-page-outlook` | Shown. Each day's sunshine, average temperature, snow and moon |
+| About, `/weather/about` | `weather-page-about` | Hidden, until someone turns it on. A static page |
+
+All three were made with `npm run page:new` (the first two with `--source`, About with
+`--static`), then given a `flag` in `module.json` and a line in `apps/flags/flags.json`, so the
+flag service's page lists them. When the BFF cannot be reached, the website and the phone app fall
+back to the modules' own pages, leaving out any whose flag is off by default.
 
 ### Open questions about flags
 
-1. Is there a company feature flag service already, and is it approved for this project?
-2. Which provider: AWS AppConfig, LaunchDarkly, or another? When is it available in each
-   environment?
-3. Is OpenFeature acceptable as the API in front of it, so the provider can change later?
-4. What may a flag target: tenant, role, platform, app version, renderer version, a share of
+1. Is there a company feature flag service already, and is it approved for this project? If so,
+   this service is a stand-in, as `apps/core-stub` is for the weather backend.
+2. What may a flag target: tenant, role, platform, app version, renderer version, a share of
    visits? Which of these may be sent to an outside service?
-5. Who may change a flag in each environment, and does a change in production need a second
+3. Who may change a flag in each environment, and does a change in production need a second
    person, as publishing a screen does?
-6. Are flags only for features, or also for rolling out screen versions to a share of visits?
-7. What happens when the flag service cannot be reached: the default in `feature.json`, or the
-   last known value?
-8. How long may a phone keep a screen offline after a feature is turned off?
-9. How are old flags removed once a feature is on for everyone?
+4. Are flags only for features, or also for rolling out screen versions to a share of visits?
+5. When the flag service cannot be reached: the default in `feature.json` (as now), or the last
+   known value?
+6. How long may a phone keep a screen offline after a feature is turned off?
+7. How are old flags removed once a feature is on for everyone?
 
 ## Add a feature
 
-Say, weather by airport code:
+Weather by airport code was added this way:
 
 1. Copy `features/by-zip` to `features/by-airport`. In `feature.json`, give it a new id, choice
    value, label and `input.param` (`airport`).
@@ -168,6 +195,9 @@ Say, weather by airport code:
    form and query fields come from the features, so `state.ts` needs no change.
 6. Run `npm run schemas:update`, then `npm run check`. The feature tests say what is missing.
 7. Publish the new layout version in the studio. Until then, apps keep the live one.
+8. Its flag's key is the feature's id, such as `weather-by-airport`. Add it to
+   `apps/flags/flags.json` with a title, so the flag service's page lists it. Until someone sets
+   it, the feature is what its `feature.json` says.
 
 ## The "Search by" control
 

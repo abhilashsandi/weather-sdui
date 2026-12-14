@@ -14,8 +14,29 @@
       "screen": "weather.station",
       "widgets": [],
       "requires": "weather.station"
+    },
+    {
+      "path": "/weather/alerts",
+      "title": "Weather alerts",
+      "screen": "weather.alerts",
+      "widgets": [],
+      "flag": { "key": "weather-page-alerts", "default": true }
+    },
+    {
+      "path": "/weather/outlook",
+      "title": "3-day outlook",
+      "screen": "weather.outlook",
+      "widgets": [],
+      "flag": { "key": "weather-page-outlook", "default": true }
+    },
+    {
+      "path": "/weather/about",
+      "title": "About",
+      "screen": "weather.about",
+      "widgets": [],
+      "flag": { "key": "weather-page-about", "default": false }
     }
   ],
   "flags": [],
-  "features": ["by-city", "by-zip"]
+  "features": ["by-city", "by-zip", "by-airport", "by-coords"]
 }

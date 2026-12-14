@@ -1,0 +1,295 @@
+{
+  "screenId": "weather.outlook",
+  "rev": "weather-outlook-1",
+  "maxAgeSec": 600,
+  "spec": {
+    "root": "page",
+    "state": {
+      "status": "loading",
+      "place": "",
+      "notice": "",
+      "days": [
+        {
+          "label": "",
+          "summary": "",
+          "sun": "",
+          "average": "",
+          "snow": "",
+          "moon": ""
+        },
+        {
+          "label": "",
+          "summary": "",
+          "sun": "",
+          "average": "",
+          "snow": "",
+          "moon": ""
+        },
+        {
+          "label": "",
+          "summary": "",
+          "sun": "",
+          "average": "",
+          "snow": "",
+          "moon": ""
+        }
+      ]
+    },
+    "elements": {
+      "page": {
+        "type": "Stack",
+        "props": {
+          "gap": "lg"
+        },
+        "children": [
+          "heading",
+          "notice",
+          "day-0",
+          "day-1",
+          "day-2"
+        ]
+      },
+      "heading": {
+        "type": "Heading",
+        "props": {
+          "text": "3-day outlook",
+          "subtitle": {
+            "$state": "/place"
+          }
+        }
+      },
+      "notice": {
+        "type": "Alert",
+        "props": {
+          "tone": "warning",
+          "title": {
+            "$state": "/notice"
+          }
+        },
+        "visible": {
+          "$state": "/status",
+          "eq": "unavailable"
+        }
+      },
+      "day-0": {
+        "type": "Stack",
+        "props": {
+          "gap": "sm"
+        },
+        "visible": {
+          "$state": "/status",
+          "eq": "ok"
+        },
+        "children": [
+          "day-0-heading",
+          "day-0-grid"
+        ]
+      },
+      "day-0-heading": {
+        "type": "Heading",
+        "props": {
+          "text": {
+            "$state": "/days/0/label"
+          },
+          "subtitle": {
+            "$state": "/days/0/summary"
+          }
+        }
+      },
+      "day-0-grid": {
+        "type": "Grid",
+        "props": {
+          "minWidth": "narrow"
+        },
+        "children": [
+          "day-0-sun",
+          "day-0-average",
+          "day-0-snow",
+          "day-0-moon"
+        ]
+      },
+      "day-0-sun": {
+        "type": "Stat",
+        "props": {
+          "label": "Sunshine",
+          "value": {
+            "$state": "/days/0/sun"
+          }
+        }
+      },
+      "day-0-average": {
+        "type": "Stat",
+        "props": {
+          "label": "Average",
+          "value": {
+            "$state": "/days/0/average"
+          }
+        }
+      },
+      "day-0-snow": {
+        "type": "Stat",
+        "props": {
+          "label": "Snow",
+          "value": {
+            "$state": "/days/0/snow"
+          }
+        }
+      },
+      "day-0-moon": {
+        "type": "Stat",
+        "props": {
+          "label": "Moon",
+          "value": {
+            "$state": "/days/0/moon"
+          }
+        }
+      },
+      "day-1": {
+        "type": "Stack",
+        "props": {
+          "gap": "sm"
+        },
+        "visible": {
+          "$state": "/status",
+          "eq": "ok"
+        },
+        "children": [
+          "day-1-heading",
+          "day-1-grid"
+        ]
+      },
+      "day-1-heading": {
+        "type": "Heading",
+        "props": {
+          "text": {
+            "$state": "/days/1/label"
+          },
+          "subtitle": {
+            "$state": "/days/1/summary"
+          }
+        }
+      },
+      "day-1-grid": {
+        "type": "Grid",
+        "props": {
+          "minWidth": "narrow"
+        },
+        "children": [
+          "day-1-sun",
+          "day-1-average",
+          "day-1-snow",
+          "day-1-moon"
+        ]
+      },
+      "day-1-sun": {
+        "type": "Stat",
+        "props": {
+          "label": "Sunshine",
+          "value": {
+            "$state": "/days/1/sun"
+          }
+        }
+      },
+      "day-1-average": {
+        "type": "Stat",
+        "props": {
+          "label": "Average",
+          "value": {
+            "$state": "/days/1/average"
+          }
+        }
+      },
+      "day-1-snow": {
+        "type": "Stat",
+        "props": {
+          "label": "Snow",
+          "value": {
+            "$state": "/days/1/snow"
+          }
+        }
+      },
+      "day-1-moon": {
+        "type": "Stat",
+        "props": {
+          "label": "Moon",
+          "value": {
+            "$state": "/days/1/moon"
+          }
+        }
+      },
+      "day-2": {
+        "type": "Stack",
+        "props": {
+          "gap": "sm"
+        },
+        "visible": {
+          "$state": "/status",
+          "eq": "ok"
+        },
+        "children": [
+          "day-2-heading",
+          "day-2-grid"
+        ]
+      },
+      "day-2-heading": {
+        "type": "Heading",
+        "props": {
+          "text": {
+            "$state": "/days/2/label"
+          },
+          "subtitle": {
+            "$state": "/days/2/summary"
+          }
+        }
+      },
+      "day-2-grid": {
+        "type": "Grid",
+        "props": {
+          "minWidth": "narrow"
+        },
+        "children": [
+          "day-2-sun",
+          "day-2-average",
+          "day-2-snow",
+          "day-2-moon"
+        ]
+      },
+      "day-2-sun": {
+        "type": "Stat",
+        "props": {
+          "label": "Sunshine",
+          "value": {
+            "$state": "/days/2/sun"
+          }
+        }
+      },
+      "day-2-average": {
+        "type": "Stat",
+        "props": {
+          "label": "Average",
+          "value": {
+            "$state": "/days/2/average"
+          }
+        }
+      },
+      "day-2-snow": {
+        "type": "Stat",
+        "props": {
+          "label": "Snow",
+          "value": {
+            "$state": "/days/2/snow"
+          }
+        }
+      },
+      "day-2-moon": {
+        "type": "Stat",
+        "props": {
+          "label": "Moon",
+          "value": {
+            "$state": "/days/2/moon"
+          }
+        }
+      }
+    }
+  }
+}

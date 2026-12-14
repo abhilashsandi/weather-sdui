@@ -28,6 +28,8 @@ const { app, apollo, admin } = await createApp({
   production: process.env.NODE_ENV === 'production',
   sessionSecret: process.env.SESSION_SECRET || undefined,
   corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
+  // The flag service. Without FLAGS_URL, each feature is what its feature.json says.
+  ...(process.env.FLAGS_URL && { flags: { url: process.env.FLAGS_URL } }),
 });
 if (!admin) logger.info('ADMIN_TOKEN is not set: the admin API for the studio is off');
 

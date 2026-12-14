@@ -2,6 +2,7 @@ import type { BffContext, BffModule, ClientContext } from '@weather-sdui/sdui-co
 import type { Context } from 'hono';
 import type { Logger } from 'pino';
 import type { Env } from '../http/env.js';
+import type { Flags } from '../flags.js';
 import type { createScreenBuilder } from '../screens/builder.js';
 
 /**
@@ -28,14 +29,18 @@ function clientFrom(c: Context<Env>): ClientContext {
   return Object.fromEntries(Object.entries(client).filter(([, value]) => value !== undefined));
 }
 
-export function contextFactory(modules: readonly BffModule[], logger: Logger, buildScreen: ReturnType<typeof createScreenBuilder>['build']) {
+export function contextFactory(modules: readonly BffModule[], logger: Logger, buildScreen: ReturnType<typeof createScreenBuilder>['build'], flags?: Flags) {
   return (c: Context<Env>): BffContext => {
     const id = c.get('requestId');
     const log = logger.child({ requestId: id });
+    const session = c.get('session');
+    const client = clientFrom(c);
     const base = {
       requestId: id,
-      session: c.get('session'),
-      client: clientFrom(c),
+      session,
+      client,
+      // Who is asking, for the flag service's targeting: never the token itself.
+      ...(flags && { flag: flags.forRequest({ targetingKey: session.id, persona: session.persona, tenant: session.tenant, role: session.role, ...(client.platform && { platform: client.platform }) }) }),
       log: (message: string, data?: Record<string, unknown>) => log.info(data ?? {}, message),
     };
     const ctx: BffContext = {

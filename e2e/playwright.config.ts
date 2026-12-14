@@ -6,6 +6,9 @@ const WTTR = 4291;
 const CORE = 4293;
 const STUDIO = 3390;
 const GEMINI = 4292;
+const FLAGS = 4294;
+/** Test-only password for the flag service's page. */
+const FLAGS_ADMIN_TOKEN = 'e2e-flags-admin-token-0123';
 /** The mobile app's web export, built for this BFF by `npm run e2e:mobile:build`. */
 const MOBILE = 8090;
 /** Test-only admin token, shared by the BFF and the studio. */
@@ -36,9 +39,15 @@ export default defineConfig({
     },
     {
       command: 'node dist/server.js',
+      cwd: '../apps/flags',
+      url: `http://localhost:${FLAGS}/health`,
+      env: { PORT: String(FLAGS), FLAGS_STORE: 'memory', FLAGS_ADMIN_TOKEN, LOG_LEVEL: 'warn' },
+    },
+    {
+      command: 'node dist/server.js',
       cwd: '../apps/bff',
       url: `http://localhost:${BFF}/health`,
-      env: { PORT: String(BFF), WEATHER_CORE_URL: `http://localhost:${CORE}`, LOG_LEVEL: 'warn', ADMIN_TOKEN, SCREEN_REGISTRY: 'memory', GEMINI_API_KEY: 'fake-key', GEMINI_MODEL: 'fake-gemini', GEMINI_BASE_URL: `http://127.0.0.1:${GEMINI}`, CORS_ORIGINS: `http://localhost:${MOBILE}` },
+      env: { PORT: String(BFF), WEATHER_CORE_URL: `http://localhost:${CORE}`, LOG_LEVEL: 'warn', ADMIN_TOKEN, SCREEN_REGISTRY: 'memory', GEMINI_API_KEY: 'fake-key', GEMINI_MODEL: 'fake-gemini', GEMINI_BASE_URL: `http://127.0.0.1:${GEMINI}`, CORS_ORIGINS: `http://localhost:${MOBILE}`, FLAGS_URL: `http://localhost:${FLAGS}` },
     },
     {
       command: `node node_modules/next/dist/bin/next start -p ${WEB}`,

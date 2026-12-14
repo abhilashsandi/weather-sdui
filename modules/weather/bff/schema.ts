@@ -82,12 +82,12 @@ export const typeDefs = parse(/* GraphQL */ `
   # (input.param); "by" is the feature's choice value. Older layouts send only city.
   extend type Mutation {
     "Shows the weather a feature looks up: by is the feature's choice, such as zip. Replies with the new screen."
-    findWeather(by: String!, city: String, zip: String, units: TemperatureUnit = F): ActionReply!
+    findWeather(by: String!, city: String, zip: String, airport: String, coords: String, units: TemperatureUnit = F): ActionReply!
     "Shows another city. Kept for layouts made before findWeather."
     changeCity(city: String!, units: TemperatureUnit = F): ActionReply!
     "Shows the same place in other units."
-    changeUnits(by: String, city: String, zip: String, units: TemperatureUnit!): ActionReply!
+    changeUnits(by: String, city: String, zip: String, airport: String, coords: String, units: TemperatureUnit!): ActionReply!
     "Gets fresh weather, skipping the cache."
-    refreshWeather(by: String, city: String, zip: String, units: TemperatureUnit = F): ActionReply!
+    refreshWeather(by: String, city: String, zip: String, airport: String, coords: String, units: TemperatureUnit = F): ActionReply!
   }
 `);

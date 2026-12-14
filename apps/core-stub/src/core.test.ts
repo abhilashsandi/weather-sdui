@@ -99,6 +99,27 @@ describe('weather core API', () => {
     expect((await expectContract(await app(down).request('/v1/weather?city=Dallas'), 503)).code).toBe('PARTNER_UNAVAILABLE');
   });
 
+  it('answers an airport code, and its problems, as the contract defines them', async () => {
+    const get = answering(json());
+    const body = await expectContract(await app(get).request('/v1/weather?airport=dfw'), 200);
+    expect(body.city.id).toBe('dfw');
+    // wttr.in reads a 3-letter code as the airport's weather station.
+    expect(String((get.mock.calls[0] as unknown[])[0])).toContain('/dfw?format=j1');
+    expect((await expectContract(await app(answering()).request('/v1/weather?airport=DF1'), 400)).code).toBe('INVALID_AIRPORT');
+    const missing = answering(new Response('location not found', { status: 500 }));
+    expect((await expectContract(await app(missing).request('/v1/weather?airport=ZZZ'), 404)).code).toBe('AIRPORT_NOT_FOUND');
+  });
+
+  it('answers a latitude and longitude, and their problems, as the contract defines them', async () => {
+    const get = answering(json());
+    const body = await expectContract(await app(get).request('/v1/weather?lat=32.78&lon=-96.80'), 200);
+    expect(body.city.id).toBe('32.78,-96.8');
+    expect(String((get.mock.calls[0] as unknown[])[0])).toContain('/32.78%2C-96.8?format=j1');
+    expect((await expectContract(await app(answering()).request('/v1/weather?lat=99&lon=10'), 400)).code).toBe('INVALID_COORDINATES');
+    expect((await expectContract(await app(answering()).request('/v1/weather?lat=32.78'), 400)).code).toBe('INVALID_COORDINATES');
+    expect((await expectContract(await app(answering()).request('/v1/weather?lat=1&lon=2&city=Dallas'), 400)).code).toBe('INVALID_CITY');
+  });
+
   it('answers a US zip code, and its problems, as the contract defines them', async () => {
     const get = answering(json());
     const body = await expectContract(await app(get).request('/v1/weather?zip=75201'), 200);

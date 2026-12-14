@@ -29,8 +29,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Current weather, three days of forecast and today's hours for a city or a US zip code.
-         * @description Give city or zip, not both.
+         * Current weather, three days of forecast and today's hours for a city, a US zip code, an airport or a latitude and longitude.
+         * @description Give one of city, zip, airport, or lat and lon together.
          */
         get: operations["getWeather"];
         put?: never;
@@ -47,11 +47,11 @@ export interface components {
     schemas: {
         Problem: {
             /** @enum {string} */
-            code: "INVALID_CITY" | "CITY_NOT_FOUND" | "INVALID_ZIP" | "ZIP_NOT_FOUND" | "PARTNER_UNAVAILABLE";
+            code: "INVALID_CITY" | "CITY_NOT_FOUND" | "INVALID_ZIP" | "ZIP_NOT_FOUND" | "INVALID_AIRPORT" | "AIRPORT_NOT_FOUND" | "INVALID_COORDINATES" | "COORDINATES_NOT_FOUND" | "PARTNER_UNAVAILABLE";
             message: string;
         };
         City: {
-            /** @description The place as asked for, lower case with hyphens, such as "new-york", or the zip code, such as "75201". */
+            /** @description The place as asked for: a city in lower case with hyphens, such as "new-york", the zip code, such as "75201", the airport code, such as "dfw", or "32.78,-96.8". */
             id: string;
             /** @description The partner's nearest station */
             name: string;
@@ -221,6 +221,12 @@ export interface operations {
                 city?: string;
                 /** @description A 5-digit US zip code, such as 75201. */
                 zip?: string;
+                /** @description A 3-letter IATA airport code, such as DFW. */
+                airport?: string;
+                /** @description Latitude in degrees, -90 to 90, such as 32.78. Give lon with it. */
+                lat?: number;
+                /** @description Longitude in degrees, -180 to 180, such as -96.80. Give lat with it. */
+                lon?: number;
             };
             header?: never;
             path?: never;
@@ -237,7 +243,7 @@ export interface operations {
                     "application/json": components["schemas"]["WeatherReport"];
                 };
             };
-            /** @description The city is not a valid name, the zip code is not 5 digits, or both or neither were given. */
+            /** @description The place is not valid (a city name, a 5-digit zip code, a 3-letter airport code, or lat and lon in range), or not exactly one was given. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -246,7 +252,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The partner does not know the city or zip code. */
+            /** @description The partner does not know the place. */
             404: {
                 headers: {
                     [name: string]: unknown;

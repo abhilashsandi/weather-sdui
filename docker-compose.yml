@@ -47,6 +47,31 @@ services:
       interval: 5s
       start_period: 20s
 
+  # The feature flag service, on its own: OpenFeature's remote evaluation protocol (OFREP), which
+  # the BFF reads, and its own page at http://localhost:4400 to switch flags (sign in with your
+  # name and FLAGS_ADMIN_TOKEN). Flags are kept in a volume, so they survive restarts.
+  flags:
+    image: weather-sdui
+    pull_policy: never
+    command: node apps/flags/dist/server.js
+    environment:
+      HOST: 0.0.0.0
+      PORT: "4400"
+      FLAGS_FILE: /data/flags.json
+      # The password for its page. Local only: set your own in .env for anything else.
+      FLAGS_ADMIN_TOKEN: ${FLAGS_ADMIN_TOKEN:-local-only-flags-admin-token}
+    volumes:
+      - flags-data:/data
+    ports:
+      - 127.0.0.1:4400:4400
+    depends_on:
+      core:
+        condition: service_healthy
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1:4400/health
+      interval: 5s
+      start_period: 20s
+
   bff:
     image: weather-sdui
     pull_policy: never
@@ -73,6 +98,9 @@ services:
       GEMINI_API_KEY_FILE: /run/secrets/gemini_api_key
       # Models to try in order when one is busy.
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash,gemini-3.5-flash-lite}
+      # Feature flags, read through OpenFeature: which searches are on. Without the service, each
+      # feature is what its feature.json says. The BFF only reads flags; it cannot change them.
+      FLAGS_URL: http://flags:4400
     ports:
       - 127.0.0.1:4200:4200
     secrets:
@@ -81,6 +109,8 @@ services:
       dynamodb:
         condition: service_started
       core:
+        condition: service_healthy
+      flags:
         condition: service_healthy
     healthcheck:
       test: wget -qO /dev/null http://127.0.0.1:4200/health
@@ -117,6 +147,7 @@ services:
 
 volumes:
   dynamodb-data:
+  flags-data:
 
 secrets:
   # The file holding the Gemini key: GEMINI_API_KEY_FILE in .env, such as ../SDUI/gemini_key.txt

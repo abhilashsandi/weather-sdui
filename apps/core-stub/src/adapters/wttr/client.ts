@@ -30,6 +30,17 @@ export function fetchWeatherForZip(zip: string, options: WttrOptions = {}): Prom
   return fetchPlace(`${zip},us`, zip, options);
 }
 
+/** Weather at an airport: wttr.in reads a 3-letter code as the airport's weather station. */
+export function fetchWeatherForAirport(code: string, options: WttrOptions = {}): Promise<WttrResult> {
+  return fetchPlace(code.toLowerCase(), code.toLowerCase(), options);
+}
+
+/** Weather at a latitude and longitude, asked as "32.78,-96.8". */
+export function fetchWeatherForCoordinates(lat: number, lon: number, options: WttrOptions = {}): Promise<WttrResult> {
+  const point = `${lat},${lon}`;
+  return fetchPlace(point, point, options);
+}
+
 /** `query` is what wttr.in is asked; `requested` is what the caller asked for, which gives the report its id. */
 async function fetchPlace(query: string, requested: string, options: WttrOptions): Promise<WttrResult> {
   const { baseUrl = 'https://wttr.in', timeoutMs = 4000, fetch: get = fetch } = options;

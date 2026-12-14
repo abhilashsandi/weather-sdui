@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "weather.outlook state",
+  "description": "The data the BFF puts into screens/weather.outlook.json.",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "unavailable"
+      ]
+    },
+    "place": {
+      "type": "string"
+    },
+    "notice": {
+      "type": "string"
+    },
+    "days": {
+      "minItems": 3,
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "sun": {
+            "type": "string"
+          },
+          "average": {
+            "type": "string"
+          },
+          "snow": {
+            "type": "string"
+          },
+          "moon": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "summary",
+          "sun",
+          "average",
+          "snow",
+          "moon"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "status",
+    "place",
+    "notice",
+    "days"
+  ],
+  "additionalProperties": false
+}

@@ -136,3 +136,4 @@ h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
 .data-table code { overflow-wrap: anywhere; }
 .data-value { max-width: 14rem; overflow-wrap: anywhere; color: var(--color-ink); }
 .data-group td { color: var(--color-muted); background: var(--color-paper); }
+

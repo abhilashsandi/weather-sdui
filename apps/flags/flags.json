@@ -1,0 +1,40 @@
+{
+  "$comment": "The flags this service knows, for its page. A flag that is not set answers FLAG_NOT_FOUND, and each app then uses its own default. Keys match the features' ids.",
+  "flags": [
+    {
+      "key": "weather-by-city",
+      "title": "Weather by city",
+      "description": "The city search on the weather page."
+    },
+    {
+      "key": "weather-by-zip",
+      "title": "Weather by zip code",
+      "description": "The US zip code search on the weather page."
+    },
+    {
+      "key": "weather-by-airport",
+      "title": "Weather by airport",
+      "description": "The 3-letter airport code search on the weather page."
+    },
+    {
+      "key": "weather-by-coords",
+      "title": "Weather by latitude and longitude",
+      "description": "The latitude and longitude search on the weather page."
+    },
+    {
+      "key": "weather-page-alerts",
+      "title": "Weather alerts page",
+      "description": "The Weather alerts page: warnings made from the forecast. Shown unless turned off."
+    },
+    {
+      "key": "weather-page-outlook",
+      "title": "3-day outlook page",
+      "description": "The 3-day outlook page: sun, snow and the moon. Shown unless turned off."
+    },
+    {
+      "key": "weather-page-about",
+      "title": "About page",
+      "description": "The About page. Hidden unless turned on."
+    }
+  ]
+}

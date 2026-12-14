@@ -16,7 +16,9 @@ export interface AppRoute {
 }
 
 /** Every page the modules offer, in order, from their module.json: what the app shows until the BFF lists its pages. */
-export const ROUTES: AppRoute[] = MODULES.flatMap((module) => module.manifest.routes.map(({ path, title, screen, requires }) => ({ path, title, screen, requires, module })));
+export const ROUTES: AppRoute[] = MODULES.flatMap((module) =>
+  module.manifest.routes.filter((route) => route.flag?.default !== false).map(({ path, title, screen, requires }) => ({ path, title, screen, requires, module })),
+);
 
 /** The BFF's page list as routes. A page of a module this app does not have is left out. */
 export const routesFrom = (pages: readonly { path: string; title: string; screenId: string; module: string; requires: string | null; hidden: boolean }[]): AppRoute[] =>

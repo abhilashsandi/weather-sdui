@@ -3,7 +3,7 @@ import { isSemver, missingState, pruneForEntitlements, RENDERER_VERSION, Screen,
 import { personaById } from '../auth/personas.js';
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
-import type { PageDirectory } from './pages.js';
+import { shownPages, type PageDirectory } from './pages.js';
 import type { ScreenStore } from './store.js';
 
 export const ScreenParams = z.record(z.string().max(40), z.string().max(200)).default({});
@@ -67,6 +67,11 @@ export function createScreenBuilder(store: ScreenStore, modules: readonly BffMod
     const page = ownerOf(screenId) ? undefined : await pages.studio(screenId);
     // A page's permission is checked here for every page, module or studio, so a page whose loader
     // checks nothing (such as a static one) is still closed to people without it.
+    // A page whose feature flag is off is not there: its address finds nothing, as if it had never been made.
+    const flagged = (await pages.all()).find((item) => item.screenId === screenId && item.flag);
+    if (flagged && (await shownPages([flagged], ctx.flag)).length === 0) {
+      throw new GraphQLError(`There is no screen "${screenId}".`, { extensions: { code: 'NOT_FOUND' } });
+    }
     const route = page ?? (await pages.all()).find((item) => item.screenId === screenId && item.requires);
     if (route?.requires && !ctx.session.entitlements.includes(route.requires)) {
       throw new GraphQLError(`${route.title} needs another persona.`, { extensions: { code: 'FORBIDDEN' } });

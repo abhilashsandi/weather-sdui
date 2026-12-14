@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { GUEST, personaById } from '../auth/personas.js';
 import { whoIs } from '../http/session.js';
 import { ScreenParams } from '../screens/builder.js';
-import type { PageDirectory } from '../screens/pages.js';
+import { shownPages, type PageDirectory } from '../screens/pages.js';
 
 /**
  * The host's own part of the subgraph: screens and mutation replies, shared by every module.
@@ -90,7 +90,7 @@ const typeDefs = parse(/* GraphQL */ `
   type Query {
     "Who is asking. Apps use it for menus; the BFF checks permissions again for every screen."
     me: Me!
-    "Every page, in menu order: the modules' pages, then the pages published in the studio. Apps leave out of their menus the hidden ones and the ones the person may not open."
+    "Every page, in menu order: the modules' pages, then the pages published in the studio. A page whose feature flag is off is left out. Apps leave out of their menus the hidden ones and the ones the person may not open."
     pages: [Page!]!
     "Builds a screen for the person asking: the layout picked for their renderer, with the data merged in. params are the screen's own inputs, such as { city }."
     screen(id: ID!, ctx: ClientContext!, params: JSON): Screen!
@@ -132,6 +132,7 @@ export const JSONScalar = new GraphQLScalarType({
 
 interface HostContext {
   session: { persona: string };
+  flag?(key: string, fallback: boolean): Promise<boolean>;
   screen(id: string, params: Record<string, string>, client?: Record<string, string>): Promise<unknown>;
 }
 
@@ -145,7 +146,8 @@ const ClientInput = z.strictObject({
 const resolversFor = (pages?: PageDirectory) => ({
   JSON: JSONScalar,
   Query: {
-    pages: () => pages?.all() ?? [],
+    // A page whose flag is off is left out: its menus never show it.
+    pages: async (_: unknown, __: unknown, ctx: HostContext) => (pages ? shownPages(await pages.all(), ctx.flag?.bind(ctx)) : []),
     me: (_: unknown, __: unknown, ctx: HostContext) => whoIs(personaById(ctx.session.persona) ?? GUEST),
     screen(_: unknown, args: { id: string; ctx?: unknown; params?: unknown }, ctx: HostContext) {
       const params = ScreenParams.safeParse(args.params ?? {});

@@ -107,6 +107,10 @@ the contract and every supported renderer by `apps/bff/src/screens/files.test.ts
 `--requires`, the page is closed to people without that permission: the BFF checks a route's
 `requires` for every page, whether or not its loader checks anything.
 
+To show or hide the page with a feature flag, add `"flag": { "key": "<module>-page-<name>",
+"default": true }` to its route in `module.json`, and the key to `apps/flags/flags.json`
+([features.md](features.md#pages-behind-a-flag)).
+
 The generator refuses a path or screen the module already has, and a name that is not lowercase
 letters, digits and hyphens. Its own tests (`tools/generators/page/generator.test.ts`) run it
 against the real weather module, so they fail if the files it edits change shape.

@@ -20,6 +20,7 @@ For how the page updates and loads, see [rendering.md](rendering.md), and for wh
 | BFF module | `modules/weather/bff`: GraphQL types and resolvers, and the screen's data. It gets weather from the backend through a client generated from its OpenAPI contract (`packages/api-clients`) |
 | Domain service | `apps/core-stub`: a stand-in for the weather backend. A REST API (`GET /v1/weather`) defined in `contracts/openapi/weather-core.yaml`, answering in its own canonical model |
 | Integration abstraction | `apps/core-stub/src/adapters/wttr`: the partner adapter. Calls wttr.in, checks the reply with Zod, maps it to the canonical model |
+| Feature flags | `apps/flags`: a flag service speaking OpenFeature's OFREP; the BFF asks it through the OpenFeature SDK, per request ([features.md](features.md#feature-flags)) |
 
 The browser only talks to the website. `apps/web/app/api/graphql/route.ts` passes its GraphQL
 calls to the BFF, whose address is read at run time (`BFF_URL`). The mobile app has no server of
@@ -145,6 +146,7 @@ weather-sdui/
 │  ├─ bff/                     The BFF: Hono + Apollo Server, port 4200
 │  ├─ mobile/                  The mobile app: Expo, React Native
 │  ├─ core-stub/               The weather backend stand-in: REST, the wttr.in adapter, port 4300
+│  ├─ flags/                   The feature flag service: OFREP and an admin API, port 4400
 │  ├─ studio/                  The screen studio: Next.js, port 3300
 │  └─ web/                     The website: Next.js, port 3200
 ├─ packages/
@@ -239,6 +241,18 @@ apps/bff/src/
 | `src/modules.ts` | The list of modules this site shows: the only place a module is named |
 | `next.config.ts` | Next.js settings for the workspace |
 
+### apps/flags: the feature flag service
+
+```
+apps/flags/src/
+├─ app.ts          POST /ofrep/v1/evaluate/flags/{key} (OFREP, for OpenFeature); its page at /, and /admin, behind FLAGS_ADMIN_TOKEN
+├─ page.ts         The page: each flag with On, Off and App default, and the recent changes. Plain HTML
+├─ store.ts        The flags and their change log, in memory and a JSON file
+├─ server.ts       Starts it on port 4400
+└─ flags.test.ts   OpenFeature's own SDK and OFREP provider against the service; the page
+apps/flags/flags.json  The flags it knows, with titles, for its page
+```
+
 ### apps/core-stub: the weather backend stand-in
 
 ```
@@ -325,11 +339,14 @@ apps/studio/
 
 ```
 modules/weather/
-├─ module.json                 id, routes (a route may say "requires": a permission), screen per route, widgets, features
+├─ module.json                 id, routes (a route may say "requires": a permission, or "flag": a feature flag that shows it), screen per route, widgets, features
 ├─ screens/
 │  ├─ weather.home.json        The shared layout as a file: new screens go live, changes become drafts
 │  ├─ weather.home~expert.json The Expert persona's variant of it (docs/personas.md)
-│  └─ weather.station.json     Station readings: a page only for people with weather.station
+│  ├─ weather.station.json     Station readings: a page only for people with weather.station
+│  ├─ weather.alerts.json      Weather alerts, behind the flag weather-page-alerts
+│  ├─ weather.outlook.json     3-day outlook, behind the flag weather-page-outlook
+│  └─ weather.about.json       About, static, behind the flag weather-page-about (off until turned on)
 ├─ schemas/
 │  ├─ weather.home.state.schema.json     Generated: the data the layout and its variants may read
 │  └─ weather.station.state.schema.json  Generated: the station page's data

@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
   frame: { flex: 1, backgroundColor: COLORS.accentStrong },
   header: { paddingHorizontal: 20, paddingVertical: 12, backgroundColor: COLORS.accentStrong, gap: 8 },
   brand: { color: '#fff', fontFamily: DISPLAY_FONT, fontSize: 22 },
-  tabs: { flexDirection: 'row', gap: 16 },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16 },
   tab: { minHeight: 44, justifyContent: 'center' },
   tabText: { color: '#fff', opacity: 0.8, fontWeight: '600' },
   tabActive: { opacity: 1, textDecorationLine: 'underline' },

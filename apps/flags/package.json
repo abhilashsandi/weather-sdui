@@ -1,0 +1,29 @@
+{
+  "name": "@weather-sdui/flags",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The feature flag service: answers OpenFeature's remote evaluation protocol (OFREP) for the BFF, and an admin API that the studio uses to turn flags on and off, with a change log.",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "dev": "node --watch --env-file-if-exists=../../.env dist/server.js",
+    "start": "node --env-file-if-exists=../../.env dist/server.js"
+  },
+  "dependencies": {
+    "@hono/node-server": "catalog:",
+    "hono": "catalog:",
+    "pino": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@openfeature/core": "catalog:",
+    "@openfeature/ofrep-provider": "catalog:",
+    "@openfeature/server-sdk": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "nx": { "tags": ["type:app"] }
+}

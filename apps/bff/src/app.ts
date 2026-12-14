@@ -16,6 +16,7 @@ import { serveGraphQL } from './http/graphql.js';
 import { rateLimit } from './http/rate-limit.js';
 import { session, signIn, signOut } from './http/session.js';
 import { vitals } from './http/vitals.js';
+import { createFlags, type FlagOptions } from './flags.js';
 import { createScreenBuilder } from './screens/builder.js';
 import { createPageDirectory } from './screens/pages.js';
 import { createRegistryStore } from './screens/store.js';
@@ -39,6 +40,8 @@ export interface AppOptions {
    * local-only value is used otherwise.
    */
   sessionSecret?: string;
+  /** The feature flag service, through OpenFeature. Without it, each feature is what its feature.json says. */
+  flags?: FlagOptions;
   /**
    * Web pages on other origins allowed to call /graphql from a browser, such as the mobile app
    * running in a browser during development. Native apps and the web app's own server need none.
@@ -51,7 +54,7 @@ export interface AppOptions {
  * limit, routing, health, the admin token); Apollo Server answers GraphQL at /graphql, and a
  * second one the studio's admin API at /admin/graphql.
  */
-export async function createApp({ modules, registry, cacheMs, adminToken, assistant, logger = pino(), rateLimit: perMinute = 120, production = false, corsOrigins = [], sessionSecret }: AppOptions) {
+export async function createApp({ modules, registry, cacheMs, adminToken, assistant, logger = pino(), rateLimit: perMinute = 120, production = false, corsOrigins = [], sessionSecret, flags: flagOptions }: AppOptions) {
   if (adminToken !== undefined && adminToken.length < 16) throw new Error('ADMIN_TOKEN must be at least 16 characters.');
   if (production && !sessionSecret) throw new Error('SESSION_SECRET is required in production.');
   const secret = sessionSecret ?? 'local-only-session-secret-not-for-production';
@@ -60,7 +63,8 @@ export async function createApp({ modules, registry, cacheMs, adminToken, assist
   const store = createRegistryStore(registry, cacheMs);
   const pages = createPageDirectory(registry, modules, cacheMs);
   const { build, fill } = createScreenBuilder(store, modules, pages);
-  const contextFor = contextFactory(modules, logger, build);
+  const flags = await createFlags(flagOptions, logger);
+  const contextFor = contextFactory(modules, logger, build, flags);
 
   const apollo = new ApolloServer<BffContext>({
     schema: buildSchema(modules, pages),

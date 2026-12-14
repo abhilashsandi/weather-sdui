@@ -1,5 +1,5 @@
 import type { BffContext } from '@weather-sdui/sdui-contract';
-import { byCity, byZip, featureByChoice, featureFor, FEATURES } from '../features/index.js';
+import { byCity, byZip, featureByChoice, featureFor, FEATURES, offeredFor } from '../features/index.js';
 import type { Units } from './input.js';
 import type { WeatherContext } from './screen-data.js';
 import type { WeatherReport } from './source.js';
@@ -74,10 +74,11 @@ export const resolvers = {
     },
   },
   Mutation: {
-    findWeather: (_: unknown, args: Args, ctx: BffContext) => {
-      // A choice that is not offered (turned off, or unknown) falls back to the first feature.
-      const feature = featureByChoice(args.by ?? undefined) ?? featureFor({});
-      return reply(ctx, { ...args, by: feature.manifest.choice.value });
+    async findWeather(_: unknown, args: Args, ctx: BffContext) {
+      // A choice that is not offered (turned off by its flag, or unknown) falls back to the first one on.
+      const offered = await offeredFor(ctx);
+      const feature = featureByChoice(args.by ?? undefined, offered) ?? featureFor({}, offered);
+      return reply(ctx, { ...args, ...(feature && { by: feature.manifest.choice.value }) });
     },
     changeCity: (_: unknown, args: Args, ctx: BffContext) => reply(ctx, { ...args, by: byCity.manifest.choice.value }),
     changeUnits: (_: unknown, args: Args, ctx: BffContext) => reply(ctx, args),

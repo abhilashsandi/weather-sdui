@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Weather by latitude and longitude: input",
+  "description": "What a person types for \"Latitude, longitude\". The query parameter and state field are \"coords\".",
+  "type": "string",
+  "minLength": 1,
+  "pattern": "^(-?\\d{1,3}(?:\\.\\d{1,6})?)\\s*,\\s*(-?\\d{1,3}(?:\\.\\d{1,6})?)$"
+}

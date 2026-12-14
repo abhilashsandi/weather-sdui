@@ -1,0 +1,115 @@
+{
+  "screenId": "weather.alerts",
+  "rev": "weather-alerts-1",
+  "maxAgeSec": 300,
+  "spec": {
+    "root": "page",
+    "state": {
+      "status": "loading",
+      "place": "",
+      "summary": "",
+      "alerts": [
+        {
+          "show": false,
+          "title": "",
+          "message": ""
+        },
+        {
+          "show": false,
+          "title": "",
+          "message": ""
+        },
+        {
+          "show": false,
+          "title": "",
+          "message": ""
+        }
+      ]
+    },
+    "elements": {
+      "page": {
+        "type": "Stack",
+        "props": {
+          "gap": "lg"
+        },
+        "children": [
+          "heading",
+          "summary",
+          "alert-0",
+          "alert-1",
+          "alert-2",
+          "about-alerts"
+        ]
+      },
+      "heading": {
+        "type": "Heading",
+        "props": {
+          "text": "Weather alerts",
+          "subtitle": {
+            "$state": "/place"
+          }
+        }
+      },
+      "summary": {
+        "type": "Text",
+        "props": {
+          "text": {
+            "$state": "/summary"
+          }
+        }
+      },
+      "alert-0": {
+        "type": "Alert",
+        "props": {
+          "tone": "warning",
+          "title": {
+            "$state": "/alerts/0/title"
+          },
+          "message": {
+            "$state": "/alerts/0/message"
+          }
+        },
+        "visible": {
+          "$state": "/alerts/0/show"
+        }
+      },
+      "alert-1": {
+        "type": "Alert",
+        "props": {
+          "tone": "warning",
+          "title": {
+            "$state": "/alerts/1/title"
+          },
+          "message": {
+            "$state": "/alerts/1/message"
+          }
+        },
+        "visible": {
+          "$state": "/alerts/1/show"
+        }
+      },
+      "alert-2": {
+        "type": "Alert",
+        "props": {
+          "tone": "warning",
+          "title": {
+            "$state": "/alerts/2/title"
+          },
+          "message": {
+            "$state": "/alerts/2/message"
+          }
+        },
+        "visible": {
+          "$state": "/alerts/2/show"
+        }
+      },
+      "about-alerts": {
+        "type": "Text",
+        "props": {
+          "text": "Made from the forecast's chances of thunder, heavy rain, snow, frost, strong gusts and heat. These are not official warnings.",
+          "tone": "muted"
+        }
+      }
+    }
+  }
+}

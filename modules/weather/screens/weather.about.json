@@ -1,0 +1,48 @@
+{
+  "screenId": "weather.about",
+  "rev": "weather-about-1",
+  "maxAgeSec": 60,
+  "spec": {
+    "root": "page",
+    "elements": {
+      "page": {
+        "type": "Stack",
+        "props": {
+          "gap": "lg"
+        },
+        "children": [
+          "heading",
+          "intro",
+          "how",
+          "pages"
+        ]
+      },
+      "heading": {
+        "type": "Heading",
+        "props": {
+          "text": "About this app",
+          "subtitle": "A proof of concept for server-driven UI"
+        }
+      },
+      "intro": {
+        "type": "Text",
+        "props": {
+          "text": "Every page here is a layout stored on the server and filled with live weather. The website and the phone app draw the same screen from the same data."
+        }
+      },
+      "how": {
+        "type": "Text",
+        "props": {
+          "text": "Layouts change in the studio without a release. Which searches and pages you see is set by feature flags, read on every request."
+        }
+      },
+      "pages": {
+        "type": "Text",
+        "props": {
+          "text": "This page itself is behind a flag, weather-page-about, which is off unless someone turns it on.",
+          "tone": "muted"
+        }
+      }
+    }
+  }
+}

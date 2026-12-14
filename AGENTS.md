@@ -23,7 +23,7 @@ Node.js 24 to 26. pnpm comes through npx; install nothing globally.
 | Add a page with no data (help, about) | `npm run page:new -- <name> --module <module> --static` |
 | Add a page with data from a new backend endpoint | `npm run page:new -- <name> --module <module> --endpoint /v1/<name>` |
 | Browser tests (build first: `npm run build`) | `npm run e2e`; set `PW_CHANNEL=msedge` or `chrome` |
-| Run everything locally | `npm start` (ports 4300, 4200, 3200, 3300) or `npm run docker:up` |
+| Run everything locally | `npm start` (ports 4300, 4400, 4200, 3200, 3300) or `npm run docker:up` |
 | Restore the vendor agent skills | `npx skills install` (reads `skills-lock.json`) |
 
 Run one project's target with `npx nx run <project>:<target>`, such as
@@ -37,6 +37,7 @@ apps/mobile/     Expo app: the same screens, drawn with React Native
 apps/studio/     Next.js studio: edit, preview, publish, roll back layouts; ask Gemini
 apps/bff/        Hono + Apollo Server (Federation 2 subgraph): builds screens, /graphql, /admin/graphql
 apps/core-stub/  Weather backend stand-in: REST from contracts/openapi, wttr.in adapter
+apps/flags/      Feature flag service, on its own: OFREP for the BFF's OpenFeature, its own page to switch flags
 modules/weather/ One business area: GraphQL, screen data, features, layouts, web and mobile entries
 packages/        Shared code with no business logic (contract, renderer core, registry, UI kits, tokens, clients)
 contracts/       GraphQL snapshot, OpenAPI contract, generated screen JSON Schema

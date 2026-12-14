@@ -1,0 +1,10 @@
+{
+  "id": "weather-by-airport",
+  "title": "Weather by airport",
+  "description": "Shows the weather at an airport, from its 3-letter code, such as DFW.",
+  "enabled": true,
+  "screen": "weather.home",
+  "choice": { "value": "airport", "label": "Airport" },
+  "input": { "param": "airport", "label": "Airport code", "schema": "input.schema.json" },
+  "actions": ["findWeather", "changeUnits", "refreshWeather"]
+}

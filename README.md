@@ -141,7 +141,7 @@ admin API, and the studio. [docs/mobile.md](docs/mobile.md) explains the mobile 
 it in a browser, an emulator or on a phone. [docs/rendering.md](docs/rendering.md) explains how the
 page updates after a button press, and the loading skeletons.
 [docs/decision-trees.md](docs/decision-trees.md) helps choose an approach when adding something.
-[docs/features.md](docs/features.md) explains features (weather by city, weather by zip code), how
+[docs/features.md](docs/features.md) explains features (weather by city, by zip code, by airport, by latitude and longitude), how
 to add one or turn one off, and the plan and open questions for feature flags.
 [docs/personas.md](docs/personas.md) explains personas: the demo sign-in, layout variants, parts and
 pages only some people get, and the folders for them. [docs/pages.md](docs/pages.md) explains the
@@ -153,6 +153,7 @@ a page that shows data a module already loads, with no deploy.
 ```
 apps/web/              Next.js shell: routes and menu from the BFF's pages list, draws screens
 apps/core-stub/        Weather backend stand-in: REST API from OpenAPI, the wttr.in adapter
+apps/flags/            Feature flag service, on its own: OpenFeature's OFREP for the BFF, and its own page to switch flags
 apps/bff/              Hono + Apollo host: loads modules, builds screens, /graphql, /admin/graphql, /health
 apps/mobile/           Expo app: the same screens from the BFF, drawn with React Native
 apps/studio/           Next.js studio: edit layout JSON, preview, save, publish, roll back, retire, ask Gemini

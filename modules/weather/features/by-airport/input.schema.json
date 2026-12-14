@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Weather by airport: input",
+  "description": "What a person types for \"Airport code\". The query parameter and state field are \"airport\".",
+  "type": "string",
+  "minLength": 1,
+  "pattern": "^[A-Za-z]{3}$"
+}

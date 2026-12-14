@@ -20,7 +20,7 @@ const fakeFetch: typeof fetch = async (input) => {
 
 const ADMIN_TOKEN = 'test-admin-token-0123456789';
 
-async function setup(options: { logger?: pino.Logger; rateLimit?: number; production?: boolean; adminToken?: string; corsOrigins?: string[]; sessionSecret?: string; assistant?: Parameters<typeof createApp>[0]['assistant'] } = {}) {
+async function setup(options: { logger?: pino.Logger; rateLimit?: number; production?: boolean; adminToken?: string; corsOrigins?: string[]; sessionSecret?: string; assistant?: Parameters<typeof createApp>[0]['assistant']; flags?: Parameters<typeof createApp>[0]['flags'] } = {}) {
   const source = createWeatherSource({ fetch: fakeFetch });
   const module = { ...weatherModule, context: () => ({ source }) };
   const registry = createMemoryRegistry();
@@ -507,24 +507,24 @@ describe('studio pages', () => {
 });
 
 describe('static pages', () => {
-  /** The weather module with an About page that has no data, served by noData. */
-  async function withAbout(requires?: string) {
+  /** The weather module with a Help page that has no data, served by noData. */
+  async function withHelp(requires?: string) {
     const source = createWeatherSource({ fetch: fakeFetch });
-    const about = { path: '/weather/about', title: 'About', screen: 'weather.about', widgets: [], ...(requires && { requires }) };
+    const about = { path: '/weather/help', title: 'Help', screen: 'weather.help', widgets: [], ...(requires && { requires }) };
     const module = {
       ...weatherModule,
       manifest: { ...weatherModule.manifest, routes: [...weatherModule.manifest.routes, about] },
-      screens: { ...weatherModule.screens, 'weather.about': noData },
+      screens: { ...weatherModule.screens, 'weather.help': noData },
       context: () => ({ source }),
     };
     const registry = createMemoryRegistry();
-    await registry.seed({ screenId: 'weather.about', rev: 'about-1', maxAgeSec: 60, spec: { root: 'h', elements: { h: { type: 'Heading', props: { text: 'About this app' } } } } }, 'seed');
+    await registry.seed({ screenId: 'weather.help', rev: 'help-1', maxAgeSec: 60, spec: { root: 'h', elements: { h: { type: 'Heading', props: { text: 'Help for this app' } } } } }, 'seed');
     const { app } = await createApp({ modules: [module], registry, logger: pino({ level: 'silent' }) });
     const ask = async (headers: Record<string, string> = {}) => {
       const response = await app.request('/graphql', {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...headers },
-        body: JSON.stringify({ query: '{ screen(id: "weather.about", ctx: { platform: "test" }) { spec } }' }),
+        body: JSON.stringify({ query: '{ screen(id: "weather.help", ctx: { platform: "test" }) { spec } }' }),
       });
       return (await response.json()) as { data?: { screen: { spec: { elements: Record<string, { props: { text: string } }> } } }; errors?: { extensions?: { code?: string } }[] };
     };
@@ -532,16 +532,16 @@ describe('static pages', () => {
   }
 
   it('serves the layout alone: noData calls nothing and adds no state', async () => {
-    const { ask } = await withAbout();
-    expect((await ask()).data?.screen.spec.elements.h?.props.text).toBe('About this app');
+    const { ask } = await withHelp();
+    expect((await ask()).data?.screen.spec.elements.h?.props.text).toBe('Help for this app');
   });
 
   it('refuses a page whose route needs a permission, though its loader checks nothing', async () => {
-    const { app, ask } = await withAbout('weather.station');
+    const { app, ask } = await withHelp('weather.station');
     expect((await ask()).errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
     const signIn = await app.request('/auth/sign-in', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ persona: 'expert' }) });
     const { token } = (await signIn.json()) as { token: string };
-    expect((await ask({ authorization: `Bearer ${token}` })).data?.screen.spec.elements.h?.props.text).toBe('About this app');
+    expect((await ask({ authorization: `Bearer ${token}` })).data?.screen.spec.elements.h?.props.text).toBe('Help for this app');
   });
 });
 
@@ -567,3 +567,63 @@ describe('the studio preview', () => {
     expect((await admin(PREVIEW, { t: page, p: { city: 'Dallas' } })).body.data?.preview.backend.city.name).toBe('Dallas');
   });
 });
+
+describe('feature flags', () => {
+  /** A stand-in flag service: OFREP, as the real one answers it. Flags are switched by setting `on`. */
+  function flagService() {
+    const on = new Map<string, boolean>();
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    const send: typeof fetch = async (input, init) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      const key = decodeURIComponent(new URL(request.url).pathname.match(/^\/ofrep\/v1\/evaluate\/flags\/(.+)$/)?.[1] ?? '');
+      if (!on.has(key)) return json({ key, errorCode: 'FLAG_NOT_FOUND' }, 404);
+      return json({ key, value: on.get(key), variant: on.get(key) ? 'on' : 'off', reason: 'STATIC' });
+    };
+    return { on, send };
+  }
+
+  const OPTIONS = '{ screen(id: "weather.home", ctx: { platform: "test" }, params: { city: "Dallas" }) { spec } }';
+  const choices = async (gql: Awaited<ReturnType<typeof setup>>['gql']) =>
+    ((await gql(OPTIONS)).body.data?.screen.spec.state.search.options as { value: string }[]).map((option) => option.value);
+
+  it('offers only the searches whose flags are on, from the next request, and the default for a flag never set', async () => {
+    const service = flagService();
+    const { gql } = await setup({ flags: { url: 'http://flags.test', fetch: service.send } });
+    expect(await choices(gql)).toEqual(['city', 'zip', 'airport', 'coords']);
+    service.on.set('weather-by-airport', false);
+    expect(await choices(gql)).toEqual(['city', 'zip', 'coords']);
+    service.on.set('weather-by-airport', true);
+    service.on.set('weather-by-zip', false);
+    expect(await choices(gql)).toEqual(['city', 'airport', 'coords']);
+  });
+
+  it('shows or hides whole pages by their flag: in the pages list, and at their address', async () => {
+    const service = flagService();
+    const { gql } = await setup({ flags: { url: 'http://flags.test', fetch: service.send } });
+    const paths = async () => ((await gql('{ pages { path } }')).body.data?.pages as { path: string }[]).map((page) => page.path);
+    const screen = async (id: string) => gql(`{ screen(id: "${id}", ctx: { platform: "test" }) { screenId } }`);
+    // Alerts and outlook are on unless turned off; About is off unless turned on.
+    expect(await paths()).toEqual(['/weather', '/weather/station', '/weather/alerts', '/weather/outlook']);
+    expect((await screen('weather.about')).body.errors?.[0]?.extensions?.code).toBe('NOT_FOUND');
+
+    service.on.set('weather-page-about', true);
+    service.on.set('weather-page-alerts', false);
+    expect(await paths()).toEqual(['/weather', '/weather/station', '/weather/outlook', '/weather/about']);
+    expect((await screen('weather.about')).body.data?.screen.screenId).toBe('weather.about');
+    expect((await screen('weather.alerts')).body.errors?.[0]?.extensions?.code).toBe('NOT_FOUND');
+  });
+
+  it('without a flag service, each feature is what its feature.json says', async () => {
+    const { gql } = await setup();
+    expect(await choices(gql)).toEqual(['city', 'zip', 'airport', 'coords']);
+  });
+
+  it('uses the defaults when the flag service does not answer', async () => {
+    const down: typeof fetch = async () => {
+      throw new Error('connection refused');
+    };
+    const { gql } = await setup({ flags: { url: 'http://flags.test', fetch: down } });
+    expect(await choices(gql)).toEqual(['city', 'zip', 'airport', 'coords']);
+  });
+});
+

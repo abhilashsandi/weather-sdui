@@ -23,6 +23,7 @@ A feature is a folder under `modules/<module>/features/` that owns one input rul
 
    `state.ts` needs no change.
 6. **Run the checks.** Run `npm run schemas:update`, then `npm run check`; `features.test.ts` lists anything missing. Add a browser test in `e2e/tests/weather.spec.ts`, and teach `e2e/fake-wttr.mjs` the new input.
-7. **Ship.** The new layout arrives in the registry as a draft. Publish it in the studio; until then apps keep the live version.
+7. **Name its flag.** Add the feature's id to `apps/flags/flags.json` with a title, so the flag service's page lists it. Until someone sets the flag, the feature is what its `feature.json` says.
+8. **Ship.** The new layout arrives in the registry as a draft. Publish it in the studio; until then apps keep the live version. Turn the feature on or off on the flag service's page (http://localhost:4400).
 
 **To turn a feature off,** set `"enabled": false` in its `feature.json`. That needs a rebuild and restart. Mutations keep accepting the old arguments.

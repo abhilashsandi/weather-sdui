@@ -1,17 +1,18 @@
 # Running with Docker
 
-Five containers, plus an optional database UI:
+Six containers, plus an optional database UI:
 
 | Container | Port | Is |
 | --- | --- | --- |
 | `dynamodb` | 8000 | DynamoDB Local: the screen registry, its data in a volume |
 | `core` | 4300 | The weather backend stand-in; calls wttr.in |
+| `flags` | 4400 | The feature flag service: which searches are on. Its own page at http://localhost:4400: sign in with your name and `FLAGS_ADMIN_TOKEN` (`local-only-flags-admin-token` unless `.env` sets one). Flags in a volume ([features.md](features.md#feature-flags)) |
 | `bff` | 4200 | Hono + Apollo; reads layouts from DynamoDB, calls the weather backend and Gemini |
 | `web` | 3200 | The app: http://localhost:3200/weather |
 | `studio` | 3300 | The studio: http://localhost:3300 |
 | `dynamodb-admin` (optional) | 8001 | A web UI for the database: http://localhost:8001 |
 
-All ports listen on this computer only. The `core`, `bff`, `web` and `studio` containers share one image,
+All ports listen on this computer only. The `core`, `flags`, `bff`, `web` and `studio` containers share one image,
 built from the `Dockerfile`.
 
 ## Settings: the .env file
@@ -38,7 +39,7 @@ docker compose up -d --build                 # the four containers
 docker compose --profile tools up -d         # the same, plus the database UI
 docker compose logs -f bff                   # the BFF's log
 docker compose down                          # stop; layouts stay in the volume
-docker compose down -v                       # stop and delete the layouts; next start loads the starting ones
+docker compose down -v                       # stop and delete the layouts and the flags; next start loads the starting layouts
 ```
 
 ### Behind a company proxy: `SELF_SIGNED_CERT_IN_CHAIN`
@@ -131,7 +132,7 @@ Leave out the two Gemini lines (`-v ...gemini_key.txt...` and `-e GEMINI_API_KEY
 there is no key file: Docker would otherwise create an empty folder at that path. Wait for
 `docker logs wsdui-bff` to say `BFF listening` before starting `web` and `studio`.
 
-To stop: `docker rm -f wsdui-dynamodb-admin wsdui-studio wsdui-web wsdui-bff wsdui-core wsdui-dynamodb`,
+To stop: `docker rm -f wsdui-dynamodb-admin wsdui-studio wsdui-web wsdui-bff wsdui-flags wsdui-core wsdui-dynamodb`,
 then `docker network rm weather-sdui`. `docker volume rm weather-sdui-dynamodb` deletes the
 layouts.
 

@@ -35,7 +35,8 @@ export const cityId = (city: string) =>
   city.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 
 /** The cache key of a place: "new-york" for a city, "zip:75201" for a zip code. */
-const placeKey = (place: Place) => ('zip' in place ? `zip:${place.zip.trim()}` : cityId(place.city));
+const placeKey = (place: Place) =>
+  'zip' in place ? `zip:${place.zip.trim()}` : 'airport' in place ? `airport:${place.airport}` : 'lat' in place ? `point:${place.lat},${place.lon}` : cityId(place.city);
 
 /**
  * The weather backend through its generated OpenAPI client, behind an in-memory cache per place

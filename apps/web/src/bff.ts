@@ -82,8 +82,8 @@ export interface SitePage {
   widgets: string[];
 }
 
-/** The pages this build knows without asking: the modules' own. */
-const BUILT_IN: SitePage[] = routes.map((route) => ({ path: route.path, title: route.title, screenId: route.screen, module: route.module, requires: route.requires, source: 'module', hidden: false, widgets: route.widgets }));
+/** The pages this build knows without asking: the modules' own, less any whose flag is off by default. */
+const BUILT_IN: SitePage[] = routes.filter((route) => route.flag?.default !== false).map((route) => ({ path: route.path, title: route.title, screenId: route.screen, module: route.module, requires: route.requires, source: 'module', hidden: false, widgets: route.widgets }));
 
 /**
  * Every page, in menu order, from the BFF: so a page published in the studio is in the menu and

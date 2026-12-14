@@ -163,7 +163,45 @@ describe('weather.home', () => {
     expect(screen.params).toEqual({ by: 'city', city: 'Dallas', units: 'F' });
     expect(screen.spec.state).toMatchObject({ search: { by: 'city', many: false, options: [{ value: 'city', label: 'City' }] } });
     turnOn();
-    await expect(filled({})).rejects.toThrow('no feature turned on');
+    // Every search off: the page says so instead of failing.
+    expect((await filled({})).spec.state).toMatchObject({ status: 'unavailable', notice: { title: 'Searching is turned off' }, search: { options: [] } });
+  });
+
+  it('asks the flag service which features are on, with feature.json as the answer when no flag is set', async () => {
+    turnOn('city', 'zip', 'airport', 'coords');
+    const asked: string[] = [];
+    // The flag service, as OpenFeature answers for one request: zip is turned off, the rest are not set.
+    const flag = async (key: string, fallback: boolean) => (asked.push(key), key === 'weather-by-zip' ? false : fallback);
+    const ctx = { ...context(fromFixture), flag } as unknown as BffContext;
+    const data = await weatherHome({ by: 'zip', zip: '75201' }, ctx);
+    expect(asked).toEqual(['weather-by-city', 'weather-by-zip', 'weather-by-airport', 'weather-by-coords']);
+    expect(data.params).toMatchObject({ by: 'city' });
+    expect((data.state as { search: { options: { value: string }[] } }).search.options.map((option) => option.value)).toEqual(['city', 'airport', 'coords']);
+  });
+});
+
+describe('searching by airport and by latitude and longitude', () => {
+  beforeEach(() => turnOn('city', 'zip', 'airport', 'coords'));
+  afterEach(() => FEATURES.forEach((feature, index) => (feature.manifest.enabled = switches[index]!)));
+
+  it('asks the backend for the airport, and heads the page with its code and town', async () => {
+    const places: unknown[] = [];
+    const source: WeatherSource = { get: async (place) => (places.push(place), fromFixture.get(place)) };
+    const screen = await filled({ by: 'airport', airport: 'dfw' }, source);
+    expect(places).toEqual([{ airport: 'DFW' }]);
+    expect(screen.params).toEqual({ by: 'airport', airport: 'DFW', units: 'F' });
+    expect(screen.spec.state).toMatchObject({ status: 'ok', weather: { place: 'DFW · Dallas, Texas' }, search: { by: 'airport', many: true } });
+  });
+
+  it('asks the backend for the point, however it was typed, and refuses one out of range', async () => {
+    const places: unknown[] = [];
+    const source: WeatherSource = { get: async (place) => (places.push(place), fromFixture.get(place)) };
+    const screen = await filled({ by: 'coords', coords: ' 32.780, -96.80 ' }, source);
+    expect(places).toEqual([{ lat: 32.78, lon: -96.8 }]);
+    expect(screen.params).toMatchObject({ by: 'coords', coords: '32.78,-96.8' });
+    expect(screen.spec.state).toMatchObject({ weather: { place: 'Dallas, Texas (32.78, -96.8)' } });
+    expect((await filled({ by: 'coords', coords: '95, 10' })).spec.state).toMatchObject({ status: 'invalid', notice: { title: 'Check the latitude and longitude', message: 'Latitude is -90 to 90.' } });
+    expect((await filled({ by: 'airport', airport: 'DF1' })).spec.state).toMatchObject({ status: 'invalid', notice: { message: 'Enter a 3-letter airport code, such as DFW.' } });
   });
 
   it('still opens links from before features: ?city= picks the city feature, ?zip= the zip feature', async () => {

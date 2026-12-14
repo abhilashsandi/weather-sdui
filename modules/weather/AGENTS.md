@@ -1,6 +1,6 @@
 # modules/weather
 
-One business area: weather by city and by US zip code. It owns its GraphQL types and resolvers (`bff/`), screen data (`bff/screen-data.ts`), features (`features/`), layout (`screens/weather.home.json`), and web and mobile entries.
+One business area: weather by city, by US zip code, by airport code and by latitude and longitude. Each search is a feature with a flag in the flag service (docs/features.md). It owns its GraphQL types and resolvers (`bff/`), screen data (`bff/screen-data.ts`), features (`features/`), layout (`screens/weather.home.json`), and web and mobile entries.
 
 - **Imports:** packages only. Never import an app or another module.
 - **Features:**

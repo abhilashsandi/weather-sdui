@@ -16,6 +16,12 @@ export const ModuleManifest = z.strictObject({
       widgets: z.array(z.string()).default([]),
       /** Only people with this permission see the page in menus. The BFF checks it again for the screen. */
       requires: z.string().regex(/^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/).optional(),
+      /**
+       * A feature flag that shows or hides the page, read through OpenFeature on every request. When
+       * it is off the page leaves the menus and its address finds nothing. `default` is the answer
+       * when the flag is not set or the flag service cannot be reached.
+       */
+      flag: z.strictObject({ key: z.string().regex(/^[a-z][a-z0-9.-]{0,79}$/), default: z.boolean() }).optional(),
     }),
   ),
   /** Feature flags the module reads. None yet. */
@@ -87,6 +93,13 @@ export interface BffContext {
    * overrides what the request headers said about the app.
    */
   screen(screenId: string, params: Record<string, string>, client?: ClientContext): Promise<Screen>;
+  /**
+   * Whether a feature flag is on for this request, from the flag service through OpenFeature,
+   * such as `flag('weather-by-zip', true)`. `fallback` is the answer when the flag was never set
+   * or the service cannot be reached. Asked once per request and key. Left out in some tests:
+   * then use the fallback.
+   */
+  flag?(key: string, fallback: boolean): Promise<boolean>;
 }
 
 /**

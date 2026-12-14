@@ -1,0 +1,10 @@
+{
+  "id": "weather-by-coords",
+  "title": "Weather by latitude and longitude",
+  "description": "Shows the weather at a point, given as latitude and longitude, such as 32.78, -96.80.",
+  "enabled": true,
+  "screen": "weather.home",
+  "choice": { "value": "coords", "label": "Lat/lon" },
+  "input": { "param": "coords", "label": "Latitude, longitude", "schema": "input.schema.json" },
+  "actions": ["findWeather", "changeUnits", "refreshWeather"]
+}
