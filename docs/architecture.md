@@ -248,8 +248,8 @@ apps/core-stub/src/
 ├─ city.ts                 Checks the city name
 ├─ adapters/wttr/          The partner adapter
 │  ├─ client.ts            Calls wttr.in, with a timeout and one retry
-│  ├─ schema.ts            Zod check of wttr.in's reply
-│  ├─ map.ts               Turns it into the canonical model (WeatherReport)
+│  ├─ schema.ts            Zod check of wttr.in's reply: every field it sends
+│  ├─ map.ts               Turns it into the canonical model (WeatherReport), every reading under its own names
 │  └─ fixtures/dallas.json A real wttr.in reply, for tests
 └─ core.test.ts            The adapter, and every answer checked against the contract's schemas
 ```
@@ -437,7 +437,8 @@ The studio checks and previews the new component as soon as the BFF and studio a
 1. Create `modules/<name>/` with `module.json`, `screens/`, `bff/` and `web/`, shaped like
    the weather module.
 2. In `bff/index.ts`, export a `BffModule`: GraphQL types and resolvers, a data loader per
-   screen, and per-request context.
+   screen, and per-request context. Optionally `inspect`, which gives the studio's Data panel the
+   backend's whole answer for a screen.
 3. In `web/index.ts`, export a `WebModule`: mutation documents and widgets.
 4. Add it to `apps/bff/src/modules.ts`, `apps/web/src/modules.ts` and `apps/web/app/modules.css`.
 

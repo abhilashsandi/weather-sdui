@@ -57,6 +57,11 @@ export interface components {
             name: string;
             region: string;
             country: string;
+            /** @description Of the partner's nearest station. */
+            latitude?: number;
+            longitude?: number;
+            /** @description Of the nearest town */
+            population?: number;
         };
         Current: {
             tempF: number;
@@ -73,6 +78,18 @@ export interface components {
             uvIndex: number;
             visibilityMiles: number;
             visibilityKm: number;
+            /** @description Where the wind comes from */
+            windDegrees?: number;
+            /** @description Percent. */
+            cloudCover?: number;
+            /** @description Millibars. */
+            pressureMb?: number;
+            pressureInches?: number;
+            /** @description Rain or snow in the last hours */
+            precipMm?: number;
+            precipInches?: number;
+            /** @description The partner's weather condition code */
+            weatherCode?: number;
         };
         Day: {
             /** Format: date */
@@ -87,6 +104,23 @@ export interface components {
             /** @description Local time, such as "07:18 AM". */
             sunrise: string;
             sunset: string;
+            /** @description The day's average temperature. */
+            avgF?: number;
+            avgC?: number;
+            /** @description Hours of sunshine. */
+            sunHours?: number;
+            /** @description Snow over the day */
+            snowCm?: number;
+            /** @description The day's highest UV index. */
+            uvIndex?: number;
+            moonrise?: string;
+            moonset?: string;
+            /** @description Such as "Waning Crescent". */
+            moonPhase?: string;
+            /** @description Percent. */
+            moonIllumination?: number;
+            /** @description The day every three hours, with every reading. */
+            hours?: components["schemas"]["Hour"][];
         };
         Hour: {
             /** @description Local time, such as "15:00". */
@@ -96,6 +130,48 @@ export interface components {
             /** @description Percent. */
             rainChance: number;
             description: string;
+            feelsLikeF?: number;
+            feelsLikeC?: number;
+            dewPointF?: number;
+            dewPointC?: number;
+            heatIndexF?: number;
+            heatIndexC?: number;
+            windChillF?: number;
+            windChillC?: number;
+            windMph?: number;
+            windKmph?: number;
+            windGustMph?: number;
+            windGustKmph?: number;
+            /** @description Compass point, such as "WNW". */
+            windDirection?: string;
+            windDegrees?: number;
+            /** @description Percent. */
+            humidity?: number;
+            /** @description Percent. */
+            cloudCover?: number;
+            pressureMb?: number;
+            pressureInches?: number;
+            precipMm?: number;
+            precipInches?: number;
+            visibilityKm?: number;
+            visibilityMiles?: number;
+            uvIndex?: number;
+            weatherCode?: number;
+            /** @description Percent */
+            snowChance?: number;
+            thunderChance?: number;
+            fogChance?: number;
+            frostChance?: number;
+            sunshineChance?: number;
+            overcastChance?: number;
+            windyChance?: number;
+            highTempChance?: number;
+            /** @description The chance it stays dry. */
+            dryChance?: number;
+            /** @description Shortwave radiation */
+            solarRadiation?: number;
+            /** @description Diffuse radiation */
+            diffuseRadiation?: number;
         };
         WeatherReport: {
             city: components["schemas"]["City"];
@@ -104,7 +180,7 @@ export interface components {
             current: components["schemas"]["Current"];
             /** @description Today and the next days. */
             days: components["schemas"]["Day"][];
-            /** @description Today, every three hours. */
+            /** @description Today, every three hours. The same as days[0].hours. */
             hours: components["schemas"]["Hour"][];
         };
     };

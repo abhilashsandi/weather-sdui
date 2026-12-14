@@ -120,7 +120,7 @@ part of the app's federated graph.
 | `screens` | Every screen with its live and newest version |
 | `versions(screenId)`, `version(screenId, version)` | Saved versions, newest first, with the layout JSON |
 | `audit(screenId)` | The change log, newest first |
-| `preview(template, params)` | Checks a layout and fills it with real data, as the app would get it, without saving |
+| `preview(template, params, persona)` | Checks a layout and fills it with real data, as the app would get it, without saving. `backend` is what the module's backend gave for the same params, whole (the module's `inspect`) |
 | `saveDraft(screenId, template, baseVersion, note)` | Saves a new version as a draft. Answers `problems` when the layout breaks the contract and `conflict` when someone saved first |
 | `publish(screenId, version, note)` | Makes a version live. An older version is a rollback. A retired version is refused |
 | `retire(screenId, version, note)` | Takes a version out of use for good. The live version is refused |
@@ -159,15 +159,21 @@ On a screen's page:
    it. Buttons in the preview do not call the BFF. **Preview as persona** shows it as Everyday or
    Expert would get it: parts marked `requires` disappear for a persona without that permission.
    A variant opens previewed as its own persona.
-3. **Problems** from the contract check are listed, and **Save as draft** stays off until there
+3. **Data**, under the preview, lists what the layout can show: every path in the screen's state,
+   such as `/weather/temperature`, with its live value for the city chosen, and **Copy** for the
+   binding `{ "$state": "/weather/temperature" }`. **From the backend** lists everything the
+   module's backend gave for the same city, such as each day's three-hourly readings: a field
+   there that the screen lacks needs adding in the page's loader and state schema first. **Find a
+   field** narrows either list.
+4. **Problems** from the contract check are listed, and **Save as draft** stays off until there
    are none.
-4. **Save as draft** creates the next version, with an optional note. The app is unchanged.
-5. **Compare** shows the line-by-line difference between the live version and the editor or any
+5. **Save as draft** creates the next version, with an optional note. The app is unchanged.
+6. **Compare** shows the line-by-line difference between the live version and the editor or any
    saved version.
-6. **Publish** makes a version live. On an older version the button says **Roll back**. Each
+7. **Publish** makes a version live. On an older version the button says **Roll back**. Each
    version shows its status, the renderer it needs and the start of its hash.
-7. **Retire** takes a version that is not live out of use for good.
-8. **Ask Gemini**: describe a change, such as "Move the forecast above Right now". The proposal
+8. **Retire** takes a version that is not live out of use for good.
+9. **Ask Gemini**: describe a change, such as "Move the forecast above Right now". The proposal
    replaces the editor's text, the comparison shows before and after, the preview shows the
    result, and the note is filled in. **Undo** puts your text back. Nothing is saved until you
    save it.

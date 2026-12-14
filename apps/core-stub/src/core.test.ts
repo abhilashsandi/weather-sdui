@@ -23,11 +23,32 @@ describe('wttr.in adapter', () => {
     const result = await fetchWeather('Dallas', { fetch: answering(json()) });
     if (!result.ok) throw new Error(result.detail);
     const { report } = result;
-    expect(report.city).toEqual({ id: 'dallas', name: 'Dallas', region: 'Texas', country: 'United States of America' });
+    expect(report.city).toMatchObject({ id: 'dallas', name: 'Dallas', region: 'Texas', country: 'United States of America' });
     expect(report.current).toMatchObject({ tempF: 62, tempC: 16, description: 'Sunny', humidity: 37, windDirection: 'WNW' });
     expect(report.days).toHaveLength(3);
     expect(report.days[0]).toMatchObject({ sunrise: '07:18 AM', sunset: '05:21 PM' });
     expect(report.hours.map((hour) => hour.time)).toEqual(['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00']);
+  });
+
+  it('maps every reading wttr.in gives: the place, now, each day and each day\'s three-hourly readings', async () => {
+    const result = await fetchWeather('Dallas', { fetch: answering(json()) });
+    if (!result.ok) throw new Error(result.detail);
+    const { report } = result;
+    expect(report.city).toMatchObject({ latitude: 32.783, longitude: -96.8, population: 1211704 });
+    expect(report.current).toMatchObject({ pressureMb: 1019, cloudCover: 0, precipMm: 0, windDegrees: 294, weatherCode: 113 });
+    expect(report.days[0]).toMatchObject({ sunHours: expect.any(Number), moonPhase: expect.any(String), moonIllumination: expect.any(Number) });
+    expect(report.days.map((day) => day.hours?.length)).toEqual([8, 8, 8]);
+    expect(report.days[0]!.hours).toEqual(report.hours);
+    expect(Object.keys(report.hours[0]!)).toEqual(expect.arrayContaining(['dewPointF', 'windGustMph', 'thunderChance', 'frostChance', 'snowChance', 'solarRadiation']));
+  });
+
+  it('maps a reply without the optional readings, leaving them out', async () => {
+    const bare = JSON.parse(fixture);
+    for (const name of ['pressure', 'cloudcover', 'winddirDegree']) delete bare.current_condition[0][name];
+    const result = await fetchWeather('Dallas', { fetch: answering(new Response(JSON.stringify(bare), { status: 200 })) });
+    if (!result.ok) throw new Error(result.detail);
+    expect(result.report.current).not.toHaveProperty('pressureMb');
+    expect(result.report.current.tempF).toBe(62);
   });
 
   it('treats wttr.in\'s plain-text error as "not found", without retrying', async () => {

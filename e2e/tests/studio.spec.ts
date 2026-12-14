@@ -97,3 +97,18 @@ test('Gemini proposes a change into the editor; a person reviews and saves it', 
   await expect(page.getByText("Gemini's change was undone.")).toBeVisible();
   await expect(page.getByLabel('What changed (optional)')).toHaveValue('');
 });
+
+test('the editor lists the data a layout can bind to, and everything the backend gave', async ({ page }) => {
+  await page.goto(`${STUDIO}/screens/weather.home`);
+  const data = page.getByRole('region', { name: 'Data' });
+  const fields = data.getByRole('region', { name: 'Fields' });
+  // The screen's state, with live values and a binding to copy.
+  await expect(fields.getByRole('cell', { name: '/weather/temperature', exact: true })).toBeVisible();
+  await data.getByLabel('Find a field').fill('weather/place');
+  await expect(fields.getByRole('row')).toHaveCount(2);
+  await expect(fields.getByRole('cell', { name: '"Dallas, Texas"' })).toBeVisible();
+  // The backend's whole answer: more than the screen shows, such as tomorrow's chance of thunder.
+  await data.getByRole('button', { name: 'From the backend' }).click();
+  await data.getByLabel('Find a field').fill('days/1/hours/5/thunderChance');
+  await expect(fields.getByRole('cell', { name: '/days/1/hours/5/thunderChance', exact: true })).toBeVisible();
+});

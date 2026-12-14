@@ -10,9 +10,11 @@ export interface PreviewState {
   screen?: ScreenEnvelope;
   problems: string[];
   checking: boolean;
+  /** What the module's backend gave for the same params, whole. */
+  backend?: unknown;
 }
 
-const PREVIEW = 'query Preview($t: JSON!, $p: JSON, $persona: String) { preview(template: $t, params: $p, persona: $persona) { screen problems } }';
+const PREVIEW = 'query Preview($t: JSON!, $p: JSON, $persona: String) { preview(template: $t, params: $p, persona: $persona) { screen problems backend } }';
 
 /**
  * Checks the layout and fills it with real data through the admin API, a short pause after the
@@ -30,10 +32,10 @@ export function usePreview(parsed: Parsed, city: string, editor: string, persona
     let stale = false;
     const timer = setTimeout(async () => {
       try {
-        const answer = await adminFromBrowser<{ preview: { screen: unknown; problems: string[] } }>(PREVIEW, { t: parsed.value, p: { city }, persona }, editor);
+        const answer = await adminFromBrowser<{ preview: { screen: unknown; problems: string[]; backend: unknown } }>(PREVIEW, { t: parsed.value, p: { city }, persona }, editor);
         if (stale) return;
         const screen = ScreenEnvelope.safeParse(answer.preview.screen);
-        setPreview({ screen: screen.success ? screen.data : undefined, problems: answer.preview.problems, checking: false });
+        setPreview({ screen: screen.success ? screen.data : undefined, problems: answer.preview.problems, checking: false, backend: answer.preview.backend });
       } catch (error) {
         if (!stale) setPreview({ problems: [`Preview: ${error instanceof Error ? error.message : error}`], checking: false });
       }

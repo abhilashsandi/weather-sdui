@@ -99,8 +99,13 @@ export function adminResolvers({ registry, store, pages, modules, fill, assistan
         const persona = personaById(args.persona ?? undefined) ?? GUEST;
         const as: BffContext = { ...ctx.bff, session: { ...ctx.bff.session, persona: persona.id, entitlements: persona.entitlements } };
         try {
-          const filled = await fill(ScreenTemplate.parse(args.template), params.data, as);
-          return { screen: filled.screen ?? null, problems: filled.problems };
+          const template = ScreenTemplate.parse(args.template);
+          const filled = await fill(template, params.data, as);
+          // The backend's whole answer, so the studio can show what else the page could use.
+          const loader = template.page?.dataFrom ?? (pages.ownerOf(template.screenId) ? template.screenId : (await pages.studio(template.screenId))?.dataFrom);
+          const owner = loader ? modules.find((module) => Object.hasOwn(module.screens, loader)) : undefined;
+          const backend = owner?.inspect && loader ? await owner.inspect(loader, params.data, as).catch(() => null) : null;
+          return { screen: filled.screen ?? null, problems: filled.problems, backend };
         } catch (error) {
           if (error instanceof GraphQLError && error.extensions?.code === 'FORBIDDEN') {
             return { screen: null, problems: [`${error.message} Preview it as another persona.`] };

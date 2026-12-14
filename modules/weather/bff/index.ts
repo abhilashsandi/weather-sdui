@@ -3,7 +3,7 @@ import { ModuleManifest, type BffModule } from '@weather-sdui/sdui-contract';
 import manifestJson from '../module.json' with { type: 'json' };
 import { resolvers } from './resolvers.js';
 import { typeDefs } from './schema.js';
-import { weatherHome, weatherStation, type WeatherContext } from './screen-data.js';
+import { inspectWeather, weatherHome, weatherStation, type WeatherContext } from './screen-data.js';
 import { createWeatherSource } from './source.js';
 
 /** Shared by all requests, so its cache works across them. */
@@ -16,6 +16,8 @@ export const weatherModule: BffModule = {
   resolvers,
   screens: { 'weather.home': weatherHome, 'weather.station': weatherStation },
   context: (): WeatherContext => ({ source }),
+  // Every weather screen reads the same report, so the studio is shown the same for each.
+  inspect: (_screenId, params, ctx) => inspectWeather(params, ctx),
 };
 
 /** Where this module's stored screen layouts are, for the file-based screen store. */

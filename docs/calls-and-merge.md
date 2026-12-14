@@ -208,6 +208,28 @@ keeps the zip code as the city's id.
 | JSON that passes the Zod check | 200 with the canonical `WeatherReport` |
 | Text such as `location not found`, even with status 500 | 404 `CITY_NOT_FOUND` |
 | Another error or a timeout (4 s) | Tries once more, then 503 `PARTNER_UNAVAILABLE` |
+
+### Everything wttr.in gives
+
+The canonical `WeatherReport` carries every reading in wttr.in's reply, under the backend's own
+names, so a new page can use any of them without changing the backend. The fields the first
+screens used are required; the rest are optional, and left out when wttr.in does not send one.
+
+| Part | Fields |
+| --- | --- |
+| `city` | `id`, `name`, `region`, `country`, `latitude`, `longitude`, `population` |
+| `current` | Temperature and feels-like (F and C), `description`, `humidity`, wind (mph, km/h, compass point, degrees), `uvIndex`, visibility (miles, km), `cloudCover`, pressure (mb, inches), precipitation (mm, inches), `weatherCode` |
+| `days[]` (today and the next two) | `date`, high, low and average (F and C), `description`, `rainChance`, `sunrise`, `sunset`, `moonrise`, `moonset`, `moonPhase`, `moonIllumination`, `sunHours`, `snowCm`, `uvIndex`, and `hours`: the day every three hours |
+| `hours[]` and `days[].hours[]` | Temperature, feels-like, dew point, heat index and wind chill (F and C); wind and gusts (mph, km/h), direction and degrees; `humidity`, `cloudCover`, pressure, precipitation, visibility, `uvIndex`, `weatherCode`, `description`; the chance of rain, snow, thunder, fog, frost, sunshine, overcast, wind, high temperature and staying dry; solar and diffuse radiation |
+
+`hours` is today's, the same as `days[0].hours`. Left out on purpose: wttr.in's image links (the
+apps draw their own) and its echo of the request.
+
+What wttr.in does not give: **past weather** (it starts today) and **official alerts**. A history
+page needs a provider with past data, and an alerts page one with warnings, each behind its own
+adapter and endpoint (`npm run page:new -- <name> --endpoint /v1/<name>`, [pages.md](pages.md)). Alerts
+made from the forecast itself, such as a high chance of thunder or frost in the next hours, can use
+what is here.
 | JSON in another shape | 503 `PARTNER_UNAVAILABLE` at once: asking again would get the same reply |
 
 ## Headers on every call

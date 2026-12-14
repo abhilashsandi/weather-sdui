@@ -118,3 +118,21 @@ h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
 .hash { margin-left: 0.5rem; font: 0.75rem Consolas, "Cascadia Mono", monospace; color: var(--color-muted); }
 .row-retired td { color: var(--color-muted); }
 .page-panel .row-actions { justify-content: flex-start; gap: 0.5rem; }
+
+/* The data behind the preview: the screen's state, and the backend's whole answer. */
+.data-panel { margin-top: 1rem; }
+.data-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.data-head h2 { margin: 0; }
+.data-panel > p { margin: 0.4rem 0; font-size: 0.85rem; line-height: 1.5; }
+.data-tabs { display: inline-flex; border: 1px solid var(--color-line); border-radius: 999px; padding: 0.15rem; background: var(--color-surface); }
+.data-tabs button { min-height: 2.25rem; padding: 0 0.85rem; border: 0; border-radius: 999px; background: none; color: var(--color-muted); font: 600 0.85rem var(--font-sans); cursor: pointer; }
+.data-tabs button[aria-pressed='true'] { background: var(--color-ink); color: var(--color-surface); }
+.data-tabs button:disabled { opacity: 0.5; cursor: not-allowed; }
+.data-filter { margin: 0.4rem 0; }
+.data-table { max-height: 22rem; overflow: auto; border: 1px solid var(--color-line); border-radius: 0.5rem; background: var(--color-surface); }
+.data-table table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.data-table th { position: sticky; top: 0; background: var(--color-surface); text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--color-line); }
+.data-table td { padding: 0.3rem 0.6rem; border-bottom: 1px solid var(--color-line); vertical-align: top; }
+.data-table code { overflow-wrap: anywhere; }
+.data-value { max-width: 14rem; overflow-wrap: anywhere; color: var(--color-ink); }
+.data-group td { color: var(--color-muted); background: var(--color-paper); }

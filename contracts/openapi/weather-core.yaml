@@ -78,6 +78,9 @@ components:
         name: { type: string, description: The partner's nearest station, which can be another town. }
         region: { type: string }
         country: { type: string }
+        latitude: { type: number, description: Of the partner's nearest station. }
+        longitude: { type: number }
+        population: { type: number, description: Of the nearest town, as the partner gives it. }
     Current:
       type: object
       required: [tempF, tempC, feelsLikeF, feelsLikeC, description, humidity, windMph, windKmph, windDirection, uvIndex, visibilityMiles, visibilityKm]
@@ -94,6 +97,13 @@ components:
         uvIndex: { type: number }
         visibilityMiles: { type: number }
         visibilityKm: { type: number }
+        windDegrees: { type: number, description: Where the wind comes from, 0 to 360. }
+        cloudCover: { type: number, description: Percent. }
+        pressureMb: { type: number, description: Millibars. }
+        pressureInches: { type: number }
+        precipMm: { type: number, description: Rain or snow in the last hours, in millimetres. }
+        precipInches: { type: number }
+        weatherCode: { type: number, description: The partner's weather condition code, such as 113 for clear. }
     Day:
       type: object
       required: [date, highF, lowF, highC, lowC, description, rainChance, sunrise, sunset]
@@ -107,6 +117,19 @@ components:
         rainChance: { type: number, description: Percent. }
         sunrise: { type: string, description: 'Local time, such as "07:18 AM".' }
         sunset: { type: string }
+        avgF: { type: number, description: The day's average temperature. }
+        avgC: { type: number }
+        sunHours: { type: number, description: Hours of sunshine. }
+        snowCm: { type: number, description: Snow over the day, in centimetres. }
+        uvIndex: { type: number, description: The day's highest UV index. }
+        moonrise: { type: string }
+        moonset: { type: string }
+        moonPhase: { type: string, description: 'Such as "Waning Crescent".' }
+        moonIllumination: { type: number, description: Percent. }
+        hours:
+          type: array
+          description: The day every three hours, with every reading.
+          items: { $ref: "#/components/schemas/Hour" }
     Hour:
       type: object
       required: [time, tempF, tempC, rainChance, description]
@@ -116,6 +139,41 @@ components:
         tempC: { type: number }
         rainChance: { type: number, description: Percent. }
         description: { type: string }
+        feelsLikeF: { type: number }
+        feelsLikeC: { type: number }
+        dewPointF: { type: number }
+        dewPointC: { type: number }
+        heatIndexF: { type: number }
+        heatIndexC: { type: number }
+        windChillF: { type: number }
+        windChillC: { type: number }
+        windMph: { type: number }
+        windKmph: { type: number }
+        windGustMph: { type: number }
+        windGustKmph: { type: number }
+        windDirection: { type: string, description: 'Compass point, such as "WNW".' }
+        windDegrees: { type: number }
+        humidity: { type: number, description: Percent. }
+        cloudCover: { type: number, description: Percent. }
+        pressureMb: { type: number }
+        pressureInches: { type: number }
+        precipMm: { type: number }
+        precipInches: { type: number }
+        visibilityKm: { type: number }
+        visibilityMiles: { type: number }
+        uvIndex: { type: number }
+        weatherCode: { type: number }
+        snowChance: { type: number, description: Percent, as are the other chances. }
+        thunderChance: { type: number }
+        fogChance: { type: number }
+        frostChance: { type: number }
+        sunshineChance: { type: number }
+        overcastChance: { type: number }
+        windyChance: { type: number }
+        highTempChance: { type: number }
+        dryChance: { type: number, description: The chance it stays dry. }
+        solarRadiation: { type: number, description: Shortwave radiation, W/m². }
+        diffuseRadiation: { type: number, description: Diffuse radiation, W/m². }
     WeatherReport:
       type: object
       required: [city, observedAt, current, days, hours]
@@ -129,5 +187,5 @@ components:
           items: { $ref: "#/components/schemas/Day" }
         hours:
           type: array
-          description: Today, every three hours.
+          description: Today, every three hours. The same as days[0].hours.
           items: { $ref: "#/components/schemas/Hour" }

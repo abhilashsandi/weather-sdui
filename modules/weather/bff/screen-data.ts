@@ -73,6 +73,20 @@ const linkTo = (path: string, params: Record<string, string>) => `${path}?${new 
  * What both weather screens start from: the feature chosen by `by` (or by which input is set),
  * the checked input, the units, and the report from the backend when the input is valid.
  */
+/**
+ * For the studio: the weather backend's whole report for the place the params ask for, as the
+ * typed client gives it. The loaders pick what each screen shows from it.
+ */
+export async function inspectWeather(params: Record<string, string>, ctx: Parameters<ScreenData>[1]): Promise<unknown> {
+  const { source } = ctx.modules.weather as WeatherContext;
+  const feature = featureFor(params);
+  const asked = params[feature.manifest.input.param] ?? feature.defaultValue;
+  const parsed = feature.input.safeParse(asked);
+  if (!parsed.success) return { problem: parsed.error.issues[0]?.message ?? 'Check what you typed.' };
+  const result = await source.get(feature.place(parsed.data));
+  return result.ok ? result.report : { problem: result.detail, reason: result.reason };
+}
+
 async function lookUp(params: Record<string, string>, ctx: Parameters<ScreenData>[1]) {
   const { source, fresh } = ctx.modules.weather as WeatherContext;
   const feature = featureFor(params);
