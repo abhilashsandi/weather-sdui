@@ -63,6 +63,11 @@ export interface ClientContext {
   /** The semver of the app's SDUI renderer; decides which screen version it gets. */
   rendererVersion?: string;
   locale?: string;
+  /**
+   * The screen the app is showing, sent on mutations. When it is a studio page whose data comes
+   * from the screen a mutation rebuilds, the reply is that page, so it keeps its own layout.
+   */
+  page?: string;
 }
 
 export interface BffContext {
@@ -92,6 +97,12 @@ export type ScreenData = (
   params: Record<string, string>,
   ctx: BffContext,
 ) => Promise<{ params: Record<string, string>; state: Record<string, unknown>; maxAgeSec?: number }>;
+
+/**
+ * The loader for a page with no data of its own, such as a help or about page: everything it
+ * shows is in its layout. It calls nothing, so the page is the layout alone.
+ */
+export const noData: ScreenData = async (params) => ({ params, state: {} });
 
 /** What a module's `bff` entry exports. The BFF host loads it without knowing the module. */
 export interface BffModule {

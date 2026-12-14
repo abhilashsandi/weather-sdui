@@ -36,6 +36,19 @@ flowchart TD
 [features.md](features.md) shows what a feature folder holds, the steps to add one, and how to turn
 one off.
 
+## A new page. Code, or the studio?
+
+```mermaid
+flowchart TD
+  A{Does the page need data<br/>the BFF does not load yet?} -->|Yes| G[npm run page:new in the module:<br/>route, loader, layout, test.<br/>Deploy the BFF]
+  A -->|No data at all:<br/>help, about| T[npm run page:new --static:<br/>route and layout only.<br/>Deploy the BFF once]
+  A -->|No| B{Is it the same page,<br/>laid out for one persona?}
+  B -->|Yes| V[A layout variant.<br/>Publish it in the studio]
+  B -->|No| S[New page in the studio,<br/>with data from an existing screen.<br/>Publish it. No deploy]
+```
+
+[pages.md](pages.md) has both ways and the checks the BFF makes.
+
 ## I need to change a screen. What has to ship?
 
 ```mermaid

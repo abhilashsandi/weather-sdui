@@ -54,7 +54,8 @@ export function ModulePage({ moduleId, widgets, initial }: Props) {
       try {
         const response = await fetch('/api/graphql', {
           method: 'POST',
-          headers: { 'content-type': 'application/json', ...CLIENT_HEADERS },
+          // The screen shown: on a studio page, the reply is that page rather than the screen its data comes from.
+          headers: { 'content-type': 'application/json', ...CLIENT_HEADERS, 'x-sdui-page': screen.screenId },
           body: JSON.stringify({ query, variables }),
         });
         setLog(`POST /api/graphql ${name}, status ${response.status}`);

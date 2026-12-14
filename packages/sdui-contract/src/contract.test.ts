@@ -273,6 +273,22 @@ describe('personas in the contract', () => {
     expect(ScreenTemplate.safeParse(marked('everyone')).success).toBe(false);
   });
 
+  it('checks a studio page block: path, title, data source and permission', async () => {
+    const { PageInfo } = await import('./screen.js');
+    const page = { path: '/weather/today', title: 'Today', dataFrom: 'weather.home' };
+    expect(PageInfo.safeParse(page).success).toBe(true);
+    expect(PageInfo.safeParse({ ...page, requires: 'weather.station' }).success).toBe(true);
+    for (const path of ['weather/today', '/Weather', '/a/b/c/d', '/api/today', '/_next/x', '/', '/weather/']) {
+      expect(PageInfo.safeParse({ ...page, path }).success, path).toBe(false);
+    }
+    expect(PageInfo.safeParse({ ...page, title: ' ' }).success).toBe(false);
+    expect(PageInfo.safeParse({ ...page, dataFrom: 'home' }).success).toBe(false);
+    expect(PageInfo.safeParse({ ...page, colour: 'red' }).success).toBe(false);
+    const layout = { screenId: 'weather.today', rev: 'r', maxAgeSec: 0, spec: { root: 'a', elements: { a: { type: 'Text', props: { text: 'Hi' } } } } };
+    expect(ScreenTemplate.safeParse({ ...layout, page }).success).toBe(true);
+    expect(ScreenTemplate.safeParse({ ...layout, page: { ...page, path: 'today' } }).success).toBe(false);
+  });
+
   it('accepts a screen from GraphQL with variant null, for the default layout', async () => {
     const { ScreenEnvelope } = await import('./screen.js');
     const screen = { schemaVersion: 1, screenId: 'a.b', rev: 'r', maxAgeSec: 0, params: {}, source: 'template', variant: null, spec: { root: 'a', elements: { a: { type: 'Text', props: {} } } } };

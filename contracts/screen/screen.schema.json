@@ -21,6 +21,39 @@
       "pattern": "^[a-z][a-z0-9-]{0,30}$",
       "description": "Which group of people this layout is for. Leave it out for the default layout."
     },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "title",
+        "dataFrom"
+      ],
+      "description": "Set on a page made in the studio: its route, and the screen whose data it shows.",
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^(/[a-z0-9][a-z0-9-]{0,39}){1,3}$",
+          "description": "Where the page lives in the apps, such as /weather/today."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "The menu entry and the page title."
+        },
+        "dataFrom": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$",
+          "description": "The screen whose loader fills this page, such as weather.home."
+        },
+        "requires": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$",
+          "description": "Only people with this permission see the page."
+        }
+      }
+    },
     "rev": {
       "type": "string",
       "minLength": 1

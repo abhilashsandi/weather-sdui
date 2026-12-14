@@ -144,7 +144,7 @@ button[aria-pressed=true],button.go{background:var(--acc);border-color:var(--acc
 
 <nav class="scroll band" style="padding-block:14px" aria-label="Sections">
 <div class="wrap" style="display:flex;gap:6px 18px;flex-wrap:wrap">
-<a href="#flow">Follow a request</a><a href="#screen">A screen</a><a href="#page">Opening a page</a><a href="#button">Pressing a button</a><a href="#bff">Inside the BFF</a><a href="#versions">Picking a version</a><a href="#studio">Studio and publishing</a><a href="#personas">Personas</a><a href="#mobile">Mobile</a><a href="#checks">Checks</a><a href="#folders">Folders</a><a href="#docker">Running it</a><a href="#limits">Limits</a><a href="#docs">Source docs</a>
+<a href="#flow">Follow a request</a><a href="#screen">A screen</a><a href="#page">Opening a page</a><a href="#button">Pressing a button</a><a href="#bff">Inside the BFF</a><a href="#versions">Picking a version</a><a href="#studio">Studio and publishing</a><a href="#personas">Personas</a><a href="#pages">New pages</a><a href="#mobile">Mobile</a><a href="#checks">Checks</a><a href="#folders">Folders</a><a href="#docker">Running it</a><a href="#limits">Limits</a><a href="#docs">Source docs</a>
 </div>
 </nav>
 
@@ -471,6 +471,52 @@ variables: { "id": "weather.home",
 <p class="col" style="margin-top:16px">Try it: choose Expert at the top of the weather page, press Station readings, then choose Everyday again. Details: <a href="personas.md">docs/personas.md</a>.</p>
 </div>
 </section>
+<section class="band" id="pages">
+<div class="wrap">
+<h2>New pages: in code, or in the studio</h2>
+<p class="col">A page is a route (its address and menu title), a data loader in the BFF, and a layout in the registry. A page that needs data the BFF doesn't load yet is made in code, with a generator. A page that shows data a module already loads is made in the studio, and reaches the apps when it's published, with no deploy.</p>
+<figure>
+<div class="fig">
+<svg viewBox="0 0 1000 270" role="img" aria-label="Two ways to add a page. In code, npm run page:new writes a route, a loader, a layout and a test into the module, and the BFF is deployed. In the studio, New page saves a draft whose layout carries a page block with its address and data source, and publishing it makes it live. Both end in the BFF's pages list, which the website menu and the phone app's tabs read.">
+<defs><marker id="m10" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="m10a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="ac"/></marker></defs>
+<text class="l" x="20" y="22">New data: in code</text>
+<rect class="box" x="20" y="34" width="180" height="64" rx="6"/><text class="t" x="110" y="60" text-anchor="middle">npm run page:new</text><text class="s" x="110" y="80" text-anchor="middle">alerts --module weather</text>
+<rect class="box" x="250" y="34" width="200" height="64" rx="6"/><text class="t" x="350" y="60" text-anchor="middle">The module gets</text><text class="s" x="350" y="80" text-anchor="middle">route, loader, layout, test</text>
+<rect class="box" x="500" y="34" width="150" height="64" rx="6"/><text class="t" x="575" y="60" text-anchor="middle">Deploy the BFF</text><text class="s" x="575" y="80" text-anchor="middle">a release</text>
+<text class="l" x="20" y="162">Data a module already loads: in the studio</text>
+<rect class="hot" x="20" y="174" width="180" height="64" rx="6"/><text class="t" x="110" y="200" text-anchor="middle">New page</text><text class="s" x="110" y="220" text-anchor="middle">title, data from, address</text>
+<rect class="hot" x="250" y="174" width="200" height="64" rx="6"/><text class="t" x="350" y="200" text-anchor="middle">A draft layout</text><text class="s" x="350" y="220" text-anchor="middle">with a page block</text>
+<rect class="hot" x="500" y="174" width="150" height="64" rx="6"/><text class="t" x="575" y="200" text-anchor="middle">Publish</text><text class="s" x="575" y="220" text-anchor="middle">no deploy</text>
+<rect class="box" x="700" y="104" width="130" height="64" rx="6"/><text class="t" x="765" y="130" text-anchor="middle">pages list</text><text class="s" x="765" y="150" text-anchor="middle">in the BFF</text>
+<rect class="box" x="860" y="104" width="120" height="64" rx="6"/><text class="t" x="920" y="130" text-anchor="middle">Menus</text><text class="s" x="920" y="150" text-anchor="middle">web and phone</text>
+<line class="ln" x1="200" y1="66" x2="247" y2="66" marker-end="url(#m10)"/>
+<line class="ln" x1="450" y1="66" x2="497" y2="66" marker-end="url(#m10)"/>
+<path class="ln" d="M650 66H675V125H697" marker-end="url(#m10)"/>
+<line class="la" x1="200" y1="206" x2="247" y2="206" marker-end="url(#m10a)"/>
+<line class="la" x1="450" y1="206" x2="497" y2="206" marker-end="url(#m10a)"/>
+<path class="la" d="M650 206H675V147H697" marker-end="url(#m10a)"/>
+<line class="ln" x1="830" y1="136" x2="857" y2="136" marker-end="url(#m10)"/>
+</svg>
+</div>
+<figcaption>Both kinds of page are served the same way: the app asks for the screen by id, and the BFF fills its layout from a loader. A studio page names its loader in <code>page.dataFrom</code>.</figcaption>
+</figure>
+<div class="grid">
+<div>
+<h3>The page block</h3>
+<p>A studio page's route is in its layout: <code>"page": { "path": "/weather/today", "title": "Today", "dataFrom": "weather.home" }</code>. So the address and title are versioned, published and rolled back with the layout.</p>
+</div>
+<div>
+<h3>What the BFF checks</h3>
+<p>The data source is a loader a module has. The page asks for the permission that data needs. The address is free, and isn't one the apps keep for themselves. It checks again on publish, in case another page took the address.</p>
+</div>
+<div>
+<h3>Buttons keep the page</h3>
+<p>Refresh on a studio page rebuilds the screen its data comes from. The apps send the screen they show in an <code>x-sdui-page</code> header, so the BFF answers with the studio page and its own layout.</p>
+</div>
+</div>
+<p class="col" style="margin-top:16px">A page with no data at all, such as help or about, is <code>npm run page:new -- about --module weather --static</code>: only the route and a layout, served by the contract's <code>noData</code> loader. Try it: in the studio, press New page, call it Today with data from Weather, publish it, then open the website. Today is in the menu and at <code>/weather/today</code>. Details: <a href="pages.md">docs/pages.md</a>.</p>
+</div>
+</section>
 <section class="band" id="mobile">
 <div class="wrap">
 <h2>The mobile app draws the same screens</h2>
@@ -520,9 +566,9 @@ variables: { "id": "weather.home",
 <h3>apps/</h3>
 <dl class="tree">
 <dt>bff/</dt><dd>Hono + Apollo Server on 4200: the gateway, GraphQL, screen building, admin API, Gemini</dd>
-<dt>web/</dt><dd>Next.js on 3200. <code>app/[...path]/page.tsx</code> renders every module page on the server; <code>app/api/graphql/route.ts</code> forwards browser calls; <code>src/module-page.tsx</code> runs actions</dd>
+<dt>web/</dt><dd>Next.js on 3200. <code>app/[...path]/page.tsx</code> renders every page in the BFF's pages list on the server; <code>app/api/graphql/route.ts</code> forwards browser calls; <code>src/module-page.tsx</code> runs actions</dd>
 <dt>mobile/</dt><dd>Expo and React Native; calls the BFF directly</dd>
-<dt>studio/</dt><dd>Next.js on 3300: screen list, editor, preview, versions, compare, change log, Ask Gemini; <code>app/api/admin/route.ts</code> adds the token</dd>
+<dt>studio/</dt><dd>Next.js on 3300: screen list, New page, editor, preview, versions, compare, change log, Ask Gemini; <code>app/api/admin/route.ts</code> adds the token</dd>
 <dt>core-stub/</dt><dd>The weather backend stand-in on 4300: <code>GET /v1/weather</code>, and the wttr.in adapter (client with timeout and retry, Zod check, map to the canonical model)</dd>
 </dl>
 </div>
@@ -541,7 +587,7 @@ variables: { "id": "weather.home",
 <div>
 <h3>modules/weather/</h3>
 <dl class="tree">
-<dt>module.json</dt><dd>Id, routes, screen per route, widgets, features: the apps build menus and routes from it</dd>
+<dt>module.json</dt><dd>Id, routes, screen per route, widgets, features: the BFF lists its routes in the pages query, and the apps build menus from that</dd>
 <dt>screens/weather.home.json</dt><dd>The starting layout, for everyone</dd>
 <dt>screens/weather.home~expert.json</dt><dd>The Expert persona's variant of it</dd>
 <dt>screens/weather.station.json</dt><dd>Station readings, Expert only</dd>
@@ -552,13 +598,14 @@ variables: { "id": "weather.home",
 <h3>Around them</h3>
 <dl class="tree">
 <dt>contracts/</dt><dd><code>graphql/bff.graphql</code>, <code>openapi/weather-core.yaml</code>, generated <code>screen/screen.schema.json</code></dd>
+<dt>tools/generators/</dt><dd>The page generator: <code>npm run page:new</code></dd>
 <dt>e2e/</dt><dd>Browser tests against a fake wttr.in and a fake Gemini</dd>
 <dt>.claude/, AGENTS.md</dt><dd>Guides and skills for coding agents</dd>
 <dt>docs/</dt><dd>The source of this page, with Mermaid diagrams</dd>
 </dl>
 </div>
 </div>
-<p class="key">Adding a module touches three lines in the apps: <code>apps/bff/src/modules.ts</code>, <code>apps/web/src/modules.ts</code> and <code>apps/web/app/modules.css</code>. The menu, routes, schema and screens come from the module.</p>
+<p class="key">Adding a module touches three lines in the apps: <code>apps/bff/src/modules.ts</code>, <code>apps/web/src/modules.ts</code> and <code>apps/web/app/modules.css</code>. The menu, routes, schema and screens come from the module. Adding a page is <code>npm run page:new</code>, or New page in the studio.</p>
 </div>
 </section>
 
@@ -595,6 +642,7 @@ variables: { "id": "weather.home",
 <ul>
 <li>Features switch in <code>feature.json</code>, which needs a rebuild and restart; no flag service.</li>
 <li>Web vitals are only logged, not stored or charted.</li>
+<li>A page made in the studio can't be taken down yet, only moved to another address.</li>
 <li>The Docker image holds the whole workspace, about 1 GB.</li>
 </ul>
 <ul>
@@ -617,6 +665,7 @@ variables: { "id": "weather.home",
 <tr><td><a href="technologies.md">technologies.md</a></td><td>Each technology and how they connect, one request end to end</td></tr>
 <tr><td><a href="registry-and-studio.md">registry-and-studio.md</a></td><td>Storage, versions, admin API, studio, Gemini</td></tr>
 <tr><td><a href="rendering.md">rendering.md</a></td><td>Drawing, in-place updates, skeletons, focus</td></tr>
+<tr><td><a href="pages.md">pages.md</a></td><td>Adding a page: the generator, or New page in the studio</td></tr>
 <tr><td><a href="features.md">features.md</a></td><td>Features, flags, adding a feature</td></tr>
 <tr><td><a href="mobile.md">mobile.md</a></td><td>The Expo app</td></tr>
 <tr><td><a href="docker.md">docker.md</a></td><td>Running the containers</td></tr>
@@ -624,7 +673,7 @@ variables: { "id": "weather.home",
 </tbody>
 </table>
 </div>
-<footer>Based on weather-sdui <code>main</code>, 14 December 2026, with personas.</footer>
+<footer>Based on weather-sdui <code>main</code>, 14 December 2026, with personas and new pages.</footer>
 </div>
 </section>
 
@@ -634,7 +683,7 @@ const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElemen
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const N=[['Person',''],['App','web or phone'],['BFF','Hono + Apollo'],['Registry','layouts'],['Backend','data'],['Studio','editing']];
 const Fl={'Open a page':[
-[0,1,'Someone opens the weather page','The app sees the address and finds which screen it needs in the module’s module.json. On the web, Next.js does this on the server.','GET /weather?city=Dallas'],
+[0,1,'Someone opens the weather page','The app sees the address and finds which screen it needs in the BFF’s pages list: from the module’s module.json, or a page made in the studio. On the web, Next.js does this on the server.','GET /weather?city=Dallas'],
 [1,2,'The app asks for a screen','One GraphQL question. It says which screen, which platform, and which renderer version this app has.','query Screen {\n  screen(\n    id: "weather.home",\n    ctx: { platform: "web",\n           rendererVersion: "1.2.0" },\n    params: { city: "Dallas" }\n  ) { version minRenderer spec }\n}'],
 [2,3,'The BFF gets the layout','The live version, if this app can draw it. Otherwise the newest older published one it can. Kept for 30 seconds, so most requests skip the database.','{\n  "screenId": "weather.home",\n  "version": 3,\n  "minRenderer": "1.0.0",\n  "spec": { "root": "page", ... }\n}'],
 [2,4,'The BFF gets the data','Through a client generated from the backend’s OpenAPI contract. A report under ten minutes old is reused.','GET /v1/weather?city=Dallas\n\n{ "city": { "name": "Dallas", ... },\n  "current": { "tempF": 51, ... } }','The backend calls wttr.in through an adapter, so a partner change touches one folder.'],

@@ -51,7 +51,7 @@ function behavesLikeARegistry(name: string, make: () => Promise<ScreenRegistry>,
     it('seeds a screen once, as live version 1, without touching later edits', async () => {
       const registry = await make();
       // Every layout file becomes an entry: the screen, its expert variant (key screen~variant) and the station page.
-      expect((await seedFromFiles(registry, [fileURLToPath(screensDir)])).seeded).toEqual([ID, `${ID}~expert`, 'weather.station']);
+      expect((await seedFromFiles(registry, [fileURLToPath(screensDir)])).seeded).toEqual(expect.arrayContaining([ID, `${ID}~expert`, 'weather.station']));
       await registry.save({ screenId: ID, template: reordered(), baseVersion: 1, by: 'Ana' });
       expect(await seedFromFiles(registry, [fileURLToPath(screensDir)])).toEqual({ seeded: [], drafted: [] });
       expect(await registry.summary(ID)).toMatchObject({ liveVersion: 1, latestVersion: 2 });
@@ -130,6 +130,24 @@ function behavesLikeARegistry(name: string, make: () => Promise<ScreenRegistry>,
       await registry.save({ screenId: ID, template: reordered(), baseVersion: 1, by: 'Ana' });
       await rejects(registry.save({ screenId: ID, template: layout, baseVersion: 1, by: 'Ben' }), 'CONFLICT');
       expect((await registry.summary(ID))?.latestVersion).toBe(2);
+    });
+
+    it('creates a new screen as a draft that is not live until it is published', async () => {
+      const registry = await make();
+      const page = { ...layout, screenId: 'weather.today', page: { path: '/weather/today', title: 'Today', dataFrom: ID } };
+      const first = await registry.create({ screenId: 'weather.today', template: page, by: 'Ana', note: 'New page' });
+      expect(first).toMatchObject({ version: 1, status: 'draft', source: 'studio' });
+      expect(first.template.rev).toBe('weather.today@v1');
+      expect(await registry.summary('weather.today')).toMatchObject({ liveVersion: 0, latestVersion: 1 });
+      expect(await registry.live('weather.today')).toBeUndefined();
+      await rejects(registry.create({ screenId: 'weather.today', template: page, by: 'Ben' }), 'CONFLICT');
+
+      await registry.publish({ screenId: 'weather.today', version: 1, by: 'Ana' });
+      const live = await registry.live('weather.today');
+      expect(live?.template.page).toMatchObject({ path: '/weather/today', dataFrom: ID });
+      // The first publish of a new screen has nothing to roll back to.
+      expect(live?.previous).toBeUndefined();
+      expect((await registry.audit('weather.today')).map((a) => a.action)).toEqual(['publish', 'create']);
     });
 
     it('refuses layouts that break the contract, and unknown screens and versions', async () => {

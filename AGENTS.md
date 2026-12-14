@@ -19,6 +19,8 @@ Node.js 24 to 26. pnpm comes through npx; install nothing globally.
 | Regenerate JSON Schemas after a prop, input or state change | `npm run schemas:update` |
 | Rewrite the GraphQL snapshot after an intended, additive change | `npm run schema:update` |
 | Regenerate the backend client after an OpenAPI change | `npm run clients:generate` |
+| Add a page with its own data to a module | `npm run page:new -- <name> --module <module>` (docs/pages.md) |
+| Add a page with no data (help, about) | `npm run page:new -- <name> --module <module> --static` |
 | Browser tests (build first: `npm run build`) | `npm run e2e`; set `PW_CHANNEL=msedge` or `chrome` |
 | Run everything locally | `npm start` (ports 4300, 4200, 3200, 3300) or `npm run docker:up` |
 | Restore the vendor agent skills | `npx skills install` (reads `skills-lock.json`) |
@@ -29,7 +31,7 @@ Run one project's target with `npx nx run <project>:<target>`, such as
 ## Map
 
 ```
-apps/web/        Next.js website: routes and menu from module.json, draws screens
+apps/web/        Next.js website: routes and menu from the BFF's pages query, draws screens
 apps/mobile/     Expo app: the same screens, drawn with React Native
 apps/studio/     Next.js studio: edit, preview, publish, roll back layouts; ask Gemini
 apps/bff/        Hono + Apollo Server (Federation 2 subgraph): builds screens, /graphql, /admin/graphql
@@ -37,6 +39,7 @@ apps/core-stub/  Weather backend stand-in: REST from contracts/openapi, wttr.in 
 modules/weather/ One business area: GraphQL, screen data, features, layouts, web and mobile entries
 packages/        Shared code with no business logic (contract, renderer core, registry, UI kits, tokens, clients)
 contracts/       GraphQL snapshot, OpenAPI contract, generated screen JSON Schema
+tools/generators/ Nx generator: a new page in a module (route, loader, layout, schema, test)
 e2e/             Playwright tests against a fake wttr.in and a fake Gemini
 docs/            Architecture; read docs/decision-trees.md before adding something
 ```

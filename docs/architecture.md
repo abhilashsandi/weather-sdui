@@ -125,7 +125,7 @@ A module brings everything for its area, and the apps load it without knowing it
 
 | In `modules/weather` | Used by |
 | --- | --- |
-| `module.json`: id, routes, screen per route, hand-built widgets if any, its features | Both apps: the menu, the routes |
+| `module.json`: id, routes, screen per route, hand-built widgets if any, its features | The BFF's `pages` list, which both apps' menus and routes come from |
 | `features/<name>/`: one feature each, with `feature.json` and its input rule ([features.md](features.md)) | The BFF |
 | `screens/*.json`: starting layouts | Loaded into the screen registry when the BFF starts, once per screen |
 | `bff/`: GraphQL types, resolvers, screen data, adapter | The BFF |
@@ -197,18 +197,19 @@ apps/bff/src/
 │  ├─ vitals.ts         Checks and logs web vitals from real visits
 │  └─ graphql.ts        Hands a request to an Apollo Server and replies through Hono
 ├─ graphql/             The app's GraphQL
-│  ├─ schema.ts         The host's part (Screen, ActionReply, screen(id), JSON), joined with the modules' parts into one Federation 2 subgraph
+│  ├─ schema.ts         The host's part (Screen, ActionReply, screen(id), pages, JSON), joined with the modules' parts into one Federation 2 subgraph
 │  ├─ context.ts        Each request's context: request id, session, logger, module contexts, screen()
 │  ├─ limits.ts         Refuses queries nested more than 8 levels
 │  └─ schema.test.ts    Fails on a breaking change against contracts/graphql/bff.graphql
 ├─ screens/             Building screens
 │  ├─ builder.ts        Finds the owning module, takes the picked version, merges in its data, checks the result; the studio's preview uses the same merge
+│  ├─ pages.ts          The pages list (modules' routes, then published studio pages) and the checks on a studio page
 │  ├─ store.ts          Picks the version for the app's renderer, through a short cache cleared on publish and retire
 │  ├─ registry.ts       Picks the storage: DynamoDB, a local file, or memory
 │  └─ files.test.ts     Checks every module screen file against the contract and the supported renderers
 ├─ admin/               The studio's admin API at /admin/graphql
 │  ├─ schema.ts         Its types and operations
-│  ├─ resolvers.ts      Screens, versions, change log, preview, save draft, publish, propose change
+│  ├─ resolvers.ts      Screens, versions, change log, preview, data sources, create page, save draft, publish, propose change
 │  └─ index.ts          Its own Apollo Server
 ├─ assistant/           Asking Gemini for a layout change
 │  ├─ config.ts         Gemini from the environment: key, models, limit
@@ -224,16 +225,16 @@ apps/bff/src/
 | File | What it does |
 | --- | --- |
 | `app/layout.tsx` | The page frame and menu. Loads the token, component and module styles |
-| `app/page.tsx` | The start page: lists the pages the modules offer |
-| `app/[...path]/page.tsx` | Every module page. Finds the route in the modules' `module.json`, asks the BFF for its screen, renders it on the server |
+| `app/page.tsx` | The start page: lists every page, the modules' and the studio's |
+| `app/[...path]/page.tsx` | Every page. Finds the route in the BFF's `pages` list (the modules' `module.json` and the pages published in the studio), asks the BFF for its screen, renders it on the server |
 | `app/api/graphql/route.ts` | Passes the browser's GraphQL calls to the BFF, whose address is read at run time |
 | `app/api/vitals/route.ts` | Passes the browser's web vitals to the BFF's `/vitals` |
 | `app/error.tsx`, `app/not-found.tsx` | What shows when the BFF does not answer, or the page does not exist |
 | `app/globals.css`, `app/modules.css` | Page styles, and each module's styles |
 | `src/module-page.tsx` | Draws the screen, runs its actions (navigate, toast, GraphQL mutations), shows the module's widgets |
-| `src/bff.ts` | Asks the BFF for a screen, on the server |
+| `src/bff.ts` | Asks the BFF for a screen, who is signed in, and the pages list, on the server |
 | `src/web-vitals.tsx` | Sends each Core Web Vital of a visit, with the screen id and version |
-| `src/header.tsx` | The menu, from the modules' routes |
+| `src/header.tsx` | The fixed header; its menu links are the pages this person may open, from the BFF |
 | `src/modules.ts` | The list of modules this site shows: the only place a module is named |
 | `next.config.ts` | Next.js settings for the workspace |
 
@@ -269,9 +270,11 @@ apps/studio/
 ├─ app/
 │  ├─ page.tsx                 The list of screens, from the admin API
 │  ├─ screens/[id]/page.tsx    One screen's page, loaded on the server
+│  ├─ pages/new/page.tsx       New page: a route and a data source, saved as a draft
 │  └─ api/admin/route.ts       Passes the editor's calls to /admin/graphql, adding the admin token, which the browser never sees
 └─ src/
    ├─ admin.ts                 The admin API calls and documents, from the server and from the browser
+   ├─ NewPageForm.tsx          The New page form: title, data source, address, screen id, where to start
    └─ editor/
       ├─ ScreenEditor.tsx      The page's state and actions: save, publish, roll back, reload, ask Gemini
       ├─ AssistantBox.tsx      "Ask Gemini": describe a change, propose it
@@ -296,7 +299,7 @@ apps/studio/
 | | `src/catalog.ts` | The json-render catalog, made with `defineCatalog` from those files |
 | | `src/actions.ts` | The actions (`navigate`, `toast`, `callMutation`) and their params |
 | | `src/state.ts` | `$state`, `$bindState` and `visible`, limited to safe forms |
-| | `src/screen.ts` | The screen format, the stored layout format (`ScreenTemplate`), and the checks |
+| | `src/screen.ts` | The screen format, the stored layout format (`ScreenTemplate`, with a studio page's `page` block), and the checks |
 | | `src/graph.ts` | Checks that the elements form a tree, so nothing loops |
 | | `src/renderer.ts` | The renderer version (semver), the supported versions, and `minRendererFor`: the oldest renderer that draws a spec |
 | | `src/json-schema.ts` | Writes `contracts/screen/screen.schema.json` from the Zod component schema, for other languages and tools |
@@ -311,7 +314,7 @@ apps/studio/
 | `ui-native` | `src/components/*.tsx` | One React Native component per catalog type, the same types as `ui-web` |
 | | `src/registry.tsx`, `src/ScreenRenderer.tsx` | The same as in `ui-web`, with `@json-render/react-native` |
 | | `src/theme.ts`, `src/modules.ts` | Shared styles from the tokens; what a module provides to the mobile app |
-| `screen-registry` | `src/types.ts` | The `ScreenRegistry` interface: live, versions, save, publish, audit, seed |
+| `screen-registry` | `src/types.ts` | The `ScreenRegistry` interface: live, versions, create, save, publish, audit, seed |
 | | `src/dynamo.ts` | The registry in DynamoDB: one table, a partition per screen |
 | | `src/file.ts` | The same in one local JSON file, for running without a database |
 | | `src/memory.ts` | The same in memory, for tests; the file version builds on it |
@@ -438,6 +441,18 @@ The studio checks and previews the new component as soon as the BFF and studio a
 4. Add it to `apps/bff/src/modules.ts`, `apps/web/src/modules.ts` and `apps/web/app/modules.css`.
 
 Nothing else in the apps changes: the menu, routes, schema and screens come from the module.
+
+### Adding a page
+
+- **With data of its own:** `npm run page:new -- <name> --module <module>`. The generator in
+  `tools/generators/` adds the route, a data loader with its state schema, a starting layout and a
+  test, and registers the loader. Deploy the BFF; the apps get the route from its `pages` list.
+- **With no data at all,** such as help or about: add `--static`. Only the route and a layout,
+  served by the contract's `noData` loader.
+- **With data a module already loads:** New page in the studio. The page's route is a `page` block
+  in its layout, so it is versioned and published like a layout, with no deploy.
+
+[pages.md](pages.md) has both, the checks the BFF makes, and how a studio page is served.
 
 ## Ready for federation
 

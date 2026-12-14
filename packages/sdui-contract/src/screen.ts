@@ -56,6 +56,32 @@ export const Entitlement = z.string().regex(/^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/, 
 /** A layout variant for one group of people, such as `expert`. No variant is the default layout. */
 export const Variant = z.string().regex(/^[a-z][a-z0-9-]{0,30}$/, 'must be a short lowercase name such as expert');
 
+/** A screen id, such as `weather.home`: lowercase, with at least one dot. */
+export const ScreenId = z.string().regex(/^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/, 'must be a screen id such as weather.today');
+
+/** Where a page lives in the apps, such as `/weather/today`: one to three lowercase parts. */
+export const PagePath = z
+  .string()
+  .regex(/^(\/[a-z0-9][a-z0-9-]{0,39}){1,3}$/, 'must be a path such as /weather/today')
+  .refine((path) => !/^\/(api|_next|auth|graphql|admin|vitals|health)(\/|$)/.test(path), 'starts with a part the apps keep for themselves');
+
+/**
+ * A page made in the studio: its route, and the screen whose data it shows. The data comes from
+ * that screen's loader in the BFF, so the page can show nothing that screen does not already
+ * load, and the loader's own permission checks still apply. Only the default layout has one;
+ * a variant takes its page from the default layout.
+ */
+export const PageInfo = z.strictObject({
+  path: PagePath,
+  /** The menu entry and the page title. */
+  title: z.string().trim().min(1).max(40),
+  /** The screen whose loader fills this page, such as `weather.home`. */
+  dataFrom: ScreenId,
+  /** Only people with this permission see the page; the BFF refuses its screen to everyone else. */
+  requires: Entitlement.optional(),
+});
+export type PageInfo = z.infer<typeof PageInfo>;
+
 /** One element of a json-render spec. Its name in `elements` is its id. */
 export const ScreenElement = z
   .strictObject({
@@ -146,6 +172,8 @@ export const ScreenTemplate = rejectProtoKeys(
      * layout. A variant is its own registry entry, with its own versions and rollback.
      */
     variant: Variant.optional(),
+    /** Set on a page made in the studio: its route and where its data comes from. Module pages have their route in module.json. */
+    page: PageInfo.optional(),
     /** The layout's version. Bump it when the file changes. */
     rev: z.string().min(1),
     maxAgeSec: z.int().nonnegative(),

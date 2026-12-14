@@ -1,0 +1,186 @@
+# Adding a page: in code, or in the studio
+
+A page is three things: a **route** (its address and menu title), a **data loader** in the BFF,
+and a **layout** in the screen registry. There are two ways to add one, depending on whether the
+page needs data the BFF does not load yet.
+
+| The page needs | Use | Ships with |
+| --- | --- | --- |
+| New data, a new backend call or new rules | The **page generator**: `npm run page:new` | A release of the BFF; the apps get the route from the BFF |
+| No data at all, such as help or about | The page generator with **`--static`** | A release of the BFF, once; after that the studio changes its content |
+| Data a module already loads, shown differently | **New page in the studio** | Nothing: it reaches the apps when it is published |
+| The same page, laid out differently for one persona | A **layout variant** ([personas.md](personas.md)) | Nothing |
+| A new kind of part on screen | A new component ([architecture.md](architecture.md#adding-a-component)) | New app releases |
+
+Both ways give the same kind of page: the apps ask the BFF for its screen by id, and the BFF fills
+its layout with data from a loader. The difference is only where the route comes from: a module's
+`module.json`, or the `page` block of a layout published in the studio.
+
+## In code: the page generator
+
+```powershell
+npm run page:new -- alerts --module weather --title "Weather alerts"
+```
+
+This is an Nx generator in `tools/generators/` (`npx nx g @weather-sdui/generators:page` is the
+same thing). Add `--requires weather.station` for a page only some personas may open, `--path`
+for another address, and `--dry-run` to see what it would write. It adds, in `modules/weather/`:
+
+| File | What it gets |
+| --- | --- |
+| `module.json` | The route: `/weather/alerts`, title, screen `weather.alerts`, and `requires` if given |
+| `bff/pages/alerts.ts` | The data loader `alertsPage` and the Zod schema of its state, `AlertsPageState`. With `--requires`, the loader refuses everyone else (`FORBIDDEN`) |
+| `bff/index.ts` | The loader registered under `weather.alerts` |
+| `bff/schemas.ts` | The state's JSON Schema file, `schemas/weather.alerts.state.schema.json` |
+| `screens/weather.alerts.json` | A starting layout: a heading and a line read from the state |
+| `bff/pages/alerts.test.ts` | The loader's data matches its schema; the layout reads only what the data has |
+
+Then it runs `npm run schemas:update`. Nothing in `apps/` changes: the BFF serves the new route in
+its `pages` query, and the layout is loaded into the registry when the BFF starts. From then on
+the layout is changed in the studio like any other.
+
+### A static page: `--static`
+
+```powershell
+npm run page:new -- about --module weather --static
+```
+
+For a page with no data of its own, such as help, about or terms: everything it shows is in its
+layout. It adds only:
+
+| File | What it gets |
+| --- | --- |
+| `module.json` | The route |
+| `screens/weather.about.json` | A layout with a heading and a paragraph, and no `state` |
+| `bff/index.ts` | `'weather.about': noData`, with `noData` imported from `@weather-sdui/sdui-contract` |
+
+`noData` is the contract's loader for such pages: it calls nothing and adds no state, so there is
+no loader file, no state schema and no test of its own. The screen file is still checked against
+the contract and every supported renderer by `apps/bff/src/screens/files.test.ts`. With
+`--requires`, the page is closed to people without that permission: the BFF checks a route's
+`requires` for every page, whether or not its loader checks anything.
+
+The generator refuses a path or screen the module already has, and a name that is not lowercase
+letters, digits and hyphens. Its own tests (`tools/generators/page/generator.test.ts`) run it
+against the real weather module, so they fail if the files it edits change shape.
+
+## In the studio: New page
+
+1. **Screens → New page.** Give it a title (the menu entry), and choose **Data from**: one of the
+   screens a module loads, such as Weather (`weather.home`) or Station readings
+   (`weather.station`). The address and screen id follow the title, such as `/weather/today` and
+   `weather.today`; both can be changed.
+2. **Start from** a copy of that screen's live layout, which already shows its data, or a blank
+   page with a heading.
+3. **Make page** saves it as version 1, a **draft**. The editor opens on it: change the layout,
+   preview it with real data as each persona, and save more drafts. No app sees it yet.
+4. **Publish** makes it live. The BFF adds it to its `pages` list, so the website's menu, its
+   start page and the phone app's tabs show it, and its address works. No deploy and no release.
+
+The route is in the layout itself, in a `page` block:
+
+```json
+{
+  "screenId": "weather.today",
+  "page": { "path": "/weather/today", "title": "Today", "dataFrom": "weather.home" },
+  "rev": "weather.today@v1",
+  "maxAgeSec": 60,
+  "spec": { "root": "page", "elements": { } }
+}
+```
+
+So the page's address and title are versioned with its layout: changing the title is a new
+version, and rolling back the layout rolls back the title too.
+
+### What the BFF checks
+
+On **Make page**, **Save as draft** and again on **Publish** (another page may have taken the
+address in between):
+
+- `dataFrom` is a screen a module loads. A static page's screen counts: a studio page with data
+  from it is a page with no data, whose content is all in its layout. The page can show nothing that loader does not load.
+- If that screen's own page needs a permission, the new page asks for the same one in `requires`.
+  The studio fills it in. Its loader checks the permission as well, so the page cannot get round it.
+- The address is not a module page's, and not another published studio page's. It has one to
+  three lowercase parts and does not start with a part the apps keep (`/api`, `/_next`, `/auth`,
+  `/graphql`, `/admin`, `/vitals`, `/health`).
+- The screen id is new, and is not one a module loads.
+- Only the default layout has a `page` block. A variant takes its page from the default layout,
+  and a studio page keeps its block in every version.
+
+### How a studio page is served
+
+```
+App: screen(id: "weather.today")
+  └─ BFF: is weather.today a published studio page?   (the pages list, cached like layouts)
+       ├─ needs a permission the person lacks → FORBIDDEN (checked for module pages too, from module.json)
+       ├─ layout: weather.today's live version (or the persona's variant of it)
+       ├─ data:   the weather.home loader, with the same params
+       └─ merge, check against the contract, remove parts the persona may not have → the app
+```
+
+A button on the page that calls a mutation, such as Refresh or Change units, rebuilds the screen
+its data comes from (`weather.home`). The apps send the screen they show in an `x-sdui-page`
+header, and when that is a studio page with data from that screen, the BFF answers with the studio
+page, so it keeps its own layout. The website forwards this header through `/api/graphql`.
+
+## The pages query
+
+```graphql
+{ pages { path title screenId module requires source } }
+```
+
+Every page in menu order: the modules' pages from `module.json`, then the published studio pages
+by address. `source` is `module` or `studio`. Both apps build their menus from it, and hide the
+pages whose `requires` the person lacks; the BFF refuses those screens anyway.
+
+- **Website:** `apps/web/src/bff.ts` `fetchPages()`, once per request. When the BFF does not
+  answer, the menu falls back to the modules' own pages.
+- **Phone app:** `apps/mobile/src/bff.ts` `fetchPages()` when the app starts. Until it answers,
+  the app shows the modules' own pages. A page of a module the app does not have is left out.
+
+The header itself stays fixed code in each app; only the list of links comes from the BFF.
+
+## Folder structure
+
+```
+tools/generators/
+├─ generators.json                    The generators Nx offers: page
+└─ page/
+   ├─ generator.cjs                   Writes the route, loader, layout, schema entry and test
+   ├─ schema.json                     Its options: module, name, title, path, requires, static
+   └─ generator.test.ts               Runs it against the real weather module
+
+apps/bff/src/
+├─ screens/pages.ts                   The pages list; the checks on a studio page
+├─ screens/builder.ts                 Fills a studio page from its dataFrom loader; answers mutations with the page
+├─ graphql/schema.ts                  Query.pages
+└─ admin/                             createPage, dataSources, ScreenSummary.page; the checks on save and publish
+
+apps/studio/
+├─ app/pages/new/page.tsx             The New page form, with the data sources from the BFF
+└─ src/NewPageForm.tsx
+
+packages/sdui-contract/src/screen.ts  PageInfo: the page block's rules
+packages/screen-registry/src/         create(): a new screen as a draft, not live until published
+```
+
+## Tests
+
+| What | Where |
+| --- | --- |
+| The page block's rules | `packages/sdui-contract/src/contract.test.ts` |
+| A new screen is a draft, not live, with nothing to roll back to | `packages/screen-registry/src/registry.test.ts` |
+| Pages listed only once published; served with the data source's data; mutations answered with the page; refused paths, sources, permissions and names | `apps/bff/src/app.test.ts`, "studio pages" |
+| The generator's files, against the real module, with and without `--static` | `tools/generators/page/generator.test.ts` |
+| A static page is its layout alone, and its route's permission is enforced | `apps/bff/src/app.test.ts`, "static pages" |
+| Make a page in the studio, publish it, find it in the website's menu and the phone app's tabs; a guest is refused | `e2e/tests/studio-pages.spec.ts` |
+
+## Not built
+
+- **Taking a studio page down.** A published page stays until a person publishes a version with
+  another address. A real registry would add "unpublish".
+- **Ordering the menu.** Module pages come first, then studio pages by address.
+- **Pages with data from more than one loader.** A page shows one screen's data. Combining
+  sources would need a data-source catalogue in the BFF, with its own rules for params and caching.
+- **Review before publishing.** As with layouts, anyone with the studio can publish.

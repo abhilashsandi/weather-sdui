@@ -3,7 +3,7 @@ import type { ScreenTemplate } from '@weather-sdui/sdui-contract';
 /** One screen in the registry: which version is live and which is the newest. */
 export interface ScreenSummary {
   screenId: string;
-  /** The version the app shows. */
+  /** The version the app shows. 0 for a new screen that has not been published yet. */
   liveVersion: number;
   /** The newest saved version, live or not. */
   latestVersion: number;
@@ -36,7 +36,7 @@ export interface ScreenVersion {
   source: 'seed' | 'studio' | 'file';
 }
 
-export type AuditAction = 'seed' | 'save' | 'publish' | 'retire';
+export type AuditAction = 'seed' | 'create' | 'save' | 'publish' | 'retire';
 
 /** Who did what, kept for every change. */
 export interface AuditEntry {
@@ -63,6 +63,15 @@ export interface SaveInput {
   source?: 'studio' | 'file';
 }
 
+/** A new screen, such as a page made in the studio. */
+export interface CreateInput {
+  screenId: string;
+  template: unknown;
+  by: string;
+  note?: string;
+  correlationId?: string;
+}
+
 export interface PublishInput {
   screenId: string;
   version: number;
@@ -86,6 +95,11 @@ export interface ScreenRegistry {
   /** Every version, newest first. */
   versions(screenId: string): Promise<ScreenVersion[]>;
   version(screenId: string, version: number): Promise<ScreenVersion | undefined>;
+  /**
+   * Adds a new screen with its layout as version 1, a draft: nothing is live until it is
+   * published, so `liveVersion` is 0. Throws CONFLICT if the screen exists.
+   */
+  create(input: CreateInput): Promise<ScreenVersion>;
   /** Saves a new version as a draft. Throws CONFLICT if someone saved since `baseVersion`. */
   save(input: SaveInput): Promise<ScreenVersion>;
   /** Makes a saved version live. Publishing an older version is a rollback. Retired ones cannot be. */

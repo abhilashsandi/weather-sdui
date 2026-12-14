@@ -5,6 +5,24 @@ export interface ScreenSummary {
   latestVersion: number;
   updatedAt: string;
   updatedBy: string;
+  /** For a page made in the studio: its route and data source, from the newest version. */
+  page?: PageInfo | null;
+}
+
+/** A studio page's route: where it lives, its menu title, and the screen whose data it shows. */
+export interface PageInfo {
+  path: string;
+  title: string;
+  dataFrom: string;
+  requires?: string;
+}
+
+/** A screen whose data a new page can show. */
+export interface DataSource {
+  screenId: string;
+  module: string;
+  title: string;
+  requires: string | null;
 }
 
 export interface ScreenVersion {
@@ -48,7 +66,7 @@ export interface Proposal {
   model: string;
 }
 
-export const SUMMARY = 'screenId liveVersion latestVersion updatedAt updatedBy';
+export const SUMMARY = 'screenId liveVersion latestVersion updatedAt updatedBy page';
 export const VERSION = 'version template createdAt createdBy note source live status hash minRenderer previous';
 export const AUDIT = 'at by action version note correlationId';
 
@@ -100,6 +118,10 @@ export const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 
 export const SAVE_DRAFT = `mutation Save($id: ID!, $t: JSON!, $base: Int!, $note: String) {
   saveDraft(screenId: $id, template: $t, baseVersion: $base, note: $note) { version { ${VERSION} } problems conflict }
+}`;
+
+export const CREATE_PAGE = `mutation Create($id: ID!, $page: JSON!, $blank: Boolean, $note: String) {
+  createPage(screenId: $id, page: $page, blank: $blank, note: $note) { version { version } problems conflict }
 }`;
 
 export const PUBLISH = `mutation Publish($id: ID!, $v: Int!, $note: String) { publish(screenId: $id, version: $v, note: $note) { ${SUMMARY} } }`;

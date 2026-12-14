@@ -143,7 +143,8 @@ http://localhost:3300: its admin calls are refused from any other origin.
 
 | Page | Shows |
 | --- | --- |
-| `/` | Every screen, its live and newest version, and the last change. A layout variant, such as `weather.home~expert`, is its own row, marked "expert variant" |
+| `/` | Every screen, its live and newest version, and the last change. A layout variant, such as `weather.home~expert`, is its own row, marked "expert variant". A page made here is marked with its address and data source; "Not yet" in Live means it has not been published |
+| `/pages/new` | **New page**: a title, an address and the screen whose data it shows. It is saved as a draft; publishing it adds it to the apps' menus ([pages.md](pages.md)) |
 | `/screens/<id>` | The layout JSON editor, a live preview, versions, a comparison, the change log |
 
 On a screen's page:

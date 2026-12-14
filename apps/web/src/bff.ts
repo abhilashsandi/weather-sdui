@@ -2,10 +2,12 @@ import { ScreenEnvelope } from '@weather-sdui/sdui-contract';
 import { cookies } from 'next/headers';
 import { cache } from 'react';
 import { CLIENT } from './client';
+import { routes } from './modules';
 
 const SCREEN =
   'query Screen($id: ID!, $ctx: ClientContext!, $params: JSON) { screen(id: $id, ctx: $ctx, params: $params) { schemaVersion screenId rev version hash minRenderer variant maxAgeSec source params spec } }';
 const ME = '{ me { persona label entitlements personas { id label description } } }';
+const PAGES = '{ pages { path title screenId module requires source } }';
 
 const bff = () => `${process.env.BFF_URL ?? 'http://localhost:4200'}/graphql`;
 
@@ -63,6 +65,41 @@ export const fetchMe = cache(async (): Promise<Me> => {
     return (body.data?.me as Me | undefined) ?? GUEST;
   } catch {
     return GUEST;
+  }
+});
+
+/** A page of the site: from a module's module.json, or made and published in the studio. */
+export interface SitePage {
+  path: string;
+  title: string;
+  screenId: string;
+  module: string;
+  requires?: string | undefined;
+  source: 'module' | 'studio';
+  /** Hand-built widgets below the screen; module pages only. */
+  widgets: string[];
+}
+
+/** The pages this build knows without asking: the modules' own. */
+const BUILT_IN: SitePage[] = routes.map((route) => ({ path: route.path, title: route.title, screenId: route.screen, module: route.module, requires: route.requires, source: 'module', widgets: route.widgets }));
+
+/**
+ * Every page, in menu order, from the BFF: so a page published in the studio is in the menu and
+ * has its own address without a deploy. Once per request. When the BFF is down, the modules'
+ * own pages, and the page itself says what went wrong.
+ */
+export const fetchPages = cache(async (): Promise<SitePage[]> => {
+  try {
+    const { body } = await ask(PAGES);
+    const pages = body.data?.pages as Omit<SitePage, 'widgets'>[] | undefined;
+    if (!pages) return BUILT_IN;
+    return pages.map((page) => ({
+      ...page,
+      requires: page.requires ?? undefined,
+      widgets: BUILT_IN.find((item) => item.source === page.source && item.path === page.path)?.widgets ?? [],
+    }));
+  } catch {
+    return BUILT_IN;
   }
 });
 

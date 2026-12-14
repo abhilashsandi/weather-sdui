@@ -3,6 +3,7 @@ import { isSemver, missingState, pruneForEntitlements, RENDERER_VERSION, Screen,
 import { personaById } from '../auth/personas.js';
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
+import type { PageDirectory } from './pages.js';
 import type { ScreenStore } from './store.js';
 
 export const ScreenParams = z.record(z.string().max(40), z.string().max(200)).default({});
@@ -11,16 +12,25 @@ export type Filled = { screen: Screen; problems: [] } | { screen: undefined; pro
 
 /**
  * Builds a screen: the layout the registry picks for the app's renderer version, with the
- * owning module's data put into its `state`. The result is checked against the contract before it leaves the BFF.
+ * owning module's data put into its `state`. A studio page takes its data from the loader its
+ * `page.dataFrom` names. The result is checked against the contract before it leaves the BFF.
  */
-export function createScreenBuilder(store: ScreenStore, modules: readonly BffModule[]) {
+export function createScreenBuilder(store: ScreenStore, modules: readonly BffModule[], pages: PageDirectory) {
   const ownerOf = (screenId: string) => modules.find((module) => Object.hasOwn(module.screens, screenId));
+
+  /** Whose loader fills a layout: its own screen's, or for a studio page (and its variants) the one its page names. */
+  async function loaderFor(template: ScreenTemplate) {
+    if (template.page) return template.page.dataFrom;
+    if (ownerOf(template.screenId)) return template.screenId;
+    return (await pages.studio(template.screenId))?.dataFrom ?? template.screenId;
+  }
 
   /** The merge: layout elements unchanged, module data over the layout's starting state. */
   async function fill(template: ScreenTemplate, params: Record<string, string>, ctx: BffContext, saved?: ScreenVersion): Promise<Filled> {
-    const owner = ownerOf(template.screenId);
-    if (!owner) return { screen: undefined, problems: [`screenId: no module owns "${template.screenId}"`] };
-    const data = await owner.screens[template.screenId]!(params, ctx);
+    const loader = await loaderFor(template);
+    const owner = ownerOf(loader);
+    if (!owner) return { screen: undefined, problems: [`screenId: no module owns "${loader}"`] };
+    const data = await owner.screens[loader]!(params, ctx);
     const screen = {
       schemaVersion: SCHEMA_VERSION,
       screenId: template.screenId,
@@ -49,10 +59,21 @@ export function createScreenBuilder(store: ScreenStore, modules: readonly BffMod
     return { screen: { ...checked.data, spec: specFor(allowed, renderer) }, problems: [] };
   }
 
-  async function build(screenId: string, params: Record<string, string>, ctx: BffContext): Promise<Screen> {
+  async function build(asked: string, params: Record<string, string>, ctx: BffContext): Promise<Screen> {
+    // A mutation on a studio page rebuilds the screen its data comes from: answer with the page itself.
+    const showing = ctx.client?.page && ctx.client.page !== asked ? await pages.studio(ctx.client.page) : undefined;
+    const screenId = showing?.dataFrom === asked ? showing.screenId : asked;
+    // Only screens a module loads, or published studio pages, are looked up in the registry.
+    const page = ownerOf(screenId) ? undefined : await pages.studio(screenId);
+    // A page's permission is checked here for every page, module or studio, so a page whose loader
+    // checks nothing (such as a static one) is still closed to people without it.
+    const route = page ?? (await pages.all()).find((item) => item.screenId === screenId && item.requires);
+    if (route?.requires && !ctx.session.entitlements.includes(route.requires)) {
+      throw new GraphQLError(`${route.title} needs another persona.`, { extensions: { code: 'FORBIDDEN' } });
+    }
     // The persona's variants first, most specific first, then the default layout.
     const variants = personaById(ctx.session.persona)?.variants ?? [];
-    const picked = ownerOf(screenId) ? await store.pickFor(screenId, variants, ctx.client?.rendererVersion) : undefined;
+    const picked = ownerOf(screenId) || page ? await store.pickFor(screenId, variants, ctx.client?.rendererVersion) : undefined;
     if (!picked) throw new GraphQLError(`There is no screen "${screenId}".`, { extensions: { code: 'NOT_FOUND' } });
     if (picked === 'update_required') {
       throw new GraphQLError('Update the app to see this screen.', { extensions: { code: 'UPDATE_REQUIRED', screenId } });

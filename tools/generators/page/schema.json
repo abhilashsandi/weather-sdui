@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema",
+  "$id": "SduiPage",
+  "title": "A new page in a module",
+  "type": "object",
+  "properties": {
+    "module": {
+      "type": "string",
+      "description": "The module folder under modules/, such as weather.",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "x-prompt": "Which module gets the page?"
+    },
+    "name": {
+      "type": "string",
+      "description": "The page's name: the end of its screen id and path, such as alerts for weather.alerts at /weather/alerts.",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+      "$default": {
+        "$source": "argv",
+        "index": 0
+      },
+      "x-prompt": "What is the page called (lowercase, such as alerts)?"
+    },
+    "title": {
+      "type": "string",
+      "description": "The menu entry and page title. Default: the name, capitalised.",
+      "maxLength": 40
+    },
+    "path": {
+      "type": "string",
+      "description": "Where the page lives. Default: /<module>/<name>.",
+      "pattern": "^(/[a-z0-9][a-z0-9-]{0,39}){1,3}$"
+    },
+    "requires": {
+      "type": "string",
+      "description": "A permission the page needs, such as weather.station. Leave out for a page everyone may open.",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$"
+    },
+    "static": {
+      "type": "boolean",
+      "default": false,
+      "description": "A page with no data of its own, such as help or about: the route and a layout, with the contract's noData loader. No loader file, state schema or backend call."
+    },
+    "skipSchemas": {
+      "type": "boolean",
+      "description": "Do not run npm run schemas:update afterwards.",
+      "default": false
+    }
+  },
+  "required": [
+    "module",
+    "name"
+  ]
+}

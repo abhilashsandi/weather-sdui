@@ -19,13 +19,13 @@ let token: string | undefined;
 
 const authHeader = (): Record<string, string> => (token ? { authorization: `Bearer ${token}` } : {});
 
-async function post(query: string, variables: Record<string, unknown>) {
+async function post(query: string, variables: Record<string, unknown>, headers: Record<string, string> = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const response = await fetch(`${BFF_URL}/graphql`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...CLIENT_HEADERS, ...authHeader() },
+      headers: { 'content-type': 'application/json', ...CLIENT_HEADERS, ...authHeader(), ...headers },
       body: JSON.stringify({ query, variables }),
       signal: controller.signal,
     });
@@ -80,9 +80,29 @@ export async function signIn(persona: string): Promise<Me> {
   return { persona: body.persona!, label: body.label!, entitlements: body.entitlements ?? [], personas: body.personas ?? [] };
 }
 
-/** Runs one of a module's mutations; the reply may carry a new screen and a message. */
-export async function runMutation(name: string, query: string, variables: Record<string, unknown>) {
-  const { status, body } = await post(query, variables);
+/** A page of the app, from a module's module.json or published in the studio. */
+export interface AppPage {
+  path: string;
+  title: string;
+  screenId: string;
+  module: string;
+  requires: string | null;
+  source: 'module' | 'studio';
+}
+
+/** Every page, in menu order, so a page published in the studio reaches the app without a new release. */
+export async function fetchPages(): Promise<AppPage[]> {
+  const { status, body } = await post('{ pages { path title screenId module requires source } }', {});
+  if (!body.data?.pages) throw new Error(body.errors?.[0]?.message ?? `The BFF answered ${status}`);
+  return body.data.pages as AppPage[];
+}
+
+/**
+ * Runs one of a module's mutations; the reply may carry a new screen and a message. `page` is
+ * the screen shown: on a studio page the reply is that page, not the screen its data comes from.
+ */
+export async function runMutation(name: string, query: string, variables: Record<string, unknown>, page?: string) {
+  const { status, body } = await post(query, variables, page ? { 'x-sdui-page': page } : {});
   const reply = ActionReply.safeParse(body.data?.[name]);
   return { status, reply: reply.success ? reply.data : undefined };
 }

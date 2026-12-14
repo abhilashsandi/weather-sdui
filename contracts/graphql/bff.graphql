@@ -110,11 +110,41 @@ type Me {
   personas: [PersonaOption!]!
 }
 
+"""
+A page the apps show: from a module's module.json, or made and published in the studio.
+"""
+type Page {
+  """Where it lives, such as /weather/today."""
+  path: String!
+
+  """The menu entry and the page title."""
+  title: String!
+
+  """The screen it shows: ask for it with the screen query."""
+  screenId: ID!
+
+  """The module whose mutations the page's actions call."""
+  module: ID!
+
+  """
+  Only people with this permission may open it. Menus hide it from everyone else.
+  """
+  requires: String
+
+  """module or studio"""
+  source: String!
+}
+
 type Query {
   """
   Who is asking. Apps use it for menus; the BFF checks permissions again for every screen.
   """
   me: Me!
+
+  """
+  Every page, in menu order: the modules' pages, then the pages published in the studio. Apps hide the ones the person may not open.
+  """
+  pages: [Page!]!
 
   """
   Builds a screen for the person asking: the layout picked for their renderer, with the data merged in. params are the screen's own inputs, such as { city }.

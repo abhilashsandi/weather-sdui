@@ -34,7 +34,8 @@ query and the same mutation documents, with `platform: "ios"` or `"android"` in 
 
 Opening `http://localhost:3200/weather?city=Dallas`:
 
-1. Next.js matches `/weather` in the weather module's `module.json`, which names the screen
+1. Next.js finds `/weather` in the BFF's `pages` list (from the weather module's `module.json`;
+   a page made in the studio comes from its layout's `page` block), which names the screen
    `weather.home`.
 2. The query string becomes the screen's params: `{ "city": "Dallas" }`. The app adds its
    context: its platform and its renderer version, which decides which screen version it gets.
@@ -218,6 +219,7 @@ keeps the zip code as the city's id.
 | `cookie: auth=...` | The website's `/api/auth/sign-in` | The demo sign-in's signed token: the persona ([personas.md](personas.md)). `HttpOnly`; the website passes it on with every screen query |
 | `authorization: Bearer ...` | The phone app | The same token, from `POST /auth/sign-in`, for an app without cookies |
 | `x-request-id` | Hono | One id per request, also in every BFF log line for it |
+| `x-sdui-page` | Both apps, on mutations | The screen shown. On a page made in the studio, the reply is that page rather than the screen its data comes from ([pages.md](pages.md)) |
 
 A session over 120 requests a minute gets `429 Too many requests`.
 

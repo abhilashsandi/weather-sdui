@@ -1,6 +1,6 @@
 # apps/web
 
-The website: a Next.js App Router shell. Routes and the menu come from each module's `module.json`. `app/[...path]/page.tsx` fetches the screen on the server (`src/bff.ts`) and draws it with `@weather-sdui/ui-web`.
+The website: a Next.js App Router shell. Routes and the menu come from the BFF's `pages` query: each module's `module.json`, then the pages published in the studio (`fetchPages` in `src/bff.ts`; the modules' own routes if the BFF does not answer). Mutations send `x-sdui-page` with the screen shown. `app/[...path]/page.tsx` fetches the screen on the server (`src/bff.ts`) and draws it with `@weather-sdui/ui-web`.
 
 - **The browser talks only to this site.** `app/api/graphql/route.ts` forwards to the BFF with a fixed list of headers. Keep that list short. Never expose `BFF_URL` to the browser.
 - **Rendering:**

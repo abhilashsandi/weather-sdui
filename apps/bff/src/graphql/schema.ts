@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { GUEST, personaById } from '../auth/personas.js';
 import { whoIs } from '../http/session.js';
 import { ScreenParams } from '../screens/builder.js';
+import type { PageDirectory } from '../screens/pages.js';
 
 /**
  * The host's own part of the subgraph: screens and mutation replies, shared by every module.
@@ -68,9 +69,27 @@ const typeDefs = parse(/* GraphQL */ `
     personas: [PersonaOption!]!
   }
 
+  "A page the apps show: from a module's module.json, or made and published in the studio."
+  type Page {
+    "Where it lives, such as /weather/today."
+    path: String!
+    "The menu entry and the page title."
+    title: String!
+    "The screen it shows: ask for it with the screen query."
+    screenId: ID!
+    "The module whose mutations the page's actions call."
+    module: ID!
+    "Only people with this permission may open it. Menus hide it from everyone else."
+    requires: String
+    "module or studio"
+    source: String!
+  }
+
   type Query {
     "Who is asking. Apps use it for menus; the BFF checks permissions again for every screen."
     me: Me!
+    "Every page, in menu order: the modules' pages, then the pages published in the studio. Apps hide the ones the person may not open."
+    pages: [Page!]!
     "Builds a screen for the person asking: the layout picked for their renderer, with the data merged in. params are the screen's own inputs, such as { city }."
     screen(id: ID!, ctx: ClientContext!, params: JSON): Screen!
   }
@@ -121,9 +140,10 @@ const ClientInput = z.strictObject({
   locale: z.string().max(35).optional(),
 });
 
-const resolvers = {
+const resolversFor = (pages?: PageDirectory) => ({
   JSON: JSONScalar,
   Query: {
+    pages: () => pages?.all() ?? [],
     me: (_: unknown, __: unknown, ctx: HostContext) => whoIs(personaById(ctx.session.persona) ?? GUEST),
     screen(_: unknown, args: { id: string; ctx?: unknown; params?: unknown }, ctx: HostContext) {
       const params = ScreenParams.safeParse(args.params ?? {});
@@ -135,11 +155,11 @@ const resolvers = {
     },
   },
   Mutation: { ping: () => true },
-};
+});
 
-/** The whole subgraph: the host's part, then each module's types and resolvers. */
-export const buildSchema = (modules: readonly BffModule[]) =>
+/** The whole subgraph: the host's part, then each module's types and resolvers. `pages` can be left out to print the schema. */
+export const buildSchema = (modules: readonly BffModule[], pages?: PageDirectory) =>
   buildSubgraphSchema([
-    { typeDefs, resolvers },
+    { typeDefs, resolvers: resolversFor(pages) },
     ...modules.map((module) => ({ typeDefs: module.typeDefs, resolvers: module.resolvers as never })),
   ]);

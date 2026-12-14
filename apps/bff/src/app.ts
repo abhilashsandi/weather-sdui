@@ -17,6 +17,7 @@ import { rateLimit } from './http/rate-limit.js';
 import { session, signIn, signOut } from './http/session.js';
 import { vitals } from './http/vitals.js';
 import { createScreenBuilder } from './screens/builder.js';
+import { createPageDirectory } from './screens/pages.js';
 import { createRegistryStore } from './screens/store.js';
 
 export interface AppOptions {
@@ -57,17 +58,18 @@ export async function createApp({ modules, registry, cacheMs, adminToken, assist
   if (secret.length < 32) throw new Error('SESSION_SECRET must be at least 32 characters.');
 
   const store = createRegistryStore(registry, cacheMs);
-  const { build, fill } = createScreenBuilder(store, modules);
+  const pages = createPageDirectory(registry, modules, cacheMs);
+  const { build, fill } = createScreenBuilder(store, modules, pages);
   const contextFor = contextFactory(modules, logger, build);
 
   const apollo = new ApolloServer<BffContext>({
-    schema: buildSchema(modules),
+    schema: buildSchema(modules, pages),
     introspection: !production,
     validationRules: [depthLimit(8)],
     includeStacktraceInErrorResponses: !production,
   });
   await apollo.start();
-  const admin = adminToken ? await createAdminApollo({ registry, store, fill, production, ...(assistant && { assistant }) }) : undefined;
+  const admin = adminToken ? await createAdminApollo({ registry, store, pages, modules, fill, production, ...(assistant && { assistant }) }) : undefined;
 
   const app = new Hono<Env>();
   const limit = rateLimit(perMinute);
@@ -89,7 +91,7 @@ export async function createApp({ modules, registry, cacheMs, adminToken, assist
   app.post('/vitals', vitals(logger));
 
   if (corsOrigins.length > 0) {
-    app.use('/graphql', cors({ origin: corsOrigins, allowMethods: ['GET', 'POST'], allowHeaders: ['content-type', 'authorization', 'x-sdui-platform', 'x-sdui-renderer', 'x-sdui-app-version', 'x-sdui-locale'], maxAge: 600 }));
+    app.use('/graphql', cors({ origin: corsOrigins, allowMethods: ['GET', 'POST'], allowHeaders: ['content-type', 'authorization', 'x-sdui-platform', 'x-sdui-renderer', 'x-sdui-app-version', 'x-sdui-locale', 'x-sdui-page'], maxAge: 600 }));
   }
   app.use('/graphql', limit);
   app.on(['GET', 'POST'], '/graphql', (c) => serveGraphQL(c, apollo, async () => contextFor(c)));

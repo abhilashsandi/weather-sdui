@@ -22,6 +22,8 @@ function clientFrom(c: Context<Env>): ClientContext {
     appVersion: header('x-sdui-app-version'),
     rendererVersion: header('x-sdui-renderer'),
     locale: header('x-sdui-locale'),
+    // The screen the app shows, sent on mutations, so a studio page keeps its own layout.
+    page: header('x-sdui-page'),
   };
   return Object.fromEntries(Object.entries(client).filter(([, value]) => value !== undefined));
 }

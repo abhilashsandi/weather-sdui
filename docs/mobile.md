@@ -81,7 +81,8 @@ Expo prints a QR code and a menu:
 ## How a screen gets to the phone
 
 1. The app starts on the first route in its modules' `module.json` files: `/weather`, screen
-   `weather.home`, as a guest. The persona buttons under the title sign in: the app posts to the
+   `weather.home`, as a guest. It asks the BFF for its `pages` list, so a page published in the
+   studio becomes a tab without a new release ([pages.md](pages.md)). The persona buttons under the title sign in: the app posts to the
    BFF's `/auth/sign-in` and sends the token it gets as `Authorization: Bearer` from then on
    ([personas.md](personas.md)). Pages that need a permission the persona lacks are left out of the tabs.
 2. It posts the screen query to the BFF's `/graphql`, with

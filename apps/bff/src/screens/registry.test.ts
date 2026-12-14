@@ -15,7 +15,7 @@ describe('choosing where screens are stored', () => {
     const file = tempFile();
     const registry = await openRegistry({ SCREEN_REGISTRY_FILE: file }, logger);
     await seedFromFiles(registry, [screensDir]);
-    expect(JSON.parse(readFileSync(file, 'utf8')).screens[0]).toMatchObject({ screenId: 'weather.home', liveVersion: 1 });
+    expect(JSON.parse(readFileSync(file, 'utf8')).screens).toContainEqual(expect.objectContaining({ screenId: 'weather.home', liveVersion: 1 }));
     const again = await openRegistry({ SCREEN_REGISTRY_FILE: file }, logger);
     expect((await again.summary('weather.home'))?.liveVersion).toBe(1);
   });
@@ -25,7 +25,8 @@ describe('choosing where screens are stored', () => {
     const env = { DYNAMODB_TABLE: 't', DYNAMODB_ENDPOINT: 'http://127.0.0.1:9', DYNAMODB_WAIT_SEC: '1', AWS_REGION: 'us-east-1', AWS_ACCESS_KEY_ID: 'x', AWS_SECRET_ACCESS_KEY: 'x', SCREEN_REGISTRY_FILE: file };
     const registry = await openRegistry(env, logger);
     await seedFromFiles(registry, [screensDir]);
-    expect(JSON.parse(readFileSync(file, 'utf8')).screens).toHaveLength(3);
+    // The weather module's layouts at least: home, its expert variant and the station page.
+    expect(JSON.parse(readFileSync(file, 'utf8')).screens.length).toBeGreaterThanOrEqual(3);
     await expect(openRegistry({ ...env, NODE_ENV: 'production' }, logger)).rejects.toBeDefined();
   }, 60_000);
 

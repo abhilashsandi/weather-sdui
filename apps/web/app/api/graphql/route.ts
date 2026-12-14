@@ -5,7 +5,7 @@
 const bff = () => `${process.env.BFF_URL ?? 'http://localhost:4200'}/graphql`;
 
 /** Request headers the BFF needs; everything else stays here. */
-const FORWARD = ['content-type', 'cookie', 'accept', 'x-request-id', 'apollo-require-preflight', 'x-sdui-platform', 'x-sdui-renderer', 'x-sdui-app-version', 'x-sdui-locale'];
+const FORWARD = ['content-type', 'cookie', 'accept', 'x-request-id', 'apollo-require-preflight', 'x-sdui-platform', 'x-sdui-renderer', 'x-sdui-app-version', 'x-sdui-locale', 'x-sdui-page'];
 
 async function forward(request: Request): Promise<Response> {
   const headers = new Headers();

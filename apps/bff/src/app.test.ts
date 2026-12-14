@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createMemoryRegistry, seedFromFiles } from '@weather-sdui/screen-registry';
-import { Screen } from '@weather-sdui/sdui-contract';
+import { noData, Screen } from '@weather-sdui/sdui-contract';
 import { createWeatherSource, screensDir, weatherModule } from '@weather-sdui/weather/bff';
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
@@ -386,5 +386,124 @@ describe('personas', () => {
     // A current app gets the expert layout; an app too old for it gets the default, not "update required".
     expect((await ask('1.2.0')).body.data?.screen).toMatchObject({ variant: 'expert', rev: 'weather.home~expert@v2' });
     expect((await ask('1.0.0')).body.data?.screen).toMatchObject({ variant: null, rev: 'weather.home@v1' });
+  });
+});
+
+describe('studio pages', () => {
+  const PAGES = '{ pages { path title screenId module requires source } }';
+  const CREATE = 'mutation($id: ID!, $page: JSON!, $blank: Boolean) { createPage(screenId: $id, page: $page, blank: $blank) { version { version status template } problems conflict } }';
+  const TODAY = { path: '/weather/today', title: 'Today', dataFrom: 'weather.home' };
+  const today = 'query { screen(id: "weather.today", ctx: { platform: "test" }, params: { city: "Dallas" }) { screenId rev params spec } }';
+
+  it('lists the module pages, and a new page only once it is published', async () => {
+    const { gql, admin } = await setup();
+    const before = (await gql(PAGES)).body.data?.pages;
+    expect(before.slice(0, 2)).toEqual([
+      { path: '/weather', title: 'Weather', screenId: 'weather.home', module: 'weather', requires: null, source: 'module' },
+      { path: '/weather/station', title: 'Station readings', screenId: 'weather.station', module: 'weather', requires: 'weather.station', source: 'module' },
+    ]);
+    const created = (await admin(CREATE, { id: 'weather.today', page: TODAY })).body.data?.createPage;
+    expect(created).toMatchObject({ problems: [], version: { version: 1, status: 'draft', template: { screenId: 'weather.today', page: TODAY } } });
+    // Copied from the data source's live layout, so it reads that data at once.
+    expect(Object.keys(created.version.template.spec.elements)).toContain('now');
+    // A draft is neither listed nor served.
+    expect((await gql(PAGES)).body.data?.pages).toHaveLength(before.length);
+    expect((await gql(today)).body.errors?.[0]?.extensions?.code).toBe('NOT_FOUND');
+
+    await admin('mutation { publish(screenId: "weather.today", version: 1) { liveVersion } }');
+    expect((await gql(PAGES)).body.data?.pages.at(-1)).toEqual({ path: '/weather/today', title: 'Today', screenId: 'weather.today', module: 'weather', requires: null, source: 'studio' });
+    const screen = (await gql(today)).body.data?.screen;
+    expect(screen).toMatchObject({ screenId: 'weather.today', rev: 'weather.today@v1', spec: { state: { status: 'ok', weather: { place: 'Dallas, Texas' } } } });
+    // The page block is for the BFF and the studio; the app gets its route from the pages query.
+    expect(screen.spec.page).toBeUndefined();
+  });
+
+  it('answers a mutation on a studio page with that page, not the screen its data comes from', async () => {
+    const { gql, admin } = await setup();
+    await admin(CREATE, { id: 'weather.today', page: TODAY, blank: true });
+    await admin('mutation { publish(screenId: "weather.today", version: 1) { liveVersion } }');
+    const mutation = `mutation { changeUnits(city: "Dallas", units: C) { ${REPLY} } }`;
+    expect((await gql(mutation, {}, { 'x-sdui-page': 'weather.today' })).body.data?.changeUnits.screen).toMatchObject({ screenId: 'weather.today', params: { units: 'C' } });
+    // Without the header, or naming a page whose data comes from elsewhere, the reply is the data source's screen.
+    expect((await gql(mutation)).body.data?.changeUnits.screen.screenId).toBe('weather.home');
+    expect((await gql(mutation, {}, { 'x-sdui-page': 'weather.station' })).body.data?.changeUnits.screen.screenId).toBe('weather.home');
+  });
+
+  it('refuses a page with a taken path, an unknown data source, a missing permission or a bad name', async () => {
+    const { admin } = await setup();
+    const problems = async (id: string, page: object) => (await admin(CREATE, { id, page })).body.data?.createPage.problems.join('\n');
+    expect(await problems('weather.today', { ...TODAY, path: '/weather' })).toMatch(/already the module page "Weather"/);
+    expect(await problems('weather.today', { ...TODAY, dataFrom: 'news.home' })).toMatch(/no module loads data for "news.home"/);
+    expect(await problems('weather.today', { ...TODAY, dataFrom: 'weather.station' })).toMatch(/needs the weather.station permission/);
+    expect(await problems('weather.home', TODAY)).toMatch(/is a module screen/);
+    expect(await problems('Today!', TODAY)).toMatch(/not a screen id/);
+    expect(await problems('weather.today', { ...TODAY, path: '/api/today' })).toMatch(/keep for themselves/);
+
+    // Two pages cannot share a path once one is published; the check runs again on publish.
+    await admin(CREATE, { id: 'weather.today', page: TODAY, blank: true });
+    await admin(CREATE, { id: 'weather.now', page: TODAY, blank: true });
+    await admin('mutation { publish(screenId: "weather.today", version: 1) { liveVersion } }');
+    const second = await admin('mutation { publish(screenId: "weather.now", version: 1) { liveVersion } }');
+    expect(second.body.errors?.[0]?.message).toMatch(/already the studio page "Today"/);
+  });
+
+  it('keeps a page block on studio pages only, and serves a page that needs a permission only to people who have it', async () => {
+    const { gql, admin } = await setup();
+    const station = { path: '/weather/readings', title: 'Readings', dataFrom: 'weather.station', requires: 'weather.station' };
+    expect((await admin(CREATE, { id: 'weather.readings', page: station })).body.data?.createPage.problems).toEqual([]);
+    await admin('mutation { publish(screenId: "weather.readings", version: 1) { liveVersion } }');
+    const readings = 'query { screen(id: "weather.readings", ctx: { platform: "test" }, params: { city: "Dallas" }) { screenId } }';
+    expect((await gql(readings)).body.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+
+    const save = (id: string, t: unknown, base: number) => admin('mutation($id: ID!, $t: JSON!, $b: Int!) { saveDraft(screenId: $id, template: $t, baseVersion: $b) { problems } }', { id, t, b: base });
+    const home = (await admin('{ version(screenId: "weather.home", version: 1) { template } }')).body.data?.version.template;
+    expect((await save('weather.home', { ...home, page: TODAY }, 1)).body.data?.saveDraft.problems.join()).toMatch(/is a module screen/);
+    const live = (await admin('{ version(screenId: "weather.readings", version: 1) { template } }')).body.data?.version.template;
+    const { page: _unused, ...withoutPage } = live;
+    void _unused;
+    expect((await save('weather.readings', withoutPage, 1)).body.data?.saveDraft.problems.join()).toMatch(/keeps its page block/);
+    expect((await admin('{ screens { screenId page } dataSources { screenId requires } }')).body.data).toMatchObject({
+      screens: expect.arrayContaining([{ screenId: 'weather.readings', page: station }, { screenId: 'weather.home', page: null }]),
+      dataSources: expect.arrayContaining([{ screenId: 'weather.home', requires: null }, { screenId: 'weather.station', requires: 'weather.station' }]),
+    });
+  });
+});
+
+describe('static pages', () => {
+  /** The weather module with an About page that has no data, served by noData. */
+  async function withAbout(requires?: string) {
+    const source = createWeatherSource({ fetch: fakeFetch });
+    const about = { path: '/weather/about', title: 'About', screen: 'weather.about', widgets: [], ...(requires && { requires }) };
+    const module = {
+      ...weatherModule,
+      manifest: { ...weatherModule.manifest, routes: [...weatherModule.manifest.routes, about] },
+      screens: { ...weatherModule.screens, 'weather.about': noData },
+      context: () => ({ source }),
+    };
+    const registry = createMemoryRegistry();
+    await registry.seed({ screenId: 'weather.about', rev: 'about-1', maxAgeSec: 60, spec: { root: 'h', elements: { h: { type: 'Heading', props: { text: 'About this app' } } } } }, 'seed');
+    const { app } = await createApp({ modules: [module], registry, logger: pino({ level: 'silent' }) });
+    const ask = async (headers: Record<string, string> = {}) => {
+      const response = await app.request('/graphql', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...headers },
+        body: JSON.stringify({ query: '{ screen(id: "weather.about", ctx: { platform: "test" }) { spec } }' }),
+      });
+      return (await response.json()) as { data?: { screen: { spec: { elements: Record<string, { props: { text: string } }> } } }; errors?: { extensions?: { code?: string } }[] };
+    };
+    return { app, ask };
+  }
+
+  it('serves the layout alone: noData calls nothing and adds no state', async () => {
+    const { ask } = await withAbout();
+    expect((await ask()).data?.screen.spec.elements.h?.props.text).toBe('About this app');
+  });
+
+  it('refuses a page whose route needs a permission, though its loader checks nothing', async () => {
+    const { app, ask } = await withAbout('weather.station');
+    expect((await ask()).errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+    const signIn = await app.request('/auth/sign-in', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ persona: 'expert' }) });
+    const { token } = (await signIn.json()) as { token: string };
+    expect((await ask({ authorization: `Bearer ${token}` })).data?.screen.spec.elements.h?.props.text).toBe('About this app');
   });
 });

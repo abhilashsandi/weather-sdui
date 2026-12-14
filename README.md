@@ -144,12 +144,14 @@ page updates after a button press, and the loading skeletons.
 [docs/features.md](docs/features.md) explains features (weather by city, weather by zip code), how
 to add one or turn one off, and the plan and open questions for feature flags.
 [docs/personas.md](docs/personas.md) explains personas: the demo sign-in, layout variants, parts and
-pages only some people get, and the folders for them.
+pages only some people get, and the folders for them. [docs/pages.md](docs/pages.md) explains the
+two ways to add a page: the page generator for a page with new data, and New page in the studio for
+a page that shows data a module already loads, with no deploy.
 
 ## Folders
 
 ```
-apps/web/              Next.js shell: routes and menu from module.json, draws screens
+apps/web/              Next.js shell: routes and menu from the BFF's pages list, draws screens
 apps/core-stub/        Weather backend stand-in: REST API from OpenAPI, the wttr.in adapter
 apps/bff/              Hono + Apollo host: loads modules, builds screens, /graphql, /admin/graphql, /health
 apps/mobile/           Expo app: the same screens from the BFF, drawn with React Native
@@ -166,6 +168,7 @@ contracts/             The public GraphQL schema snapshot, the backend's OpenAPI
                        generated screen JSON Schema
 e2e/                   Playwright tests with a fake wttr.in and a fake Gemini
 docs/                  Architecture, diagrams, and code reviews (docs/reviews/)
+tools/generators/      Nx generator for a new page: npm run page:new -- <name> --module <module> [--static]
 .github/               CI workflow and CODEOWNERS
 .claude/               Coding-agent skills and settings (see "Working with coding agents")
 ```

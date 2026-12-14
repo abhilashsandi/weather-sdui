@@ -1,10 +1,11 @@
-import { RegistryError, templateProblems, type ScreenRegistry } from '@weather-sdui/screen-registry';
-import { RENDERER_VERSION, ScreenTemplate, SUPPORTED_RENDERERS, type BffContext } from '@weather-sdui/sdui-contract';
+import { RegistryError, SCREEN_ID, templateProblems, type ScreenRegistry, type ScreenSummary } from '@weather-sdui/screen-registry';
+import { PageInfo, RENDERER_VERSION, ScreenTemplate, SUPPORTED_RENDERERS, type BffContext, type BffModule } from '@weather-sdui/sdui-contract';
 import { GraphQLError } from 'graphql';
 import { proposeChange, ModelError, type JsonModel } from '../assistant/index.js';
 import { GUEST, PERSONAS, personaById } from '../auth/personas.js';
 import { JSONScalar } from '../graphql/schema.js';
 import { ScreenParams, type createScreenBuilder } from '../screens/builder.js';
+import { dataSources, pageProblems, type PageDirectory } from '../screens/pages.js';
 import type { ScreenStore } from '../screens/store.js';
 
 export interface AdminContext {
@@ -16,6 +17,9 @@ export interface AdminContext {
 export interface Deps {
   registry: ScreenRegistry;
   store: ScreenStore;
+  /** Every page, for the checks on a studio page's path. */
+  pages: PageDirectory;
+  modules: readonly BffModule[];
   fill: ReturnType<typeof createScreenBuilder>['fill'];
   production: boolean;
   /** Gemini, when a key is set. Without it, proposeChange answers that AI edits are off. */
@@ -42,8 +46,25 @@ function toGraphQLError(error: unknown): never {
   throw error;
 }
 
-export function adminResolvers({ registry, store, fill, assistant }: Omit<Deps, 'production'>) {
+/** A new page's layout when it starts blank: its title, and a line to replace. */
+const blankSpec = (title: string) => ({
+  root: 'page',
+  elements: {
+    page: { type: 'Stack', props: { gap: 'lg' }, children: ['heading', 'intro'] },
+    heading: { type: 'Heading', props: { text: title } },
+    intro: { type: 'Text', props: { text: 'A new page. Replace this with the parts it needs, then publish it.' } },
+  },
+});
+
+export function adminResolvers({ registry, store, pages, modules, fill, assistant }: Omit<Deps, 'production'>) {
   const withLive = async (screenId: string) => (await registry.summary(screenId))?.liveVersion;
+  /** What is wrong with a layout as a studio page, judged against the screen's live page, if it has one. */
+  const checkPage = async (screenId: string, template: unknown) => {
+    const parsed = ScreenTemplate.safeParse(template);
+    if (!parsed.success) return [];
+    const current = parsed.data.variant ? undefined : (await registry.live(screenId))?.template.page;
+    return pageProblems(parsed.data, screenId, modules, pages, current);
+  };
   // AI calls cost money and time: a separate limit for the whole studio, because studio calls
   // share one admin token and carry no visitor session.
   let window = { start: 0, count: 0 };
@@ -88,9 +109,45 @@ export function adminResolvers({ registry, store, fill, assistant }: Omit<Deps, 
         }
       },
       personas: () => PERSONAS.map(({ id, label, description }) => ({ id, label, description })),
+      dataSources: () => dataSources(modules),
+    },
+    ScreenSummary: {
+      async page(summary: ScreenSummary) {
+        if (summary.screenId.includes('~') || pages.ownerOf(summary.screenId)) return null;
+        return (await registry.version(summary.screenId, summary.latestVersion))?.template.page ?? null;
+      },
     },
     Mutation: {
+      async createPage(_: unknown, args: { screenId: string; page: unknown; blank?: boolean | null; note?: string | null }, ctx: AdminContext) {
+        const fail = (problems: string[]) => ({ version: null, problems, conflict: false });
+        const screenId = args.screenId.trim();
+        if (!SCREEN_ID.test(screenId) || screenId.includes('~')) return fail([`screenId: "${screenId}" is not a screen id; use a name such as weather.today`]);
+        const page = PageInfo.safeParse(args.page);
+        if (!page.success) return fail(page.error.issues.map(({ path, message }) => `page > ${path.join(' > ') || 'page'}: ${message}`));
+        // A copy of the data source's live layout already reads that data, so it shows something at once.
+        const source = args.blank ? undefined : await registry.live(page.data.dataFrom);
+        const template = ScreenTemplate.parse({
+          screenId,
+          page: page.data,
+          rev: 'new',
+          maxAgeSec: source?.template.maxAgeSec ?? 60,
+          spec: source?.template.spec ?? blankSpec(page.data.title),
+        });
+        const problems = await pageProblems(template, screenId, modules, pages);
+        if (problems.length > 0) return fail(problems);
+        try {
+          const saved = await registry.create({ screenId, template, by: ctx.editor, note: args.note ?? `New page ${page.data.path}`, correlationId: ctx.bff.requestId });
+          ctx.bff.log('page created', { screenId, path: page.data.path, dataFrom: page.data.dataFrom, by: saved.createdBy });
+          return { version: { ...saved, live: false }, problems: [], conflict: false };
+        } catch (error) {
+          if (error instanceof RegistryError && error.code === 'CONFLICT') return { version: null, problems: [`screenId: there is already a screen "${screenId}"`], conflict: true };
+          if (error instanceof RegistryError && error.code === 'INVALID') return fail(error.problems.length > 0 ? error.problems : [error.message]);
+          return toGraphQLError(error);
+        }
+      },
       async saveDraft(_: unknown, args: { screenId: string; template: unknown; baseVersion: number; note?: string }, ctx: AdminContext) {
+        const problems = await checkPage(args.screenId, args.template);
+        if (problems.length > 0) return { version: null, problems, conflict: false };
         try {
           const saved = await registry.save({ ...args, by: ctx.editor, correlationId: ctx.bff.requestId });
           ctx.bff.log('layout saved', { screenId: args.screenId, version: saved.version, by: saved.createdBy });
@@ -139,9 +196,14 @@ export function adminResolvers({ registry, store, fill, assistant }: Omit<Deps, 
         }
       },
       async publish(_: unknown, args: { screenId: string; version: number; note?: string }, ctx: AdminContext) {
+        // Another page may have taken the path since this version was saved.
+        const target = await registry.version(args.screenId, args.version);
+        const problems = target ? await checkPage(args.screenId, target.template) : [];
+        if (problems.length > 0) throw new GraphQLError(`Version ${args.version} cannot be published: ${problems[0]}`, { extensions: { code: 'INVALID', problems } });
         const summary = await registry.publish({ ...args, by: ctx.editor, correlationId: ctx.bff.requestId }).catch(toGraphQLError);
         // This BFF shows it at once; other copies within the cache time.
         store.forget(args.screenId);
+        pages.forget();
         ctx.bff.log('layout published', { screenId: args.screenId, version: args.version, by: ctx.editor });
         return summary;
       },

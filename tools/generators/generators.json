@@ -1,0 +1,11 @@
+{
+  "name": "@weather-sdui/generators",
+  "version": "0.0.0",
+  "generators": {
+    "page": {
+      "factory": "./page/generator.cjs",
+      "schema": "./page/schema.json",
+      "description": "Adds a page with its own data to a module: route, data loader, state schema, layout and a test."
+    }
+  }
+}

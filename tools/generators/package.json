@@ -1,0 +1,18 @@
+{
+  "name": "@weather-sdui/generators",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Nx generators for this workspace: npx nx g @weather-sdui/generators:page",
+  "generators": "./generators.json",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "catalog:"
+  },
+  "nx": {
+    "tags": [
+      "type:tool"
+    ]
+  }
+}

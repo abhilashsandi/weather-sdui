@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { PersonaSwitch } from './persona-switch';
 
-/** The menu, built from the routes the modules declare that this person may open, and the persona switch. */
+/** The menu: the pages this person may open, from the modules and the studio, and the persona switch. The header itself is fixed code. */
 export function Header({ links, persona, personas }: { links: { path: string; title: string }[]; persona: string; personas: { id: string; label: string; description: string }[] }) {
   const path = usePathname();
   return (

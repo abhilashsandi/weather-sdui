@@ -2,9 +2,8 @@ import { ScreenSkeleton } from '@weather-sdui/ui-web/skeleton';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
-import { allowed, fetchMe, fetchScreen, ForbiddenError } from '../../src/bff';
+import { allowed, fetchMe, fetchPages, fetchScreen, ForbiddenError } from '../../src/bff';
 import { ModulePage } from '../../src/module-page';
-import { routes } from '../../src/modules';
 
 interface Props {
   params: Promise<{ path: string[] }>;
@@ -14,17 +13,17 @@ interface Props {
 /** A screen that arrives within this time is sent as finished HTML; after it, a skeleton goes first. */
 const WAIT_MS = 250;
 
-/** The page title is the route's title from its module.json, such as "Weather". */
+/** The page title is the route's title, from its module.json or the studio, such as "Weather". */
 export async function generateMetadata({ params }: Pick<Props, 'params'>): Promise<Metadata> {
   const path = `/${(await params).path.join('/')}`;
-  const route = routes.find((item) => item.path === path);
+  const route = (await fetchPages()).find((item) => item.path === path);
   return { title: route?.title ?? 'Page not found' };
 }
 
-/** Every module page. The route comes from a module.json; the screen from the BFF. */
+/** Every page. The route comes from a module.json or the studio, through the BFF; the screen from the BFF. */
 export default async function Page({ params, searchParams }: Props) {
   const path = `/${(await params).path.join('/')}`;
-  const route = routes.find((item) => item.path === path);
+  const route = (await fetchPages()).find((item) => item.path === path);
   if (!route) notFound();
   // A page this persona may not open says so. The BFF would refuse the screen anyway.
   if (!allowed(route, await fetchMe())) return <NeedsPersona title={route.title} />;
@@ -32,7 +31,7 @@ export default async function Page({ params, searchParams }: Props) {
   const query = Object.fromEntries(
     Object.entries(await searchParams).flatMap(([key, value]) => (typeof value === 'string' && value.length <= 200 ? [[key, value]] : [])),
   );
-  const page = fetchScreen(route.screen, query).then(
+  const page = fetchScreen(route.screenId, query).then(
     // A new persona can mean a different layout: a new key starts the page again from it.
     (screen) => <ModulePage key={screen.rev} moduleId={route.module} widgets={route.widgets} initial={screen} />,
     (error: unknown) => {

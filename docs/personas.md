@@ -25,8 +25,9 @@ Rules that keep it safe:
    expert". Editing the token breaks its signature, so it counts as a guest.
 2. **Removed means never sent.** A part marked `requires` is taken out, with everything under it,
    before the screen leaves the BFF. `visible` hides things for the interface only, never for access.
-3. **The server checks again.** The station page's data loader refuses anyone without
-   `weather.station` (`FORBIDDEN`), whatever the menu showed or the address typed.
+3. **The server checks again.** The BFF refuses the screen of any page whose route `requires` a
+   permission the person lacks (`FORBIDDEN`), whatever the menu showed or the address typed. The
+   station page's data loader checks `weather.station` as well.
 4. **A variant has its own versions.** Publishing or rolling back the expert layout never touches
    the default one.
 5. **An old app still gets a screen.** If an app is too old for every version of the variant, it

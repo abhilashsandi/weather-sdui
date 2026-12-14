@@ -172,6 +172,41 @@ export function createDynamoRegistry(options: DynamoRegistryOptions): ScreenRegi
 
     version: getVersion,
 
+    async create({ screenId, template, by, note, correlationId }) {
+      if (await meta(screenId)) throw new RegistryError('CONFLICT', `There is already a screen "${screenId}".`);
+      const at = now().toISOString();
+      const checked = checkTemplate(screenId, template, 1);
+      const first: ScreenVersion = {
+        screenId,
+        version: 1,
+        template: checked,
+        ...describeTemplate(checked),
+        status: 'draft',
+        createdAt: at,
+        createdBy: cleanName(by),
+        note: cleanNote(note),
+        source: 'studio',
+      };
+      await transact(
+        [
+          {
+            // Only if nobody made the same screen a moment ago.
+            Put: {
+              TableName: table,
+              Item: { pk: pk(screenId), sk: META, screenId, liveVersion: 0, latestVersion: 1, updatedAt: at, updatedBy: first.createdBy },
+              ConditionExpression: 'attribute_not_exists(pk)',
+            },
+          },
+          { Put: { TableName: table, Item: { pk: pk(screenId), sk: versionKey(1), ...first } } },
+          auditItem({ screenId, at, by: first.createdBy, action: 'create', version: 1, note: first.note, correlationId: cleanCorrelation(correlationId) }),
+        ],
+        () => {
+          throw new RegistryError('CONFLICT', `There is already a screen "${screenId}".`);
+        },
+      );
+      return first;
+    },
+
     async save({ screenId, template, baseVersion, by, note, correlationId, source = 'studio' }) {
       if (!(await meta(screenId))) throw new RegistryError('NOT_FOUND', `There is no screen "${screenId}".`);
       const version = baseVersion + 1;

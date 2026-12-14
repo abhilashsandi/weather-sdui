@@ -6,9 +6,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fetchMe, fetchScreen, ForbiddenError, runMutation, signIn, type Me } from './bff';
+import { fetchMe, fetchPages, fetchScreen, ForbiddenError, runMutation, signIn, type Me } from './bff';
 import { BFF_URL } from './config';
-import { ROUTES, type AppRoute } from './modules';
+import { ROUTES, routesFrom, type AppRoute } from './modules';
 
 const PROBLEM = new Set<Tone>(['warning', 'danger']);
 /** Brighter than the text tones, to show up on the toast's dark background. */
@@ -33,7 +33,9 @@ function Shell() {
   const setRoute = (next: AppRoute | undefined, params: Record<string, string> = {}) => setPlace({ route: next, params });
   // Who is signed in: a guest until the persona switch says otherwise.
   const [me, setMe] = useState<Me | undefined>();
-  const routes = ROUTES.filter((candidate) => !candidate.requires || me?.entitlements.includes(candidate.requires));
+  // Every page: the modules' own until the BFF lists them, with the ones published in the studio.
+  const [all, setAll] = useState<AppRoute[]>(ROUTES);
+  const routes = all.filter((candidate) => !candidate.requires || me?.entitlements.includes(candidate.requires));
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: Tone | undefined } | undefined>();
@@ -68,6 +70,10 @@ function Shell() {
 
   useEffect(() => {
     fetchMe().then(setMe, () => undefined);
+    fetchPages().then((pages) => {
+      const next = routesFrom(pages);
+      if (next.length > 0) setAll(next);
+    }, () => undefined);
   }, []);
 
   /** The demo sign-in, then the page again for the new persona (or the first page, if this one is not open to it). */
@@ -77,7 +83,7 @@ function Shell() {
       setMe(next);
       const stays = !route?.requires || next.entitlements.includes(route.requires);
       const shown = load.state === 'ready' && load.screen.screenId === route?.screen ? load.screen.params : place.params;
-      setPlace(stays ? { route, params: shown } : { route: ROUTES[0], params: {} });
+      setPlace(stays ? { route, params: shown } : { route: all[0], params: {} });
       setToast({ message: `Signed in as ${next.label}`, tone: 'info' });
     } catch {
       setToast({ message: 'Could not sign in. Try again.', tone: 'danger' });
@@ -114,7 +120,7 @@ function Shell() {
       const query = route?.module.mutations[name];
       if (!query) return undefined;
       try {
-        const { status, reply } = await runMutation(name, query, variables);
+        const { status, reply } = await runMutation(name, query, variables, load.state === 'ready' ? load.screen.screenId : undefined);
         setLog(`POST /graphql ${name}, status ${status}`);
         return reply;
       } catch {
@@ -154,8 +160,8 @@ function Shell() {
         {routes.length > 1 ? (
           <View style={styles.tabs} role="tablist">
             {routes.map((candidate) => (
-              <Pressable key={candidate.path} role="tab" aria-selected={candidate === route} onPress={() => setRoute(candidate)} style={styles.tab}>
-                <Text style={[styles.tabText, candidate === route && styles.tabActive]}>{candidate.title}</Text>
+              <Pressable key={candidate.path} role="tab" aria-selected={candidate.path === route?.path} onPress={() => setRoute(candidate)} style={styles.tab}>
+                <Text style={[styles.tabText, candidate.path === route?.path && styles.tabActive]}>{candidate.title}</Text>
               </Pressable>
             ))}
           </View>

@@ -82,6 +82,28 @@ export function createMemoryRegistry({ now = () => new Date(), initial, persist 
     async version(screenId, version) {
       return copy(find(screenId, version));
     },
+    async create({ screenId, template, by, note, correlationId }) {
+      if (screens.has(screenId)) throw new RegistryError('CONFLICT', `There is already a screen "${screenId}".`);
+      const at = now().toISOString();
+      const checked = checkTemplate(screenId, template, 1);
+      const before = remember();
+      const first: ScreenVersion = {
+        screenId,
+        version: 1,
+        template: checked,
+        ...describeTemplate(checked),
+        status: 'draft',
+        createdAt: at,
+        createdBy: cleanName(by),
+        note: cleanNote(note),
+        source: 'studio',
+      };
+      versions.set(screenId, [first]);
+      screens.set(screenId, { screenId, liveVersion: 0, latestVersion: 1, updatedAt: at, updatedBy: first.createdBy });
+      log({ screenId, at, by: first.createdBy, action: 'create', version: 1, note: first.note, correlationId: cleanCorrelation(correlationId) });
+      await persisted(before);
+      return copy(first);
+    },
     async save({ screenId, template, baseVersion, by, note, correlationId, source = 'studio' }) {
       const summary = screens.get(screenId);
       if (!summary) throw new RegistryError('NOT_FOUND', `There is no screen "${screenId}".`);
@@ -117,7 +139,7 @@ export function createMemoryRegistry({ now = () => new Date(), initial, persist 
       if (target.status === 'retired') throw new RegistryError('INVALID', `Version ${version} is retired and cannot be published.`);
       const before = remember();
       const at = now().toISOString();
-      if (target.status === 'draft' && summary.liveVersion !== version) target.previous = summary.liveVersion;
+      if (target.status === 'draft' && summary.liveVersion > 0 && summary.liveVersion !== version) target.previous = summary.liveVersion;
       target.status = 'published';
       const next = { ...summary, liveVersion: version, updatedAt: at, updatedBy: cleanName(by) };
       screens.set(screenId, next);

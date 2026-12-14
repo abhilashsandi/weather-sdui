@@ -3,6 +3,7 @@ packages:
   - packages/*
   - modules/*
   - e2e
+  - tools/*
 
 # Every external version lives here, so the workspace has exactly one of each.
 catalog:

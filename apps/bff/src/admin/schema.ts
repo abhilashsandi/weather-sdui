@@ -15,6 +15,17 @@ export const typeDefs = /* GraphQL */ `
     latestVersion: Int!
     updatedAt: String!
     updatedBy: String!
+    "For a page made in the studio: the page block of its newest version (path, title, dataFrom, requires)."
+    page: JSON
+  }
+
+  "A screen whose data a studio page can show: a module loader, with its own page's title and permission."
+  type DataSource {
+    screenId: ID!
+    module: ID!
+    title: String!
+    "The permission its page needs. A studio page using this data must ask for it too."
+    requires: String
   }
 
   "A saved layout. Never changed after saving."
@@ -113,9 +124,13 @@ export const typeDefs = /* GraphQL */ `
     preview(template: JSON!, params: JSON, persona: String): Preview!
     "The personas the apps' sign-in offers, for previewing a layout as one of them."
     personas: [StudioPersona!]!
+    "The screens whose data a new page can show."
+    dataSources: [DataSource!]!
   }
 
   type Mutation {
+    "Makes a new page as version 1, a draft. It reaches the apps' menus when it is published. Its layout starts as a copy of the data source's live layout, or blank."
+    createPage(screenId: ID!, page: JSON!, blank: Boolean, note: String): SaveResult!
     "Saves a new version as a draft. The app keeps showing the live version."
     saveDraft(screenId: ID!, template: JSON!, baseVersion: Int!, note: String): SaveResult!
     "Makes a saved version live. Publishing an older version is a rollback."

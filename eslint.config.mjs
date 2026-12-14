@@ -5,6 +5,7 @@
  *   apps      may use packages and modules
  *   modules   may use packages only, never another module or an app
  *   packages  may use other packages only
+ *   tools     (the code generators) use none of them: they only write files
  *   scope:no-react packages (contract, renderer core, tokens, registry) stay free of React and
  *   Next.js, so a mobile app or a server can use them
  */
@@ -27,6 +28,8 @@ export default [
             { sourceTag: 'type:module', onlyDependOnLibsWithTags: ['type:package'] },
             { sourceTag: 'type:package', onlyDependOnLibsWithTags: ['type:package'] },
             { sourceTag: 'type:e2e', onlyDependOnLibsWithTags: ['*'] },
+            // Generators write files into modules; they import none of the workspace's code.
+            { sourceTag: 'type:tool', onlyDependOnLibsWithTags: [] },
             { sourceTag: 'scope:no-react', bannedExternalImports: ['react', 'react-dom', 'react/*', 'next', 'next/*'] },
           ],
         },

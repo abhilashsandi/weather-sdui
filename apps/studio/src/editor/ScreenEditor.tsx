@@ -119,7 +119,7 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
       setNote('');
       if (textRef.current === sent) {
         setText(pretty(saveDraft.version.template));
-        setStatus({ tone: 'success', text: `Saved version ${saveDraft.version.version} as a draft. The app still shows version ${next.summary.liveVersion}.` });
+        setStatus({ tone: 'success', text: next.summary.liveVersion > 0 ? `Saved version ${saveDraft.version.version} as a draft. The app still shows version ${next.summary.liveVersion}.` : `Saved version ${saveDraft.version.version} as a draft. Nothing is live yet.` });
       } else {
         // Typed while the save ran: keep it, unsaved.
         setStatus({ tone: 'success', text: `Saved version ${saveDraft.version.version} as a draft. What you typed during the save is still in the editor, not saved yet.` });
@@ -210,9 +210,15 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
         <div>
           <h1 className="studio-title">{screenId}</h1>
           <p className="studio-muted">
-            Live: version {data.summary.liveVersion} · Newest: version {data.summary.latestVersion} · Editing a copy of version {openVersion}
+            {data.summary.liveVersion > 0 ? `Live: version ${data.summary.liveVersion}` : 'Not live yet: publish a version to add the page to the apps'} · Newest: version {data.summary.latestVersion} · Editing a copy of version {openVersion}
             {dirty && ' (changed)'} · Renderer {data.renderer.current}; apps on {data.renderer.supported.join(', ')} are supported
           </p>
+          {data.summary.page ? (
+            <p className="studio-muted">
+              A studio page at <code>{data.summary.page.path}</code>, with data from <code>{data.summary.page.dataFrom}</code>. Change its address
+              or menu title in the layout&apos;s <code>page</code> block.
+            </p>
+          ) : null}
         </div>
         <label className="studio-field">
           Your name, for the history
