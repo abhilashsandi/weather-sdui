@@ -10,6 +10,20 @@ import { CLIENT_HEADERS } from './client';
 import { moduleById } from './modules';
 import { WebVitals } from './web-vitals';
 
+const PROBLEM = new Set<Tone>(['warning', 'danger']);
+
+/** A tick for success, an exclamation mark for a problem, an "i" for the rest. */
+function ToastIcon({ tone }: { tone: Tone }) {
+  const path = tone === 'success' ? 'M5 10.5l3 3 7-7' : PROBLEM.has(tone) ? 'M10 5.5v5.5M10 14.5v.01' : 'M10 9v5.5M10 5.5v.01';
+  return (
+    <span className="toast-icon" aria-hidden="true">
+      <svg viewBox="0 0 20 20">
+        <path d={path} />
+      </svg>
+    </span>
+  );
+}
+
 interface Props {
   moduleId: string;
   widgets: string[];
@@ -26,7 +40,8 @@ export function ModulePage({ moduleId, widgets, initial }: Props) {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(undefined), 5000);
+    // A problem stays longer than news, so there is time to read it.
+    const timer = setTimeout(() => setToast(undefined), PROBLEM.has(toast.tone ?? 'default') ? 8000 : 4000);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -69,7 +84,17 @@ export function ModulePage({ moduleId, widgets, initial }: Props) {
       })}
       <p className="call-log">{log ? `Last call from the browser: ${log}` : `Rendered on the server from the screen query, rev ${screen.rev}${screen.minRenderer ? `, needs renderer ${screen.minRenderer}` : ''}`}</p>
       <div className="toast-region" role="status">
-        {toast && <p className={`toast toast-${toast.tone ?? 'default'}`}>{toast.message}</p>}
+        {toast && (
+          <div className={`toast toast-${toast.tone ?? 'default'}`}>
+            <ToastIcon tone={toast.tone ?? 'default'} />
+            <p>{toast.message}</p>
+            <button type="button" className="toast-close" aria-label="Close message" onClick={() => setToast(undefined)}>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4 4l8 8M12 4l-8 8" />
+              </svg>
+            </button>
+          </div>
+        )}
       </div>
     </>
   );

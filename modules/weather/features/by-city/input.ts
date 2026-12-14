@@ -33,5 +33,4 @@ export const byCity = defineFeature({
     invalid: 'Check the city name',
     notFound: { title: 'We could not find that city', message: 'Check the spelling, or add the state or country, such as "Paris, France".' },
   },
-  showing: (city) => `Showing ${city.trim()}`,
 });

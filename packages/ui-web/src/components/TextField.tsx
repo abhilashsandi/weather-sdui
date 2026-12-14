@@ -1,5 +1,6 @@
 import { useBoundProp } from '@json-render/react';
-import { useId } from 'react';
+import { use, useId } from 'react';
+import { PendingContext } from '../pending.js';
 import { handler, type CatalogComponent } from './types.js';
 
 export const TextField: CatalogComponent<'TextField'> = ({ props, bindings, on }) => (
@@ -26,6 +27,8 @@ interface FieldProps {
 function Field({ label, value, placeholder, maxLength, path, submit }: FieldProps) {
   const id = useId();
   const [current, setCurrent] = useBoundProp<string>(value, path);
+  // Typing goes on while a request is out; Enter waits for it, like the buttons.
+  const pending = use(PendingContext);
   return (
     <div className="ui-field">
       <label htmlFor={id}>{label}</label>
@@ -38,7 +41,7 @@ function Field({ label, value, placeholder, maxLength, path, submit }: FieldProp
         readOnly={!path}
         onChange={(event) => setCurrent(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) submit?.();
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing && !pending) submit?.();
         }}
       />
     </div>

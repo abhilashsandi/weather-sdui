@@ -3,6 +3,7 @@ import type { EnvelopeSpec } from '@weather-sdui/sdui-contract';
 import { createActionHandlers, createBusy, safeTelemetry, sanitizeSpec, stateUpdates, type AppActions, type Telemetry } from '@weather-sdui/sdui-renderer-core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Text } from 'react-native';
+import { PendingContext } from './pending';
 import { registry } from './registry';
 import { BusyContext } from './Skeleton';
 import { shared } from './theme';
@@ -33,8 +34,11 @@ export function ScreenRenderer(props: ScreenRendererProps) {
   // While an action's reply is on its way, skeletons cover the data it will replace.
   const [waiting, setWaiting] = useState(false);
   const busy = waiting || props.busy === true;
+  // From the first moment a request is out, with no delay, buttons stop taking presses.
+  const [running, setRunning] = useState(false);
+  const pending = running || props.busy === true;
   const [{ store, handlers, report }] = useState(() => {
-    const busy = createBusy(setWaiting);
+    const busy = createBusy(setWaiting, setRunning);
     const report: Telemetry = (event) => safeTelemetry(latest.current.telemetry)(event);
     const app: AppActions = {
       navigate: (to) => latest.current.app.navigate(to),
@@ -59,9 +63,11 @@ export function ScreenRenderer(props: ScreenRendererProps) {
   const jsonSpec = { root: safe.root, elements: safe.elements } as unknown as Spec;
   return (
     <BusyContext value={busy}>
-      <JSONUIProvider registry={registry} store={store} handlers={handlers}>
-        <Renderer spec={jsonSpec} registry={registry} />
-      </JSONUIProvider>
+      <PendingContext value={pending}>
+        <JSONUIProvider registry={registry} store={store} handlers={handlers}>
+          <Renderer spec={jsonSpec} registry={registry} />
+        </JSONUIProvider>
+      </PendingContext>
     </BusyContext>
   );
 }

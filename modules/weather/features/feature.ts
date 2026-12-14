@@ -21,8 +21,6 @@ export interface WeatherFeature {
   heading(report: WeatherReport, value: string): { place: string; station: string };
   /** What the screen says when the input is refused, or the backend does not know the place. */
   notices: { invalid: string; notFound: { title: string; message: string } };
-  /** The short message after a search, such as "Showing Austin". */
-  showing(value: string): string;
 }
 
 export const defineFeature = (feature: WeatherFeature) => feature;

@@ -117,8 +117,8 @@ When it is pressed:
 {
   "data": {
     "changeUnits": {
-      "message": "Showing °C",
-      "tone": "success",
+      "message": null,
+      "tone": null,
       "screen": {
         "rev": "weather.home@v1",
         "params": { "city": "Dallas", "units": "C" },
@@ -129,7 +129,7 @@ When it is pressed:
 }
 ```
 
-5. The website updates the screen in place ([rendering.md](rendering.md)), shows the message as a toast, and changes the address to
+5. The website updates the screen in place ([rendering.md](rendering.md)), shows a toast only if the reply has a message, and changes the address to
    `?city=Dallas&units=C`. Now `/query/units` is `"C"`, so the "Show in °F" button shows instead.
 
 The reply decides what happens next. The screen JSON says *which* mutation to run; the BFF says

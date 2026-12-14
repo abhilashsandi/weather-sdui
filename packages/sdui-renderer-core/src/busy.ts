@@ -9,10 +9,11 @@ export const SKELETON_MINIMUM_MS = 300;
 
 /**
  * Says when to show skeletons in place of data, while calls that will replace it are running.
- * `show` is called with true, then false.
+ * `show` is called with true, then false. `running` is told straight away, with no delay, when the
+ * first call starts and when the last one ends, so buttons can stop taking presses meanwhile.
  */
-export function createBusy(show: (busy: boolean) => void) {
-  let running = 0;
+export function createBusy(show: (busy: boolean) => void, running?: (running: boolean) => void) {
+  let count = 0;
   let shownAt: number | undefined;
   let timer: number | undefined;
 
@@ -26,9 +27,10 @@ export function createBusy(show: (busy: boolean) => void) {
   };
 
   function start() {
-    running += 1;
+    count += 1;
+    if (count === 1) running?.(true);
     if (shownAt !== undefined) clearTimeout(timer); // already showing: stay
-    else if (running === 1) {
+    else if (count === 1) {
       later(SKELETON_DELAY_MS, () => {
         shownAt = Date.now();
         show(true);
@@ -37,8 +39,9 @@ export function createBusy(show: (busy: boolean) => void) {
   }
 
   function end() {
-    running -= 1;
-    if (running > 0) return;
+    count -= 1;
+    if (count > 0) return;
+    running?.(false);
     if (shownAt === undefined) return clearTimeout(timer);
     const left = SKELETON_MINIMUM_MS - (Date.now() - shownAt);
     if (left <= 0) hide();

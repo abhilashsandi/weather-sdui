@@ -188,6 +188,23 @@ describe('createBusy', () => {
     expect(show.mock.calls).toEqual([[true], [false]]);
   });
 
+  it('says at once when calls start and when the last one ends, even for a quick reply', async () => {
+    vi.useFakeTimers();
+    const running = vi.fn();
+    const busy = createBusy(() => {}, running);
+    const first = call();
+    const second = call();
+    void busy.track(first.promise);
+    void busy.track(second.promise);
+    expect(running.mock.calls).toEqual([[true]]);
+    first.done();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(running.mock.calls).toEqual([[true]]);
+    second.done();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(running.mock.calls).toEqual([[true], [false]]);
+  });
+
   it('stops when a call fails', async () => {
     vi.useFakeTimers();
     const show = vi.fn();

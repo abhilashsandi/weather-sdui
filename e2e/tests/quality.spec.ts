@@ -116,7 +116,7 @@ test.describe('speed', () => {
     await page.goto('/weather');
     await expect(page.getByRole('heading', { name: 'Dallas, Texas' })).toBeVisible();
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-    await expect(page.getByText('Weather updated')).toBeVisible();
+    await expect(page.getByText('Last call from the browser: POST /api/graphql refreshWeather, status 200')).toBeVisible();
     // Hiding the page is when the browser settles LCP, CLS and INP, so leave it.
     await page.goto('/');
     await expect.poll(() => sent.map((vital) => vital.name)).toEqual(expect.arrayContaining(['TTFB', 'FCP', 'LCP']));

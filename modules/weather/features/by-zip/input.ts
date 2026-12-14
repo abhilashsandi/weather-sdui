@@ -26,5 +26,4 @@ export const byZip = defineFeature({
     invalid: 'Check the zip code',
     notFound: { title: 'We could not find that zip code', message: 'Check the five digits. Only US zip codes work.' },
   },
-  showing: (zip) => `Showing ${zip.trim()}`,
 });

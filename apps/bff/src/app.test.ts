@@ -88,10 +88,10 @@ describe('BFF host', () => {
     expect(body.data?.screen).toMatchObject({ params: { city: 'Dallas' } });
   });
 
-  it('answers mutations with a new screen and a message', async () => {
+  it('answers mutations with a new screen and no message when it worked', async () => {
     const { gql } = await setup();
     const { body } = await gql(`mutation { changeUnits(city: "Dallas", units: C) { ${REPLY} } }`);
-    expect(body.data?.changeUnits).toMatchObject({ message: 'Showing °C', tone: 'success', screen: { params: { units: 'C' }, spec: { state: { weather: { temperature: '16°C' } } } } });
+    expect(body.data?.changeUnits).toMatchObject({ message: null, tone: null, screen: { params: { units: 'C' }, spec: { state: { weather: { temperature: '16°C' } } } } });
   });
 
   it('puts expected failures in the reply, not in errors', async () => {

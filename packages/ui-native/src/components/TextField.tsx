@@ -1,6 +1,8 @@
 import { useBoundProp } from '@json-render/react-native';
 import { COLORS, RADIUS } from '@weather-sdui/design-tokens';
+import { use } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { PendingContext } from '../pending';
 import type { CatalogComponent } from './types';
 
 export const TextField: CatalogComponent<'TextField'> = ({ props, bindings, emit }) => (
@@ -26,6 +28,8 @@ interface FieldProps {
 
 function Field({ label, value, placeholder, maxLength, path, submit }: FieldProps) {
   const [current, setCurrent] = useBoundProp<string>(value, path);
+  // Typing goes on while a request is out; submitting waits for it, like the buttons.
+  const pending = use(PendingContext);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -40,7 +44,7 @@ function Field({ label, value, placeholder, maxLength, path, submit }: FieldProp
         autoCorrect={false}
         returnKeyType="search"
         onChangeText={setCurrent}
-        onSubmitEditing={submit}
+        onSubmitEditing={pending ? undefined : submit}
       />
     </View>
   );

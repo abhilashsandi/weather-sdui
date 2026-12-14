@@ -11,6 +11,6 @@ sequenceDiagram
   A->>A: checks params with Zod
   A->>N: POST mutation ChangeCity
   N->>H: forwards to the BFF
-  H-->>A: ActionReply { screen, message }
-  A->>R: new screen, toast "Showing Austin"
+  H-->>A: ActionReply { screen }
+  A->>R: new screen
   R-->>P: Austin's weather, address updated

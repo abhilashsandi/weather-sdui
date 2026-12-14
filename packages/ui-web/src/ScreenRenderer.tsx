@@ -4,6 +4,7 @@ import { createStateStore, JSONUIProvider, Renderer, type Spec } from '@json-ren
 import type { EnvelopeSpec } from '@weather-sdui/sdui-contract';
 import { createActionHandlers, createBusy, safeTelemetry, sanitizeSpec, stateUpdates, type AppActions, type Telemetry } from '@weather-sdui/sdui-renderer-core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { PendingContext } from './pending.js';
 import { registry } from './registry.js';
 import { useKeepFocus } from './useKeepFocus.js';
 
@@ -32,8 +33,11 @@ export function ScreenRenderer(props: ScreenRendererProps) {
   // While an action's reply is on its way, skeletons cover the data it will replace.
   const [waiting, setWaiting] = useState(false);
   const busy = waiting || props.busy === true;
+  // From the first moment a request is out, with no delay, buttons stop taking presses.
+  const [running, setRunning] = useState(false);
+  const pending = running || props.busy === true;
   const [{ store, handlers, report }] = useState(() => {
-    const busy = createBusy(setWaiting);
+    const busy = createBusy(setWaiting, setRunning);
     const report: Telemetry = (event) => safeTelemetry(latest.current.telemetry)(event);
     const app: AppActions = {
       navigate: (to) => latest.current.app.navigate(to),
@@ -62,9 +66,11 @@ export function ScreenRenderer(props: ScreenRendererProps) {
       <span className="ui-hidden" role="status">
         {busy ? 'Loading' : ''}
       </span>
-      <JSONUIProvider registry={registry} store={store} handlers={handlers}>
-        <Renderer spec={jsonSpec} registry={registry} />
-      </JSONUIProvider>
+      <PendingContext value={pending}>
+        <JSONUIProvider registry={registry} store={store} handlers={handlers}>
+          <Renderer spec={jsonSpec} registry={registry} />
+        </JSONUIProvider>
+      </PendingContext>
     </div>
   );
 }

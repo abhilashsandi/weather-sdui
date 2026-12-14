@@ -1,4 +1,4 @@
-import { COLORS, RADIUS, TONE_COLORS, type Tone } from '@weather-sdui/design-tokens';
+import { COLORS, RADIUS, type Tone } from '@weather-sdui/design-tokens';
 import type { ScreenEnvelope } from '@weather-sdui/sdui-contract';
 import type { AppActions } from '@weather-sdui/sdui-renderer-core';
 import { DISPLAY_FONT, ScreenRenderer, ScreenSkeleton } from '@weather-sdui/ui-native';
@@ -9,6 +9,10 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import { fetchScreen, runMutation } from './bff';
 import { BFF_URL } from './config';
 import { ROUTES, type AppRoute } from './modules';
+
+const PROBLEM = new Set<Tone>(['warning', 'danger']);
+/** Brighter than the text tones, to show up on the toast's dark background. */
+const TOAST_TONES: Record<Tone, string> = { default: '#8a6f78', muted: '#8a6f78', success: '#1f9d55', warning: '#c2620f', danger: '#e0413f', info: '#3b78c4' };
 
 type Load = { state: 'loading' } | { state: 'ready'; screen: ScreenEnvelope } | { state: 'failed'; message: string };
 
@@ -59,7 +63,8 @@ function Shell() {
     if (!toast) return;
     // role="status" is announced only in a browser; on a phone, ask the screen reader directly.
     if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(toast.message);
-    const timer = setTimeout(() => setToast(undefined), 5000);
+    // A problem stays longer than news, so there is time to read it.
+    const timer = setTimeout(() => setToast(undefined), PROBLEM.has(toast.tone ?? 'default') ? 8000 : 4000);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -142,8 +147,14 @@ function Shell() {
       </ScrollView>
 
       {toast ? (
-        <View style={[styles.toast, { bottom: insets.bottom + 16, borderLeftColor: TONE_COLORS[toast.tone ?? 'default'] }]} role="status" accessibilityLiveRegion="polite">
-          <Text style={styles.body}>{toast.message}</Text>
+        <View style={[styles.toast, { bottom: insets.bottom + 16 }]} role="status" accessibilityLiveRegion="polite">
+          <View style={[styles.toastIcon, { backgroundColor: TOAST_TONES[toast.tone ?? 'default'] }]} aria-hidden>
+            <Text style={styles.toastGlyph}>{toast.tone === 'success' ? '✓' : PROBLEM.has(toast.tone ?? 'default') ? '!' : 'i'}</Text>
+          </View>
+          <Text style={styles.toastText}>{toast.message}</Text>
+          <Pressable role="button" accessibilityLabel="Close message" hitSlop={8} onPress={() => setToast(undefined)} style={styles.toastClose}>
+            <Text style={styles.toastCloseText}>✕</Text>
+          </Pressable>
         </View>
       ) : null}
     </SafeAreaView>
@@ -166,7 +177,12 @@ const styles = StyleSheet.create({
   retry: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 999, backgroundColor: COLORS.accent },
   retryText: { color: '#fff', fontWeight: '600' },
   toast: {
-    position: 'absolute', left: 16, right: 16, padding: 14, borderRadius: RADIUS.sm, borderLeftWidth: 6,
-    backgroundColor: COLORS.surface, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4,
+    position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, paddingLeft: 14, paddingRight: 8,
+    borderRadius: RADIUS.sm, backgroundColor: COLORS.ink, shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8,
   },
+  toastIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  toastGlyph: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  toastText: { flex: 1, color: '#fff', fontSize: 15, lineHeight: 21, paddingTop: 3 },
+  toastClose: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  toastCloseText: { color: 'rgba(255,255,255,0.7)', fontSize: 14 },
 });

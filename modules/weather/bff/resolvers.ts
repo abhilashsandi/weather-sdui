@@ -42,13 +42,12 @@ function paramsOf(args: Args): Record<string, string> {
   return params;
 }
 
-/** A mutation's reply: the rebuilt screen, and a short message when something needs saying. */
-async function reply(ctx: BffContext, args: Args, done: (value: string) => string) {
-  const params = paramsOf(args);
-  const screen = await ctx.screen('weather.home', params);
-  const status = (screen.spec.state as { status?: string } | undefined)?.status;
-  const feature = featureFor(params);
-  return status === 'ok' ? { screen, message: done(params[feature.manifest.input.param] ?? ''), tone: 'success' } : { screen };
+/**
+ * A mutation's reply: the rebuilt screen. No message when it worked: the skeleton and the new
+ * screen already show that, and the screen's own notice explains a problem.
+ */
+async function reply(ctx: BffContext, args: Args) {
+  return { screen: await ctx.screen('weather.home', paramsOf(args)) };
 }
 
 const unavailable = (problem: string, message: string) => ({ __typename: 'WeatherUnavailable', problem, message });
@@ -78,13 +77,13 @@ export const resolvers = {
     findWeather: (_: unknown, args: Args, ctx: BffContext) => {
       // A choice that is not offered (turned off, or unknown) falls back to the first feature.
       const feature = featureByChoice(args.by ?? undefined) ?? featureFor({});
-      return reply(ctx, { ...args, by: feature.manifest.choice.value }, feature.showing);
+      return reply(ctx, { ...args, by: feature.manifest.choice.value });
     },
-    changeCity: (_: unknown, args: Args, ctx: BffContext) => reply(ctx, { ...args, by: byCity.manifest.choice.value }, byCity.showing),
-    changeUnits: (_: unknown, args: Args, ctx: BffContext) => reply(ctx, args, () => (args.units === 'C' ? 'Showing °C' : 'Showing °F')),
+    changeCity: (_: unknown, args: Args, ctx: BffContext) => reply(ctx, { ...args, by: byCity.manifest.choice.value }),
+    changeUnits: (_: unknown, args: Args, ctx: BffContext) => reply(ctx, args),
     async refreshWeather(_: unknown, args: Args, ctx: BffContext) {
       weatherOf(ctx).fresh = true;
-      return reply(ctx, args, () => 'Weather updated');
+      return reply(ctx, args);
     },
   },
 };

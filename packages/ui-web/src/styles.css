@@ -85,6 +85,10 @@
 .ui-button-primary:hover { background: var(--color-ink); border-color: var(--color-ink); }
 .ui-button-secondary { background: var(--color-surface); color: var(--color-accent); border-color: var(--color-line); }
 .ui-button-secondary:hover { border-color: var(--color-accent); background: var(--color-blush); }
+/* While a request is out. Hover changes nothing, so the button does not look pressable. */
+.ui-button[aria-disabled='true'] { opacity: 0.5; cursor: progress; }
+.ui-button-primary[aria-disabled='true']:hover { background: var(--color-accent); border-color: var(--color-accent); }
+.ui-button-secondary[aria-disabled='true']:hover { background: var(--color-surface); border-color: var(--color-line); }
 
 .ui-alert { border-radius: var(--radius-sm); padding: var(--space-md); border: 1px solid; background: var(--color-surface); }
 .ui-alert p { margin: 0; }

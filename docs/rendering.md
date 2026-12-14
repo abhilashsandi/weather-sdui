@@ -20,14 +20,16 @@ Pressing "Show in °C":
 
 1. json-render runs the action the button names, `changeUnits`, filling in values such as the city
    from the screen's state.
-2. The app sends the mutation to the BFF. A second identical press is ignored while it runs.
+2. The app sends the mutation to the BFF. Until the reply is in, buttons take no presses and Enter
+   in a field does nothing; typing still works.
 3. If there is no reply after 150 ms, skeletons cover the data. Buttons, fields and headings stay.
-4. The BFF replies with a whole screen and a message.
+4. The BFF replies with a whole screen.
 5. If a newer reply has already been shown, this one is dropped.
 6. The screen has the same id, so the app writes the new values to json-render's state store,
    before the browser paints.
 7. React compares the result with what is on the page and changes only what differs.
-8. The skeletons go, and the message appears as a toast.
+8. The skeletons go and the buttons work again. There is no toast when it worked: the new values
+   say so. A reply can still carry a message, and the app shows it as a toast.
 
 ### Same screen, or a different one
 

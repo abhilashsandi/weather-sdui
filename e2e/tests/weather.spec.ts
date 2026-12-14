@@ -27,7 +27,6 @@ test('buttons call the BFF, which answers with a new screen', async ({ page }) =
   await expect(page.getByRole('img', { name: /Temperature today/ })).toBeVisible();
   expect(calls).toHaveLength(1);
   expect(calls[0]).toContain('findWeather');
-  await expect(page.getByText('Showing Austin')).toBeVisible();
   await expect(page).toHaveURL(/city=Austin/);
   await expect(page.getByText('Last call from the browser: POST /api/graphql findWeather, status 200')).toBeVisible();
 
@@ -35,7 +34,9 @@ test('buttons call the BFF, which answers with a new screen', async ({ page }) =
   await expect(page.locator('.ui-hero-value')).toHaveText('16°C');
   await expect(page.getByRole('img', { name: /°C/ })).toBeVisible();
   await button(page, 'Refresh').click();
-  await expect(page.getByText('Weather updated')).toBeVisible();
+  await expect(page.getByText('Last call from the browser: POST /api/graphql refreshWeather, status 200')).toBeVisible();
+  // It worked, and the new values say so: no toast.
+  await expect(page.locator('.toast')).toHaveCount(0);
 });
 
 test('a keyboard user keeps their place after pressing a button', async ({ page }) => {
@@ -88,7 +89,6 @@ test('"Zip code" swaps the city box for a zip code box, and finds the weather fo
   await zip.fill('75201');
   await button(page, 'Show weather').click();
   await expect(page.getByRole('heading', { name: 'Dallas, Texas (75201)' })).toBeVisible();
-  await expect(page.getByText('Showing 75201')).toBeVisible();
   await expect(page).toHaveURL(/by=zip&zip=75201/);
 
   // The other buttons keep the zip code.
@@ -156,4 +156,24 @@ test('a slow reply hides the old data behind skeletons, and keeps the controls',
   await expect(button(page, 'Show weather')).toBeFocused();
   await expect(page.getByRole('heading', { name: /Slowville/ })).toBeVisible();
   await expect(button(page, 'Show weather')).toBeFocused();
+});
+
+test('while a reply is on its way, buttons and Enter start nothing else', async ({ page }) => {
+  await page.goto('/weather');
+  const calls: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/graphql')) calls.push(request.postDataJSON()?.query ?? '');
+  });
+  // A city of its own: the BFF keeps answers for a while, so Slowville would come back at once.
+  await field(page).fill('Slowtown');
+  await button(page, 'Show weather').click();
+  await expect(button(page, 'Refresh')).toHaveAttribute('aria-disabled', 'true');
+  // Playwright waits for a button to be usable before it clicks, so force the presses to land now.
+  await button(page, 'Refresh').click({ force: true });
+  await button(page, 'Show in °C').click({ force: true });
+  await field(page).press('Enter');
+  await expect(button(page, 'Refresh')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('heading', { name: /Slowtown/ })).toBeVisible();
+  await expect(button(page, 'Refresh')).not.toHaveAttribute('aria-disabled');
+  expect(calls).toHaveLength(1);
 });

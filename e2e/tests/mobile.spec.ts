@@ -19,7 +19,6 @@ test('the mobile app draws the same server-driven screen and calls the BFF from 
   await page.getByLabel('City').fill('Austin');
   await page.getByRole('button', { name: 'Show weather' }).click();
   await expect(page.getByText('Austin, Texas')).toBeVisible();
-  await expect(page.getByText('Showing Austin')).toBeVisible();
 
   await page.getByRole('button', { name: 'Show in °C' }).click();
   await expect(page.getByRole('button', { name: 'Show in °F' })).toBeVisible();
@@ -40,7 +39,6 @@ test('the mobile app looks up a US zip code after choosing "Zip code"', async ({
   await page.getByLabel('Zip code').fill('75201');
   await page.getByRole('button', { name: 'Show weather' }).click();
   await expect(page.getByText('Dallas, Texas (75201)')).toBeVisible();
-  await expect(page.getByText('Showing 75201')).toBeVisible();
 
   await page.getByLabel('Zip code').fill('7520');
   await page.getByLabel('Zip code').press('Enter');

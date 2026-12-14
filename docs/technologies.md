@@ -329,6 +329,6 @@ Pressing **Show weather** with "Austin" typed:
    generated from its **OpenAPI** contract; the backend's adapter calls **wttr.in** and checks the
    reply with **Zod**.
 8. The BFF merges the weather into the layout's `state`, checks the screen with **Zod**, and
-   Apollo Server replies `{ screen, message: "Showing Austin" }`.
-9. The website shows the new screen through **json-render**, a toast with the message, and
+   Apollo Server replies `{ screen }`.
+9. The website shows the new screen through **json-render** and
    updates the address. The hourly chart is part of that screen, so nothing else is asked.
