@@ -264,13 +264,13 @@ variables: { "id": "weather.home",
 <p class="col">The "Show in °C" button is stored in the layout with <code>on.press</code> naming <code>callMutation</code> with <code>name: "changeUnits"</code> and variables that read from state. There is no <code>onSuccess</code> or <code>onError</code>: the reply decides what happens.</p>
 <ol class="steps">
 <li><div>The button calls <code>emit('press')</code>. json-render reads <code>on.press</code> and fills each <code>$state</code>, so <code>{ "$state": "/query/city" }</code> becomes <code>"Dallas"</code>.</div></li>
-<li><div><code>sdui-renderer-core</code> checks the params with Zod and ignores a second identical press while the first runs.</div></li>
+<li><div><code>sdui-renderer-core</code> checks the params with Zod and, until the reply is in, every button on the screen and Enter in a field start nothing.</div></li>
 <li><div>The website finds <code>changeUnits</code> in the weather module's <code>web/mutations.ts</code> and posts it to its own <code>/api/graphql</code>, which forwards it with the cookie to the BFF.</div></li>
 <li><div>Hono adds a request id, reads the session, checks the rate limit and hands it to Apollo Server, which calls the module's resolver.</div></li>
-<li><div>The resolver builds <code>weather.home</code> again for the new params, the same way as a page load, and answers an <code>ActionReply</code>: a new screen, a message and a tone.</div></li>
-<li><div>After 150 ms with no reply, skeletons cover the data; buttons and headings stay. A reply older than one already shown is dropped.</div></li>
+<li><div>The resolver builds <code>weather.home</code> again for the new params, the same way as a page load, and answers an <code>ActionReply</code>: a new screen. A message is added only when something needs saying.</div></li>
+<li><div>After 150 ms with no reply, skeletons cover the data; buttons, faded, and headings stay. A reply older than one already shown is dropped.</div></li>
 <li><div>The screen has the same id, so the app writes the new state into json-render's store and React changes only what differs. Focus stays put.</div></li>
-<li><div>The message shows as a toast and the address becomes <code>?city=Dallas&amp;units=C</code>, so a reload or shared link shows the same thing.</div></li>
+<li><div>The buttons work again, a toast shows only if the reply carries a message, and the address becomes <code>?city=Dallas&amp;units=C</code>, so a reload or shared link shows the same thing.</div></li>
 </ol>
 </div>
 </section>
@@ -569,10 +569,10 @@ const Fl={'Open a page':[
 [1,0,'The page appears','Next.js sends finished HTML, so the page shows before JavaScript runs. Then React takes over and the buttons come alive. On a phone, React Native draws it directly.','<h1>Dallas, Texas</h1>\n<p>51°F</p>']],
 'Press a button':[
 [0,1,'Someone presses “Show in °C”','The layout named an action. The app fills in the city from what is on screen.','"on": { "press": {\n  "action": "callMutation",\n  "params": {\n    "name": "changeUnits",\n    "variables": {\n      "city": { "$state": "/query/city" },\n      "units": "C" } } } }'],
-[1,2,'The app runs an allowed operation','It looks up changeUnits in the module’s own list of mutation documents. A name not on the list does nothing.','mutation ChangeUnits {\n  changeUnits(city: "Dallas", units: C) {\n    screen { ... } message tone\n  }\n}','A second identical press is ignored while the first is running.'],
+[1,2,'The app runs an allowed operation','It looks up changeUnits in the module’s own list of mutation documents. A name not on the list does nothing.','mutation ChangeUnits {\n  changeUnits(city: "Dallas", units: C) {\n    screen { ... } message tone\n  }\n}','Until the reply is in, the buttons on the screen take no presses.'],
 [2,4,'The BFF rebuilds the screen','Same layout, new numbers. It may not need the backend at all if it has a recent copy.','params: { city: "Dallas", units: "C" }'],
-[2,1,'The reply is a whole new screen','With a message. The app does not decide what to do next; it shows what it is given.','{ "message": "Showing °C",\n  "tone": "success",\n  "screen": { ... } }'],
-[1,0,'The screen updates','The screen updates in place, so a keyboard user keeps their spot, the message shows as a toast, and the address becomes ?city=Dallas&units=C.','Showing °C']],
+[2,1,'The reply is a whole new screen','No message when it worked: the new numbers say so. The app does not decide what to do next; it shows what it is given.','{ "message": null,\n  "tone": null,\n  "screen": { ... } }'],
+[1,0,'The screen updates','The screen updates in place, so a keyboard user keeps their spot, the buttons work again, and the address becomes ?city=Dallas&units=C.','?city=Dallas&units=C']],
 'Publish a change':[
 [0,5,'Someone edits a layout','By hand in the JSON editor, or by describing the change and letting Gemini propose it. The preview shows it with live data.','Move the forecast above “Right now”'],
 [5,2,'The studio saves a draft','Through the admin API, with the admin token. The BFF checks it against the contract. A draft is never served to anyone.','saveDraft → version 4, draft'],
