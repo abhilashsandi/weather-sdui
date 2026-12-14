@@ -4,7 +4,7 @@ import '@weather-sdui/design-tokens/tokens.css';
 import '@weather-sdui/ui-web/styles.css';
 import './modules.css';
 import './globals.css';
-import { allowed, fetchMe, fetchPages } from '../src/bff';
+import { fetchMe, fetchPages, inMenu } from '../src/bff';
 import { Header } from '../src/header';
 import { PersonaMenu } from '../src/persona-menu';
 
@@ -17,7 +17,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <Header links={pages.filter((route) => allowed(route, me)).map(({ path, title }) => ({ path, title }))} account={<PersonaMenu persona={me.persona} personas={me.personas} />} />
+        <Header links={inMenu(pages, me).map(({ path, title }) => ({ path, title }))} account={<PersonaMenu persona={me.persona} personas={me.personas} />} />
         <main>{children}</main>
       </body>
     </html>

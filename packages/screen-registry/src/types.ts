@@ -36,7 +36,7 @@ export interface ScreenVersion {
   source: 'seed' | 'studio' | 'file';
 }
 
-export type AuditAction = 'seed' | 'create' | 'save' | 'publish' | 'retire';
+export type AuditAction = 'seed' | 'create' | 'save' | 'publish' | 'unpublish' | 'retire' | 'delete';
 
 /** Who did what, kept for every change. */
 export interface AuditEntry {
@@ -83,6 +83,14 @@ export interface PublishInput {
 /** Retiring takes a version out of use; the live version cannot be retired. */
 export type RetireInput = PublishInput;
 
+/** Taking a screen down, or deleting it: the screen, who, and why. */
+export interface RemoveInput {
+  screenId: string;
+  by: string;
+  note?: string;
+  correlationId?: string;
+}
+
 /**
  * The screen registry. The BFF reads the live layout from it; the studio saves versions,
  * publishes one, and rolls back by publishing an older one.
@@ -106,6 +114,16 @@ export interface ScreenRegistry {
   publish(input: PublishInput): Promise<ScreenSummary>;
   /** Marks a version retired: never served again. Refused for the live version. */
   retire(input: RetireInput): Promise<ScreenVersion>;
+  /**
+   * Takes a screen down: nothing is live (`liveVersion` 0), and every version is kept, so
+   * publishing one puts it back. Throws INVALID if nothing is live.
+   */
+  unpublish(input: RemoveInput): Promise<ScreenSummary>;
+  /**
+   * Deletes a screen and all its versions, for good. Only a screen that is not live: take it down
+   * first. Its change log is kept, with a `delete` entry. Throws INVALID if it is live.
+   */
+  remove(input: RemoveInput): Promise<void>;
   /** Changes, newest first. */
   audit(screenId: string, limit?: number): Promise<AuditEntry[]>;
   /** Adds a screen as version 1, live, if the registry does not have it yet. */

@@ -145,6 +145,50 @@ export function adminResolvers({ registry, store, pages, modules, fill, assistan
           return toGraphQLError(error);
         }
       },
+      async setPageHidden(_: unknown, args: { screenId: string; hidden: boolean; note?: string | null }, ctx: AdminContext) {
+        const live = await registry.live(args.screenId);
+        const page = live?.template.page;
+        if (!live || !page) throw new GraphQLError(`"${args.screenId}" is not a live studio page.`, { extensions: { code: 'BAD_USER_INPUT' } });
+        const summary = (await registry.summary(args.screenId))!;
+        if ((page.hidden === true) === args.hidden) return summary;
+        // A new version of the live layout, not of a newer draft: only the page block changes.
+        const { hidden: _unused, ...shown } = page;
+        void _unused;
+        const template = { ...live.template, page: args.hidden ? { ...shown, hidden: true } : shown };
+        const note = args.note ?? (args.hidden ? 'Hidden from menus' : 'Shown in menus');
+        const saved = await registry.save({ screenId: args.screenId, template, baseVersion: summary.latestVersion, by: ctx.editor, note, correlationId: ctx.bff.requestId }).catch(toGraphQLError);
+        const published = await registry.publish({ screenId: args.screenId, version: saved.version, by: ctx.editor, note, correlationId: ctx.bff.requestId }).catch(toGraphQLError);
+        store.forget(args.screenId);
+        pages.forget();
+        ctx.bff.log(args.hidden ? 'page hidden from menus' : 'page shown in menus', { screenId: args.screenId, version: saved.version, by: ctx.editor });
+        return published;
+      },
+      async takeDownPage(_: unknown, args: { screenId: string; note?: string | null }, ctx: AdminContext) {
+        // Module screens are part of a release: only a studio page is taken down here.
+        if (!(await registry.live(args.screenId))?.template.page) {
+          throw new GraphQLError(`"${args.screenId}" is not a live studio page.`, { extensions: { code: 'BAD_USER_INPUT' } });
+        }
+        const summary = await registry.unpublish({ screenId: args.screenId, by: ctx.editor, note: args.note ?? 'Taken down', correlationId: ctx.bff.requestId }).catch(toGraphQLError);
+        store.forget(args.screenId);
+        pages.forget();
+        ctx.bff.log('page taken down', { screenId: args.screenId, by: ctx.editor });
+        return summary;
+      },
+      async deletePage(_: unknown, args: { screenId: string; note?: string | null }, ctx: AdminContext) {
+        const summary = await registry.summary(args.screenId);
+        const newest = summary && (await registry.version(args.screenId, summary.latestVersion));
+        if (!summary || !newest?.template.page || pages.ownerOf(args.screenId)) {
+          throw new GraphQLError(`"${args.screenId}" is not a studio page.`, { extensions: { code: 'BAD_USER_INPUT' } });
+        }
+        if (summary.liveVersion > 0) throw new GraphQLError('Take the page down before deleting it.', { extensions: { code: 'BAD_USER_INPUT' } });
+        const variants = (await registry.list()).filter((item) => item.screenId.startsWith(`${args.screenId}~`)).map((item) => item.screenId);
+        if (variants.length > 0) throw new GraphQLError(`Delete its variants first: ${variants.join(', ')}.`, { extensions: { code: 'BAD_USER_INPUT' } });
+        await registry.remove({ screenId: args.screenId, by: ctx.editor, note: args.note ?? 'Deleted', correlationId: ctx.bff.requestId }).catch(toGraphQLError);
+        store.forget(args.screenId);
+        pages.forget();
+        ctx.bff.log('page deleted', { screenId: args.screenId, by: ctx.editor });
+        return true;
+      },
       async saveDraft(_: unknown, args: { screenId: string; template: unknown; baseVersion: number; note?: string }, ctx: AdminContext) {
         const problems = await checkPage(args.screenId, args.template);
         if (problems.length > 0) return { version: null, problems, conflict: false };

@@ -92,6 +92,19 @@ The route is in the layout itself, in a `page` block:
 So the page's address and title are versioned with its layout: changing the title is a new
 version, and rolling back the layout rolls back the title too.
 
+### Hiding, taking down and deleting a page
+
+A studio page's editor has an **In the apps** panel:
+
+| Action | What happens | Undo |
+| --- | --- | --- |
+| **Hide from menus** | A new version of the live layout with `"hidden": true` in its `page` block, published at once. The page leaves the website's menu, its start page and the phone app's tabs, but its address still works, such as for a link from another page | **Show in menus**, another new version |
+| **Take down** | Nothing is live any more (`liveVersion` 0): the page leaves the menus and its address shows "There is no such page". Every version is kept | Publish any version |
+| **Delete page** | Only once it is taken down, and has no variants. The page and all its versions are removed for good; its change log is kept, ending with `delete`. The screen id is free again | None |
+
+Take down and Delete ask first. All three are for studio pages only: a module's pages are part
+of its code and its release, so they are changed there.
+
 ### What the BFF checks
 
 On **Make page**, **Save as draft** and again on **Publish** (another page may have taken the
@@ -127,12 +140,13 @@ page, so it keeps its own layout. The website forwards this header through `/api
 ## The pages query
 
 ```graphql
-{ pages { path title screenId module requires source } }
+{ pages { path title screenId module requires source hidden } }
 ```
 
 Every page in menu order: the modules' pages from `module.json`, then the published studio pages
-by address. `source` is `module` or `studio`. Both apps build their menus from it, and hide the
-pages whose `requires` the person lacks; the BFF refuses those screens anyway.
+by address. `source` is `module` or `studio`. Both apps build their menus from it, and leave out
+the hidden pages and the pages whose `requires` the person lacks; the BFF refuses those screens
+anyway. A hidden page is still in the list, so its address works.
 
 - **Website:** `apps/web/src/bff.ts` `fetchPages()`, once per request. When the BFF does not
   answer, the menu falls back to the modules' own pages.
@@ -162,7 +176,7 @@ apps/studio/
 └─ src/NewPageForm.tsx
 
 packages/sdui-contract/src/screen.ts  PageInfo: the page block's rules
-packages/screen-registry/src/         create(): a new screen as a draft, not live until published
+packages/screen-registry/src/         create(): a new screen as a draft; unpublish(): take one down; remove(): delete one that is not live
 ```
 
 ## Tests
@@ -174,12 +188,12 @@ packages/screen-registry/src/         create(): a new screen as a draft, not liv
 | Pages listed only once published; served with the data source's data; mutations answered with the page; refused paths, sources, permissions and names | `apps/bff/src/app.test.ts`, "studio pages" |
 | The generator's files, against the real module, with and without `--static` | `tools/generators/page/generator.test.ts` |
 | A static page is its layout alone, and its route's permission is enforced | `apps/bff/src/app.test.ts`, "static pages" |
-| Make a page in the studio, publish it, find it in the website's menu and the phone app's tabs; a guest is refused | `e2e/tests/studio-pages.spec.ts` |
+| Make a page in the studio, publish it, find it in the website's menu and the phone app's tabs; a guest is refused; hide it, take it down and delete it | `e2e/tests/studio-pages.spec.ts` |
+| Hide, take down, put back and delete through the admin API; refused for module screens | `apps/bff/src/app.test.ts`, "studio pages" |
+| Taking down and deleting in the registry: versions kept, then removed; the change log kept | `packages/screen-registry/src/registry.test.ts` |
 
 ## Not built
 
-- **Taking a studio page down.** A published page stays until a person publishes a version with
-  another address. A real registry would add "unpublish".
 - **Ordering the menu.** Module pages come first, then studio pages by address.
 - **Pages with data from more than one loader.** A page shows one screen's data. Combining
   sources would need a data-source catalogue in the BFF, with its own rules for params and caching.

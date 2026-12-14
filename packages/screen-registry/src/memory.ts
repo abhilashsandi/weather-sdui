@@ -160,6 +160,28 @@ export function createMemoryRegistry({ now = () => new Date(), initial, persist 
       await persisted(before);
       return copy(target);
     },
+    async unpublish({ screenId, by, note, correlationId }) {
+      const summary = screens.get(screenId);
+      if (!summary) throw new RegistryError('NOT_FOUND', `There is no screen "${screenId}".`);
+      if (summary.liveVersion === 0) throw new RegistryError('INVALID', `"${screenId}" is not live.`);
+      const before = remember();
+      const at = now().toISOString();
+      const next = { ...summary, liveVersion: 0, updatedAt: at, updatedBy: cleanName(by) };
+      screens.set(screenId, next);
+      log({ screenId, at, by: next.updatedBy, action: 'unpublish', version: summary.liveVersion, note: cleanNote(note), correlationId: cleanCorrelation(correlationId) });
+      await persisted(before);
+      return copy(next);
+    },
+    async remove({ screenId, by, note, correlationId }) {
+      const summary = screens.get(screenId);
+      if (!summary) throw new RegistryError('NOT_FOUND', `There is no screen "${screenId}".`);
+      if (summary.liveVersion !== 0) throw new RegistryError('INVALID', `"${screenId}" is live; take it down first.`);
+      const before = remember();
+      screens.delete(screenId);
+      versions.delete(screenId);
+      log({ screenId, at: now().toISOString(), by: cleanName(by), action: 'delete', version: summary.latestVersion, note: cleanNote(note), correlationId: cleanCorrelation(correlationId) });
+      await persisted(before);
+    },
     async audit(screenId, limit = 50) {
       return copy(audit.filter((entry) => entry.screenId === screenId).reverse().slice(0, limit));
     },

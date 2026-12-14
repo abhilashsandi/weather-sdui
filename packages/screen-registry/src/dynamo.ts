@@ -7,7 +7,7 @@ import {
   waitUntilTableExists,
   type DynamoDBClientConfig,
 } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, GetCommand, QueryCommand, ScanCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, QueryCommand, ScanCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { ScreenTemplate } from '@weather-sdui/sdui-contract';
 import { checkTemplate, cleanCorrelation, cleanName, cleanNote, describeTemplate, keyOf } from './check.js';
 import { upgradeVersion } from './memory.js';
@@ -197,7 +197,8 @@ export function createDynamoRegistry(options: DynamoRegistryOptions): ScreenRegi
               ConditionExpression: 'attribute_not_exists(pk)',
             },
           },
-          { Put: { TableName: table, Item: { pk: pk(screenId), sk: versionKey(1), ...first } } },
+          // Not over a version a delete of the same id has not cleared yet.
+          { Put: { TableName: table, Item: { pk: pk(screenId), sk: versionKey(1), ...first }, ConditionExpression: 'attribute_not_exists(pk)' } },
           auditItem({ screenId, at, by: first.createdBy, action: 'create', version: 1, note: first.note, correlationId: cleanCorrelation(correlationId) }),
         ],
         () => {
@@ -323,6 +324,74 @@ export function createDynamoRegistry(options: DynamoRegistryOptions): ScreenRegi
         },
       );
       return { ...target, status: 'retired' };
+    },
+
+    async unpublish({ screenId, by, note, correlationId }) {
+      const summary = await meta(screenId);
+      if (!summary) throw new RegistryError('NOT_FOUND', `There is no screen "${screenId}".`);
+      if (summary.liveVersion === 0) throw new RegistryError('INVALID', `"${screenId}" is not live.`);
+      const at = now().toISOString();
+      const name = cleanName(by);
+      await transact(
+        [
+          {
+            // Only if the live version is still the one read above.
+            Update: {
+              TableName: table,
+              Key: { pk: pk(screenId), sk: META },
+              UpdateExpression: 'SET liveVersion = :none, updatedAt = :at, updatedBy = :by',
+              ConditionExpression: 'liveVersion = :live',
+              ExpressionAttributeValues: { ':none': 0, ':live': summary.liveVersion, ':at': at, ':by': name },
+            },
+          },
+          auditItem({ screenId, at, by: name, action: 'unpublish', version: summary.liveVersion, note: cleanNote(note), correlationId: cleanCorrelation(correlationId) }),
+        ],
+        () => {
+          throw new RegistryError('CONFLICT', `"${screenId}" changed; reload and try again.`);
+        },
+      );
+      return (await meta(screenId))!;
+    },
+
+    async remove({ screenId, by, note, correlationId }) {
+      const summary = await meta(screenId);
+      if (!summary) throw new RegistryError('NOT_FOUND', `There is no screen "${screenId}".`);
+      if (summary.liveVersion !== 0) throw new RegistryError('INVALID', `"${screenId}" is live; take it down first.`);
+      const at = now().toISOString();
+      // The summary goes first, only while nothing is live: from then on the screen is not listed or served.
+      await transact(
+        [
+          { Delete: { TableName: table, Key: { pk: pk(screenId), sk: META }, ConditionExpression: 'liveVersion = :none', ExpressionAttributeValues: { ':none': 0 } } },
+          auditItem({ screenId, at, by: cleanName(by), action: 'delete', version: summary.latestVersion, note: cleanNote(note), correlationId: cleanCorrelation(correlationId) }),
+        ],
+        () => {
+          throw new RegistryError('CONFLICT', `"${screenId}" was published a moment ago; reload and try again.`);
+        },
+      );
+      // Then the versions, 25 at a time. The change log stays.
+      const keys: { pk: string; sk: string }[] = [];
+      let start: Record<string, any> | undefined;
+      do {
+        const page = await db.send(
+          new QueryCommand({
+            TableName: table,
+            KeyConditionExpression: 'pk = :pk AND begins_with(sk, :v)',
+            ExpressionAttributeValues: { ':pk': pk(screenId), ':v': 'V#' },
+            ProjectionExpression: 'pk, sk',
+            ExclusiveStartKey: start,
+          }),
+        );
+        keys.push(...((page.Items ?? []) as { pk: string; sk: string }[]));
+        start = page.LastEvaluatedKey;
+      } while (start);
+      for (let i = 0; i < keys.length; i += 25) {
+        let requests: Record<string, any> | undefined = { [table]: keys.slice(i, i + 25).map((Key) => ({ DeleteRequest: { Key } })) };
+        // DynamoDB may hand some back unprocessed under load: send those again.
+        while (requests && Object.keys(requests).length > 0) {
+          const result: { UnprocessedItems?: Record<string, any> } = await db.send(new BatchWriteCommand({ RequestItems: requests }));
+          requests = result.UnprocessedItems;
+        }
+      }
     },
 
     async audit(screenId, limit = 50) {

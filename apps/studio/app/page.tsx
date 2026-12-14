@@ -53,8 +53,9 @@ export default async function Home() {
                       Studio page {screen.page.path}, data from {screen.page.dataFrom}
                     </span>
                   ) : null}
+                  {screen.page?.hidden ? <span className="badge badge-hidden">Hidden from menus</span> : null}
                 </td>
-                <td>{screen.liveVersion > 0 ? `v${screen.liveVersion}` : 'Not yet'}</td>
+                <td>{screen.liveVersion > 0 ? `v${screen.liveVersion}` : 'Not live'}</td>
                 <td>
                   v{screen.latestVersion}
                   {screen.latestVersion !== screen.liveVersion && <span className="badge badge-draft">Draft</span>}

@@ -467,6 +467,43 @@ describe('studio pages', () => {
       dataSources: expect.arrayContaining([{ screenId: 'weather.home', requires: null }, { screenId: 'weather.station', requires: 'weather.station' }]),
     });
   });
+  it('hides a page from menus but keeps its address, takes it down, puts it back, and deletes it', async () => {
+    const { gql, admin } = await setup();
+    const listed = async () => ((await gql(PAGES.replace('source }', 'source hidden }'))).body.data?.pages as { screenId: string; hidden: boolean }[]).find((page) => page.screenId === 'weather.today');
+    await admin(CREATE, { id: 'weather.today', page: TODAY, blank: true });
+    await admin('mutation { publish(screenId: "weather.today", version: 1) { liveVersion } }');
+    expect(await listed()).toMatchObject({ hidden: false });
+
+    // Hidden: a new published version with page.hidden; still listed, so its address works.
+    expect((await admin('mutation { setPageHidden(screenId: "weather.today", hidden: true) { liveVersion latestVersion } }')).body.data?.setPageHidden).toEqual({ liveVersion: 2, latestVersion: 2 });
+    expect(await listed()).toMatchObject({ hidden: true });
+    expect((await gql(today)).body.data?.screen.screenId).toBe('weather.today');
+    expect((await admin('{ version(screenId: "weather.today", version: 2) { template note } }')).body.data?.version).toMatchObject({ template: { page: { hidden: true } }, note: 'Hidden from menus' });
+    await admin('mutation { setPageHidden(screenId: "weather.today", hidden: false) { liveVersion } }');
+    expect(await listed()).toMatchObject({ hidden: false });
+
+    // Deleting a live page is refused; taking it down removes it from the list and its address.
+    expect((await admin('mutation { deletePage(screenId: "weather.today") }')).body.errors?.[0]?.message).toMatch(/Take the page down/);
+    expect((await admin('mutation { takeDownPage(screenId: "weather.today") { liveVersion } }')).body.data?.takeDownPage).toEqual({ liveVersion: 0 });
+    expect(await listed()).toBeUndefined();
+    expect((await gql(today)).body.errors?.[0]?.extensions?.code).toBe('NOT_FOUND');
+    // Publishing a version puts it back.
+    await admin('mutation { publish(screenId: "weather.today", version: 3) { liveVersion } }');
+    expect(await listed()).toMatchObject({ hidden: false });
+
+    await admin('mutation { takeDownPage(screenId: "weather.today") { liveVersion } }');
+    expect((await admin('mutation { deletePage(screenId: "weather.today") }')).body.data?.deletePage).toBe(true);
+    expect((await admin('{ screen(id: "weather.today") { screenId } }')).body.data?.screen).toBeNull();
+    expect((await admin('{ audit(screenId: "weather.today", limit: 2) { action } }')).body.data?.audit).toEqual([{ action: 'delete' }, { action: 'unpublish' }]);
+  });
+
+  it('only hides, takes down or deletes studio pages', async () => {
+    const { admin } = await setup();
+    expect((await admin('mutation { setPageHidden(screenId: "weather.home", hidden: true) { liveVersion } }')).body.errors?.[0]?.message).toMatch(/not a live studio page/);
+    expect((await admin('mutation { takeDownPage(screenId: "weather.station") { liveVersion } }')).body.errors?.[0]?.message).toMatch(/not a live studio page/);
+    expect((await admin('mutation { deletePage(screenId: "weather.home") }')).body.errors?.[0]?.message).toMatch(/not a studio page/);
+    expect((await admin('mutation { deletePage(screenId: "weather.home~expert") }')).body.errors?.[0]?.message).toMatch(/not a studio page/);
+  });
 });
 
 describe('static pages', () => {

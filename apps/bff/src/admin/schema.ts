@@ -129,6 +129,12 @@ export const typeDefs = /* GraphQL */ `
   }
 
   type Mutation {
+    "Hides a studio page from the apps' menus, or shows it again: a new version of its live layout with page.hidden set, published at once. Its address keeps working."
+    setPageHidden(screenId: ID!, hidden: Boolean!, note: String): ScreenSummary!
+    "Takes a studio page down: nothing is live, so it leaves the menus and its address finds nothing. Its versions are kept; publishing one puts it back."
+    takeDownPage(screenId: ID!, note: String): ScreenSummary!
+    "Deletes a studio page that is not live, with all its versions, for good. Its change log is kept."
+    deletePage(screenId: ID!, note: String): Boolean!
     "Makes a new page as version 1, a draft. It reaches the apps' menus when it is published. Its layout starts as a copy of the data source's live layout, or blank."
     createPage(screenId: ID!, page: JSON!, blank: Boolean, note: String): SaveResult!
     "Saves a new version as a draft. The app keeps showing the live version."

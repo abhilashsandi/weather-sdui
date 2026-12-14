@@ -150,6 +150,31 @@ function behavesLikeARegistry(name: string, make: () => Promise<ScreenRegistry>,
       expect((await registry.audit('weather.today')).map((a) => a.action)).toEqual(['publish', 'create']);
     });
 
+    it('takes a screen down and puts it back, and deletes one that is not live, keeping its change log', async () => {
+      const registry = await make();
+      const page = { ...layout, screenId: 'weather.today', page: { path: '/weather/today', title: 'Today', dataFrom: ID } };
+      await registry.create({ screenId: 'weather.today', template: page, by: 'Ana' });
+      await rejects(registry.unpublish({ screenId: 'weather.today', by: 'Ana' }), 'INVALID');
+      await registry.publish({ screenId: 'weather.today', version: 1, by: 'Ana' });
+      await rejects(registry.remove({ screenId: 'weather.today', by: 'Ana' }), 'INVALID');
+
+      expect(await registry.unpublish({ screenId: 'weather.today', by: 'Ben', note: 'Not needed' })).toMatchObject({ liveVersion: 0, latestVersion: 1 });
+      expect(await registry.live('weather.today')).toBeUndefined();
+      // Taken down, not lost: publishing puts it back.
+      await registry.publish({ screenId: 'weather.today', version: 1, by: 'Ana' });
+      expect((await registry.live('weather.today'))?.version).toBe(1);
+
+      await registry.unpublish({ screenId: 'weather.today', by: 'Ben' });
+      await registry.remove({ screenId: 'weather.today', by: 'Ben', note: 'Gone' });
+      expect(await registry.summary('weather.today')).toBeUndefined();
+      expect(await registry.versions('weather.today')).toEqual([]);
+      expect((await registry.list()).map((s) => s.screenId)).not.toContain('weather.today');
+      expect((await registry.audit('weather.today')).map((a) => a.action)).toEqual(['delete', 'unpublish', 'publish', 'unpublish', 'publish', 'create']);
+      await rejects(registry.remove({ screenId: 'weather.today', by: 'Ben' }), 'NOT_FOUND');
+      // The id is free again.
+      expect((await registry.create({ screenId: 'weather.today', template: page, by: 'Ana' })).version).toBe(1);
+    });
+
     it('refuses layouts that break the contract, and unknown screens and versions', async () => {
       const registry = await make();
       await registry.seed(layout, 'seed');

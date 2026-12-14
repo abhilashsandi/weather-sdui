@@ -88,11 +88,13 @@ export interface AppPage {
   module: string;
   requires: string | null;
   source: 'module' | 'studio';
+  /** Left out of the tabs; a link to it still opens it. */
+  hidden: boolean;
 }
 
 /** Every page, in menu order, so a page published in the studio reaches the app without a new release. */
 export async function fetchPages(): Promise<AppPage[]> {
-  const { status, body } = await post('{ pages { path title screenId module requires source } }', {});
+  const { status, body } = await post('{ pages { path title screenId module requires source hidden } }', {});
   if (!body.data?.pages) throw new Error(body.errors?.[0]?.message ?? `The BFF answered ${status}`);
   return body.data.pages as AppPage[];
 }

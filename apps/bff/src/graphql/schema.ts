@@ -83,12 +83,14 @@ const typeDefs = parse(/* GraphQL */ `
     requires: String
     "module or studio"
     source: String!
+    "Left out of menus: the page's address still works, such as for a link from another page."
+    hidden: Boolean!
   }
 
   type Query {
     "Who is asking. Apps use it for menus; the BFF checks permissions again for every screen."
     me: Me!
-    "Every page, in menu order: the modules' pages, then the pages published in the studio. Apps hide the ones the person may not open."
+    "Every page, in menu order: the modules' pages, then the pages published in the studio. Apps leave out of their menus the hidden ones and the ones the person may not open."
     pages: [Page!]!
     "Builds a screen for the person asking: the layout picked for their renderer, with the data merged in. params are the screen's own inputs, such as { city }."
     screen(id: ID!, ctx: ClientContext!, params: JSON): Screen!

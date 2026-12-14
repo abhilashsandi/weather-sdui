@@ -65,3 +65,43 @@ test('the phone app gets the studio page in its menu from the BFF, without a new
   await expect(page.getByText('Feels like')).toBeVisible();
   await context.close();
 });
+
+// Runs after the tests above, on the page they published.
+test('a studio page can be hidden from the menus, taken down and deleted', async ({ page }) => {
+  const site = await page.context().newPage();
+  const menuLink = () => site.getByRole('navigation').getByRole('link', { name: 'Readings', exact: true });
+  await site.goto('/weather');
+  await site.getByRole('button', { name: /^Signed in as/ }).click();
+  await site.locator('#persona-menu').getByRole('button', { name: /^Expert/ }).click();
+  await expect(menuLink()).toBeVisible();
+
+  await page.goto(`${STUDIO}/screens/weather.readings`);
+  const panel = page.getByRole('region', { name: 'In the apps' });
+  await expect(panel).toContainText('It is in the menus as "Readings"');
+  await panel.getByRole('button', { name: 'Hide from menus' }).click();
+  await expect(page.getByText('Hidden from the menus, as version 2. Its address still works.')).toBeVisible();
+  // Out of the menu, but the address still opens it.
+  await site.goto('/weather');
+  await expect(menuLink()).toHaveCount(0);
+  await site.goto('/weather/readings');
+  await expect(site.getByText('Feels like')).toBeVisible();
+
+  await panel.getByRole('button', { name: 'Show in menus' }).click();
+  await expect(page.getByText('Back in the menus, as version 3.')).toBeVisible();
+  await site.goto('/weather');
+  await expect(menuLink()).toBeVisible();
+
+  // Taken down: in no menu, and its address finds nothing.
+  page.once('dialog', (dialog) => void dialog.accept());
+  await panel.getByRole('button', { name: 'Take down' }).click();
+  await expect(page.getByText('Taken down. No app shows the page now.')).toBeVisible();
+  await site.goto('/weather/readings');
+  await expect(site.getByRole('heading', { name: 'There is no such page' })).toBeVisible();
+  await expect(menuLink()).toHaveCount(0);
+
+  // Deleted: gone from the studio's list too.
+  page.once('dialog', (dialog) => void dialog.accept());
+  await panel.getByRole('button', { name: 'Delete page' }).click();
+  await expect(page).toHaveURL(`${STUDIO}/`);
+  await expect(page.getByRole('link', { name: 'weather.readings', exact: true })).toHaveCount(0);
+});

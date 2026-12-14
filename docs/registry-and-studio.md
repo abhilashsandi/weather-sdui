@@ -124,6 +124,10 @@ part of the app's federated graph.
 | `saveDraft(screenId, template, baseVersion, note)` | Saves a new version as a draft. Answers `problems` when the layout breaks the contract and `conflict` when someone saved first |
 | `publish(screenId, version, note)` | Makes a version live. An older version is a rollback. A retired version is refused |
 | `retire(screenId, version, note)` | Takes a version out of use for good. The live version is refused |
+| `createPage(screenId, page, blank, note)` | Makes a studio page as a draft ([pages.md](pages.md)) |
+| `setPageHidden(screenId, hidden, note)` | Hides a live studio page from the menus, or shows it: a new published version with `page.hidden` |
+| `takeDownPage(screenId, note)` | Takes a studio page down: nothing live, versions kept |
+| `deletePage(screenId, note)` | Deletes a studio page that is not live, with its versions; the change log is kept |
 | `renderer` | The current renderer version and the supported ones |
 | `assistant` | Whether Gemini is on, and the models it tries |
 | `proposeChange(screenId, template, instruction)` | Asks Gemini for a change in words. Answers the changed layout, the edits, a summary and any problems. Saves nothing |
@@ -143,7 +147,7 @@ http://localhost:3300: its admin calls are refused from any other origin.
 
 | Page | Shows |
 | --- | --- |
-| `/` | Every screen, its live and newest version, and the last change. A layout variant, such as `weather.home~expert`, is its own row, marked "expert variant". A page made here is marked with its address and data source; "Not yet" in Live means it has not been published |
+| `/` | Every screen, its live and newest version, and the last change. A layout variant, such as `weather.home~expert`, is its own row, marked "expert variant". A page made here is marked with its address and data source; "Not live" in Live means it has not been published, or was taken down, and "Hidden from menus" that its address works but no menu shows it |
 | `/pages/new` | **New page**: a title, an address and the screen whose data it shows. It is saved as a draft; publishing it adds it to the apps' menus ([pages.md](pages.md)) |
 | `/screens/<id>` | The layout JSON editor, a live preview, versions, a comparison, the change log |
 

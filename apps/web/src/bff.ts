@@ -7,7 +7,7 @@ import { routes } from './modules';
 const SCREEN =
   'query Screen($id: ID!, $ctx: ClientContext!, $params: JSON) { screen(id: $id, ctx: $ctx, params: $params) { schemaVersion screenId rev version hash minRenderer variant maxAgeSec source params spec } }';
 const ME = '{ me { persona label entitlements personas { id label description } } }';
-const PAGES = '{ pages { path title screenId module requires source } }';
+const PAGES = '{ pages { path title screenId module requires source hidden } }';
 
 const bff = () => `${process.env.BFF_URL ?? 'http://localhost:4200'}/graphql`;
 
@@ -76,12 +76,14 @@ export interface SitePage {
   module: string;
   requires?: string | undefined;
   source: 'module' | 'studio';
+  /** Left out of menus; the address still works. */
+  hidden: boolean;
   /** Hand-built widgets below the screen; module pages only. */
   widgets: string[];
 }
 
 /** The pages this build knows without asking: the modules' own. */
-const BUILT_IN: SitePage[] = routes.map((route) => ({ path: route.path, title: route.title, screenId: route.screen, module: route.module, requires: route.requires, source: 'module', widgets: route.widgets }));
+const BUILT_IN: SitePage[] = routes.map((route) => ({ path: route.path, title: route.title, screenId: route.screen, module: route.module, requires: route.requires, source: 'module', hidden: false, widgets: route.widgets }));
 
 /**
  * Every page, in menu order, from the BFF: so a page published in the studio is in the menu and
@@ -102,6 +104,9 @@ export const fetchPages = cache(async (): Promise<SitePage[]> => {
     return BUILT_IN;
   }
 });
+
+/** The pages a menu shows this person: open to them, and not hidden. */
+export const inMenu = (pages: SitePage[], me: Me) => pages.filter((page) => !page.hidden && allowed(page, me));
 
 /** Whether a page is open to this person: pages with `requires` need that permission. */
 export const allowed = (route: { requires?: string | undefined }, me: Me) => !route.requires || me.entitlements.includes(route.requires);

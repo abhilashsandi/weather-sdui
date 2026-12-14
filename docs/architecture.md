@@ -209,7 +209,7 @@ apps/bff/src/
 │  └─ files.test.ts     Checks every module screen file against the contract and the supported renderers
 ├─ admin/               The studio's admin API at /admin/graphql
 │  ├─ schema.ts         Its types and operations
-│  ├─ resolvers.ts      Screens, versions, change log, preview, data sources, create page, save draft, publish, propose change
+│  ├─ resolvers.ts      Screens, versions, change log, preview, data sources, create, hide, take down and delete pages, save draft, publish, propose change
 │  └─ index.ts          Its own Apollo Server
 ├─ assistant/           Asking Gemini for a layout change
 │  ├─ config.ts         Gemini from the environment: key, models, limit
@@ -315,7 +315,7 @@ apps/studio/
 | `ui-native` | `src/components/*.tsx` | One React Native component per catalog type, the same types as `ui-web` |
 | | `src/registry.tsx`, `src/ScreenRenderer.tsx` | The same as in `ui-web`, with `@json-render/react-native` |
 | | `src/theme.ts`, `src/modules.ts` | Shared styles from the tokens; what a module provides to the mobile app |
-| `screen-registry` | `src/types.ts` | The `ScreenRegistry` interface: live, versions, create, save, publish, audit, seed |
+| `screen-registry` | `src/types.ts` | The `ScreenRegistry` interface: live, versions, create, save, publish, unpublish, retire, remove, audit, seed |
 | | `src/dynamo.ts` | The registry in DynamoDB: one table, a partition per screen |
 | | `src/file.ts` | The same in one local JSON file, for running without a database |
 | | `src/memory.ts` | The same in memory, for tests; the file version builds on it |

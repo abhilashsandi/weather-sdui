@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { adminFromBrowser, pretty, PROPOSE, PUBLISH, RETIRE, SAVE_DRAFT, SCREEN_PAGE, type AssistantStatus, type RendererInfo, type AuditEntry, type Proposal, type ScreenSummary, type ScreenVersion } from '../admin';
+import { useRouter } from 'next/navigation';
+import { adminFromBrowser, DELETE_PAGE, pretty, PROPOSE, PUBLISH, RETIRE, SAVE_DRAFT, SCREEN_PAGE, SET_PAGE_HIDDEN, TAKE_DOWN_PAGE, type PageInfo, type AssistantStatus, type RendererInfo, type AuditEntry, type Proposal, type ScreenSummary, type ScreenVersion } from '../admin';
 import { AssistantBox } from './AssistantBox';
 import { ChangeLog } from './ChangeLog';
 import { DiffView } from './DiffView';
 import { LayoutPane } from './LayoutPane';
+import { PagePanel } from './PagePanel';
 import { PreviewPane } from './PreviewPane';
 import { StatusLine, type Status } from './StatusLine';
 import { usePreview, type Parsed } from './usePreview';
@@ -27,6 +29,7 @@ const NAME_KEY = 'studio-editor-name';
  * admin calls; the parts it draws are in this folder.
  */
 export function ScreenEditor({ initial }: { initial: PageData }) {
+  const router = useRouter();
   const screenId = initial.summary.screenId;
   const [data, setData] = useState(initial);
   const [text, setText] = useState(() => pretty(initial.versions[0]?.template ?? {}));
@@ -51,6 +54,8 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
   const editor = name.trim() || 'studio user';
 
   const live = data.versions.find((v) => v.live);
+  // A studio page's route: from the live version while it is live, else from the newest.
+  const pageInfo = ((live ?? data.versions[0])?.template as { page?: PageInfo } | undefined)?.page;
   const liveText = useMemo(() => pretty(live?.template ?? {}), [live]);
   const parsed = useMemo<Parsed>(() => {
     try {
@@ -143,6 +148,38 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
       setStatus({ tone: 'success', text: `Retired version ${version}. No app is served it from now on.` });
     });
 
+  const hide = (hidden: boolean) =>
+    run(async () => {
+      const { setPageHidden } = await adminFromBrowser<{ setPageHidden: ScreenSummary }>(SET_PAGE_HIDDEN, { id: screenId, hidden }, editor);
+      await reload();
+      focusStatus();
+      setStatus({
+        tone: 'success',
+        text: hidden
+          ? `Hidden from the menus, as version ${setPageHidden.liveVersion}. Its address still works.`
+          : `Back in the menus, as version ${setPageHidden.liveVersion}.`,
+      });
+    });
+
+  const takeDown = () => {
+    if (!window.confirm(`Take ${screenId} down? It leaves the apps' menus and its address finds nothing. Its versions are kept: publishing one puts it back.`)) return;
+    void run(async () => {
+      await adminFromBrowser(TAKE_DOWN_PAGE, { id: screenId }, editor);
+      await reload();
+      focusStatus();
+      setStatus({ tone: 'success', text: 'Taken down. No app shows the page now. Publish a version to put it back.' });
+    });
+  };
+
+  const remove = () => {
+    if (!window.confirm(`Delete ${screenId} and all its versions? This cannot be undone. The change log is kept.`)) return;
+    void run(async () => {
+      await adminFromBrowser(DELETE_PAGE, { id: screenId }, editor);
+      router.push('/');
+      router.refresh();
+    });
+  };
+
   const reloadNewest = () =>
     run(async () => {
       const next = await reload();
@@ -213,12 +250,7 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
             {data.summary.liveVersion > 0 ? `Live: version ${data.summary.liveVersion}` : 'Not live yet: publish a version to add the page to the apps'} · Newest: version {data.summary.latestVersion} · Editing a copy of version {openVersion}
             {dirty && ' (changed)'} · Renderer {data.renderer.current}; apps on {data.renderer.supported.join(', ')} are supported
           </p>
-          {data.summary.page ? (
-            <p className="studio-muted">
-              A studio page at <code>{data.summary.page.path}</code>, with data from <code>{data.summary.page.dataFrom}</code>. Change its address
-              or menu title in the layout&apos;s <code>page</code> block.
-            </p>
-          ) : null}
+
         </div>
         <label className="studio-field">
           Your name, for the history
@@ -233,6 +265,8 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
           />
         </label>
       </div>
+
+      {pageInfo ? <PagePanel page={pageInfo} live={data.summary.liveVersion > 0} busy={busy} onHide={hide} onTakeDown={takeDown} onDelete={remove} /> : null}
 
       <AssistantBox status={data.assistant} busy={asking || busy} ready={!('error' in parsed)} onPropose={propose} />
 

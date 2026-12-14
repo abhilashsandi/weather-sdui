@@ -40,6 +40,14 @@ h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
 .badge-draft { background: var(--color-blush); color: var(--color-accent-strong); }
 .badge-variant { background: #e0e7ff; color: #1e3a8a; }
 .badge-page { background: #fef3c7; color: #78350f; }
+.badge-hidden { background: #e5e7eb; color: #374151; }
+
+/* A studio page's place in the apps: menus, hidden, taken down, delete. */
+.page-panel { margin-top: 1rem; padding: 0.75rem 1rem; border: 1px solid var(--color-line); border-radius: 0.5rem; background: var(--color-surface); }
+.page-panel h2 { margin-bottom: 0.25rem; font-size: 0.95rem; }
+.page-panel p { margin: 0 0 0.6rem; max-width: 52rem; line-height: 1.5; }
+.button-danger { border-color: var(--color-danger); color: var(--color-danger); }
+.button-danger:hover:not(:disabled) { border-color: var(--color-danger); background: #fdecec; }
 
 /* The screen list's heading, with the New page button beside it. */
 .list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
@@ -109,3 +117,4 @@ h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
 .badge-retired { background: #e5e7eb; color: #374151; }
 .hash { margin-left: 0.5rem; font: 0.75rem Consolas, "Cascadia Mono", monospace; color: var(--color-muted); }
 .row-retired td { color: var(--color-muted); }
+.page-panel .row-actions { justify-content: flex-start; gap: 0.5rem; }

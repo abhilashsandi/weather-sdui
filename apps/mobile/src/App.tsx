@@ -36,6 +36,8 @@ function Shell() {
   // Every page: the modules' own until the BFF lists them, with the ones published in the studio.
   const [all, setAll] = useState<AppRoute[]>(ROUTES);
   const routes = all.filter((candidate) => !candidate.requires || me?.entitlements.includes(candidate.requires));
+  // The tabs leave out hidden pages; a link to one still opens it.
+  const tabs = routes.filter((candidate) => !candidate.hidden);
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: Tone | undefined } | undefined>();
@@ -157,9 +159,9 @@ function Shell() {
             ))}
           </View>
         ) : null}
-        {routes.length > 1 ? (
+        {tabs.length > 1 ? (
           <View style={styles.tabs} role="tablist">
-            {routes.map((candidate) => (
+            {tabs.map((candidate) => (
               <Pressable key={candidate.path} role="tab" aria-selected={candidate.path === route?.path} onPress={() => setRoute(candidate)} style={styles.tab}>
                 <Text style={[styles.tabText, candidate.path === route?.path && styles.tabActive]}>{candidate.title}</Text>
               </Pressable>

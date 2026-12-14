@@ -510,6 +510,10 @@ variables: { "id": "weather.home",
 <p>The data source is a loader a module has. The page asks for the permission that data needs. The address is free, and isn't one the apps keep for themselves. It checks again on publish, in case another page took the address.</p>
 </div>
 <div>
+<h3>Hide, take down, delete</h3>
+<p>The editor's <b>In the apps</b> panel hides a page from the menus (its address still works), takes it down (no app shows it, versions kept), or deletes it for good once it's down.</p>
+</div>
+<div>
 <h3>Buttons keep the page</h3>
 <p>Refresh on a studio page rebuilds the screen its data comes from. The apps send the screen they show in an <code>x-sdui-page</code> header, so the BFF answers with the studio page and its own layout.</p>
 </div>
@@ -642,7 +646,6 @@ variables: { "id": "weather.home",
 <ul>
 <li>Features switch in <code>feature.json</code>, which needs a rebuild and restart; no flag service.</li>
 <li>Web vitals are only logged, not stored or charted.</li>
-<li>A page made in the studio can't be taken down yet, only moved to another address.</li>
 <li>The Docker image holds the whole workspace, about 1 GB.</li>
 </ul>
 <ul>

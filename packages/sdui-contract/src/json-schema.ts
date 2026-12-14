@@ -92,6 +92,7 @@ export function screenJsonSchema(): Json {
           title: { type: 'string', minLength: 1, maxLength: 40, description: 'The menu entry and the page title.' },
           dataFrom: { type: 'string', pattern: '^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$', description: 'The screen whose loader fills this page, such as weather.home.' },
           requires: { type: 'string', pattern: '^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$', description: 'Only people with this permission see the page.' },
+          hidden: { type: 'boolean', description: "Left out of the apps' menus; its address still works." },
         },
       },
       rev: { type: 'string', minLength: 1 },

@@ -79,6 +79,8 @@ export const PageInfo = z.strictObject({
   dataFrom: ScreenId,
   /** Only people with this permission see the page; the BFF refuses its screen to everyone else. */
   requires: Entitlement.optional(),
+  /** Left out of the apps' menus. Its address still works, such as for a link from another page. */
+  hidden: z.boolean().optional(),
 });
 export type PageInfo = z.infer<typeof PageInfo>;
 

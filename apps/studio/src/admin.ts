@@ -15,6 +15,7 @@ export interface PageInfo {
   title: string;
   dataFrom: string;
   requires?: string;
+  hidden?: boolean;
 }
 
 /** A screen whose data a new page can show. */
@@ -123,6 +124,12 @@ export const SAVE_DRAFT = `mutation Save($id: ID!, $t: JSON!, $base: Int!, $note
 export const CREATE_PAGE = `mutation Create($id: ID!, $page: JSON!, $blank: Boolean, $note: String) {
   createPage(screenId: $id, page: $page, blank: $blank, note: $note) { version { version } problems conflict }
 }`;
+
+export const SET_PAGE_HIDDEN = `mutation Hide($id: ID!, $hidden: Boolean!) { setPageHidden(screenId: $id, hidden: $hidden) { ${SUMMARY} } }`;
+
+export const TAKE_DOWN_PAGE = `mutation TakeDown($id: ID!) { takeDownPage(screenId: $id) { ${SUMMARY} } }`;
+
+export const DELETE_PAGE = `mutation Delete($id: ID!) { deletePage(screenId: $id) }`;
 
 export const PUBLISH = `mutation Publish($id: ID!, $v: Int!, $note: String) { publish(screenId: $id, version: $v, note: $note) { ${SUMMARY} } }`;
 

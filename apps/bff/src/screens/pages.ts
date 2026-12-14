@@ -11,6 +11,8 @@ export interface AppPage {
   module: string;
   requires?: string;
   source: 'module' | 'studio';
+  /** Left out of menus; the address still works. Studio pages only. */
+  hidden: boolean;
   /** For a studio page: the screen whose loader fills it. */
   dataFrom?: string;
 }
@@ -25,6 +27,7 @@ export function modulePages(modules: readonly BffModule[]): AppPage[] {
       module: module.manifest.id,
       ...(route.requires && { requires: route.requires }),
       source: 'module' as const,
+      hidden: false,
     })),
   );
 }
@@ -82,6 +85,7 @@ const studioPage = (screenId: string, page: PageInfo, module: string): AppPage =
   module,
   ...(page.requires && { requires: page.requires }),
   source: 'studio',
+  hidden: page.hidden === true,
   dataFrom: page.dataFrom,
 });
 

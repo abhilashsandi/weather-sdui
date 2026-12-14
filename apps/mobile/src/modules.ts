@@ -10,6 +10,8 @@ export interface AppRoute {
   title: string;
   screen: string;
   requires?: string | undefined;
+  /** Left out of the tabs; a link to it still opens it. */
+  hidden?: boolean;
   module: MobileModule;
 }
 
@@ -17,8 +19,8 @@ export interface AppRoute {
 export const ROUTES: AppRoute[] = MODULES.flatMap((module) => module.manifest.routes.map(({ path, title, screen, requires }) => ({ path, title, screen, requires, module })));
 
 /** The BFF's page list as routes. A page of a module this app does not have is left out. */
-export const routesFrom = (pages: readonly { path: string; title: string; screenId: string; module: string; requires: string | null }[]): AppRoute[] =>
+export const routesFrom = (pages: readonly { path: string; title: string; screenId: string; module: string; requires: string | null; hidden: boolean }[]): AppRoute[] =>
   pages.flatMap((page) => {
     const module = MODULES.find((candidate) => candidate.manifest.id === page.module);
-    return module ? [{ path: page.path, title: page.title, screen: page.screenId, requires: page.requires ?? undefined, module }] : [];
+    return module ? [{ path: page.path, title: page.title, screen: page.screenId, requires: page.requires ?? undefined, hidden: page.hidden, module }] : [];
   });
