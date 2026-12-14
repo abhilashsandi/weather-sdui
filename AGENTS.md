@@ -21,6 +21,7 @@ Node.js 24 to 26. pnpm comes through npx; install nothing globally.
 | Regenerate the backend client after an OpenAPI change | `npm run clients:generate` |
 | Add a page with its own data to a module | `npm run page:new -- <name> --module <module>` (docs/pages.md) |
 | Add a page with no data (help, about) | `npm run page:new -- <name> --module <module> --static` |
+| Add a page with data from a new backend endpoint | `npm run page:new -- <name> --module <module> --endpoint /v1/<name>` |
 | Browser tests (build first: `npm run build`) | `npm run e2e`; set `PW_CHANNEL=msedge` or `chrome` |
 | Run everything locally | `npm start` (ports 4300, 4200, 3200, 3300) or `npm run docker:up` |
 | Restore the vendor agent skills | `npx skills install` (reads `skills-lock.json`) |

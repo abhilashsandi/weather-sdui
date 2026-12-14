@@ -23,7 +23,16 @@ npm run page:new -- alerts --module weather --title "Weather alerts"
 ```
 
 This is an Nx generator in `tools/generators/` (`npx nx g @weather-sdui/generators:page` is the
-same thing). Add `--requires weather.station` for a page only some personas may open, `--path`
+same thing). Run `npm run page:new` alone and it asks, in order: **which module**
+(a pick-list of the folders under `modules/` that have a `module.json`; with only one, it uses
+that one), **the page's name**, **where its data comes from** (a pick-list of the choices that
+module supports, below), and for a new endpoint **its path**. Anything given on the command line
+is not asked. Without a terminal, such as in CI, a missing module or name is an error that says
+what to pass. The prompts use `@clack/prompts`, the library Nx itself uses, loaded through Nx.
+
+The first time Nx runs on a computer, it may ask whether to share usage data with the Nx team,
+and saves the answer as `"analytics"` in `nx.json`. Don't commit that change unless the team has
+agreed on the setting. Add `--requires weather.station` for a page only some personas may open, `--path`
 for another address, and `--dry-run` to see what it would write. It adds, in `modules/weather/`:
 
 | File | What it gets |
@@ -38,6 +47,44 @@ for another address, and `--dry-run` to see what it would write. It adds, in `mo
 Then it runs `npm run schemas:update`. Nothing in `apps/` changes: the BFF serves the new route in
 its `pages` query, and the layout is loaded into the registry when the BFF starts. From then on
 the layout is changed in the studio like any other.
+
+### Where the data comes from: `--data`
+
+| Choice | Flag | What the loader does | Also written |
+| --- | --- | --- | --- |
+| Placeholder | `--data own` (the default without a terminal) | Returns a message to replace | Nothing more |
+| The module's source | `--source` | Reads the data the module already loads, such as `source.get(city)`, through `ctx.modules.<module>`: cached and shared with the module's other pages. Shows "not available" when the source has none | A test with a stand-in source |
+| A new backend endpoint | `--endpoint /v1/alerts` | Calls the new endpoint through the module's source and its typed client | See below |
+| None | `--static` | Nothing: the layout says everything | See below |
+
+The source and endpoint choices are offered only for a module whose `bff/source.ts` has a source
+with a `get` method, and, for an endpoint, a backend client from `@weather-sdui/api-clients`.
+
+### A new backend endpoint: `--endpoint`
+
+```powershell
+npm run page:new -- alerts --module weather --endpoint /v1/alerts
+```
+
+It adds the endpoint end to end, so the page works against the backend stand-in at once:
+
+| File | What it gets |
+| --- | --- |
+| `contracts/openapi/weather-core.yaml` | `GET /v1/alerts?city=`, answering an `AlertsAnswer` (`{ message }`), and a 503 `Problem` |
+| `packages/api-clients/src/weather-core.ts` | `export type AlertsAnswer`. The typed client itself is generated again (`npm run clients:generate`) |
+| `modules/weather/bff/source.ts` | An `alerts(query)` method on the source: a typed call with the source's timeout, every failure an answer (`{ ok: false }`) rather than a thrown error. Not cached; add a cache there if it is called often |
+| `apps/core-stub/src/app.ts` | A stand-in answer for `/v1/alerts`, so the page works locally. The real backend must answer it as the contract says |
+| `modules/weather/bff/pages/alerts.ts` and its test | A loader that calls `source.alerts()`, and a test that runs it against a fake backend: the answer shown, the address asked, and "not available" when the backend is down |
+
+Then describe the real answer in the contract, run `npm run clients:generate`, and use its fields
+in the loader and the layout. The generator refuses a path the contract already has: to read an
+endpoint the backend already gives, add a method for it to the source yourself, then use `--source`.
+
+The new source method is optional in the source's type (`alerts?()`), so stand-in sources in other
+tests need not have it; the loader treats a missing one as "not available".
+
+In Git Bash on Windows, a path argument such as `/v1/alerts` is turned into a Windows path before
+Nx sees it: run the command in PowerShell, or put `MSYS_NO_PATHCONV=1` in front of it.
 
 ### A static page: `--static`
 
@@ -162,7 +209,7 @@ tools/generators/
 ├─ generators.json                    The generators Nx offers: page
 └─ page/
    ├─ generator.cjs                   Writes the route, loader, layout, schema entry and test
-   ├─ schema.json                     Its options: module, name, title, path, requires, static
+   ├─ schema.json                     Its options: module, name, title, path, requires, data, source, endpoint, static
    └─ generator.test.ts               Runs it against the real weather module
 
 apps/bff/src/
@@ -186,7 +233,7 @@ packages/screen-registry/src/         create(): a new screen as a draft; unpubli
 | The page block's rules | `packages/sdui-contract/src/contract.test.ts` |
 | A new screen is a draft, not live, with nothing to roll back to | `packages/screen-registry/src/registry.test.ts` |
 | Pages listed only once published; served with the data source's data; mutations answered with the page; refused paths, sources, permissions and names | `apps/bff/src/app.test.ts`, "studio pages" |
-| The generator's files, against the real module, with and without `--static` | `tools/generators/page/generator.test.ts` |
+| The generator's files for each data choice and its prompts, against the real module | `tools/generators/page/generator.test.ts` |
 | A static page is its layout alone, and its route's permission is enforced | `apps/bff/src/app.test.ts`, "static pages" |
 | Make a page in the studio, publish it, find it in the website's menu and the phone app's tabs; a guest is refused; hide it, take it down and delete it | `e2e/tests/studio-pages.spec.ts` |
 | Hide, take down, put back and delete through the admin API; refused for module screens | `apps/bff/src/app.test.ts`, "studio pages" |

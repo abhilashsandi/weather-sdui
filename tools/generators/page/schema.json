@@ -6,19 +6,17 @@
   "properties": {
     "module": {
       "type": "string",
-      "description": "The module folder under modules/, such as weather.",
-      "pattern": "^[a-z][a-z0-9-]*$",
-      "x-prompt": "Which module gets the page?"
+      "description": "The module folder under modules/, such as weather. Left out, the generator offers the modules in this repo to choose from.",
+      "pattern": "^[a-z][a-z0-9-]*$"
     },
     "name": {
       "type": "string",
-      "description": "The page's name: the end of its screen id and path, such as alerts for weather.alerts at /weather/alerts.",
+      "description": "The page's name: the end of its screen id and path, such as alerts for weather.alerts at /weather/alerts. Left out, the generator asks.",
       "pattern": "^[a-z][a-z0-9-]{0,39}$",
       "$default": {
         "$source": "argv",
         "index": 0
-      },
-      "x-prompt": "What is the page called (lowercase, such as alerts)?"
+      }
     },
     "title": {
       "type": "string",
@@ -35,10 +33,28 @@
       "description": "A permission the page needs, such as weather.station. Leave out for a page everyone may open.",
       "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$"
     },
+    "data": {
+      "type": "string",
+      "enum": [
+        "own",
+        "source",
+        "endpoint",
+        "static"
+      ],
+      "description": "Where the page's data comes from: own (a placeholder loader to fill in), source (the module's source, data it already loads), endpoint (a new backend endpoint: contract, client, source method, backend stub), static (none). Left out, the generator offers the ones the module supports."
+    },
+    "source": {
+      "type": "boolean",
+      "description": "The same as --data source."
+    },
+    "endpoint": {
+      "type": "string",
+      "description": "A new backend endpoint for the page's data, such as /v1/alerts: the same as --data endpoint, with its path.",
+      "pattern": "^/[a-z0-9][a-z0-9/-]*$"
+    },
     "static": {
       "type": "boolean",
-      "default": false,
-      "description": "A page with no data of its own, such as help or about: the route and a layout, with the contract's noData loader. No loader file, state schema or backend call."
+      "description": "The same as --data static: a page with no data of its own, such as help or about."
     },
     "skipSchemas": {
       "type": "boolean",
@@ -46,8 +62,5 @@
       "default": false
     }
   },
-  "required": [
-    "module",
-    "name"
-  ]
+  "required": []
 }
