@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "weather.station state",
+  "description": "The data the BFF puts into screens/weather.station.json: every reading, for people with the weather.station permission.",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "loading",
+        "ok",
+        "invalid",
+        "not_found",
+        "unavailable"
+      ]
+    },
+    "notice": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "links": {
+      "type": "object",
+      "properties": {
+        "home": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "home"
+      ],
+      "additionalProperties": false
+    },
+    "readings": {
+      "type": "object",
+      "properties": {
+        "place": {
+          "type": "string"
+        },
+        "observed": {
+          "type": "string"
+        },
+        "temperature": {
+          "type": "string"
+        },
+        "feelsLike": {
+          "type": "string"
+        },
+        "humidity": {
+          "type": "string"
+        },
+        "wind": {
+          "type": "string"
+        },
+        "visibility": {
+          "type": "string"
+        },
+        "uv": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "hourly": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "time": {
+                "type": "string"
+              },
+              "temperature": {
+                "type": "number"
+              },
+              "rainChance": {
+                "type": "number"
+              },
+              "description": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "time",
+              "temperature",
+              "rainChance",
+              "description"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "place",
+        "observed",
+        "temperature",
+        "feelsLike",
+        "humidity",
+        "wind",
+        "visibility",
+        "uv",
+        "unit",
+        "hourly"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "status",
+    "notice",
+    "links"
+  ],
+  "additionalProperties": false
+}

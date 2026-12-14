@@ -5,7 +5,7 @@ import moduleJson from '../module.json' with { type: 'json' };
 import { FEATURES } from '../features/index.js';
 import { mutations } from '../web/mutations.js';
 import { generatedSchemas } from './schemas.js';
-import { WeatherHomeState } from './state.js';
+import { WeatherHomeState, WeatherStationState } from './state.js';
 
 const here = (path: string) => new URL(`../${path}`, import.meta.url);
 const read = (path: string) => JSON.parse(readFileSync(here(path), 'utf8'));
@@ -33,6 +33,29 @@ describe('the shared screen and its state', () => {
 
   it('starts from a state that fits the schema', () => {
     expect(WeatherHomeState.safeParse(layout.spec.state).error?.issues ?? []).toEqual([]);
+  });
+});
+
+describe('the expert variant and the station page', () => {
+  const expert = ScreenTemplate.parse(read('screens/weather.home~expert.json'));
+  const station = ScreenTemplate.parse(read('screens/weather.station.json'));
+  const homeState = generatedSchemas()['schemas/weather.home.state.schema.json']!;
+  const stationState = generatedSchemas()['schemas/weather.station.state.schema.json']!;
+
+  it('the expert variant is a variant of weather.home and reads only what its state defines', () => {
+    expect(expert).toMatchObject({ screenId: 'weather.home', variant: 'expert' });
+    expect(statePathsIn(expert.spec).filter((path) => !schemaHasPath(homeState, path))).toEqual([]);
+    expect(WeatherHomeState.safeParse(expert.spec.state).error?.issues ?? []).toEqual([]);
+  });
+
+  it('the station page reads only what its state defines', () => {
+    expect(statePathsIn(station.spec).filter((path) => !schemaHasPath(stationState, path))).toEqual([]);
+    expect(WeatherStationState.safeParse(station.spec.state).error?.issues ?? []).toEqual([]);
+  });
+
+  it('the station page needs the permission in module.json, and its link on the home screen needs it too', () => {
+    expect(moduleJson.routes.find((route) => route.screen === 'weather.station')).toMatchObject({ requires: 'weather.station' });
+    for (const each of [layout, expert]) expect(each.spec.elements['station-link']).toMatchObject({ requires: 'weather.station' });
   });
 });
 

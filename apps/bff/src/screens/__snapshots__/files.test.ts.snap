@@ -10,3 +10,25 @@ exports[`screen files > weather.home.json: which supported renderer versions dra
   "name": "weather.home.json",
 }
 `;
+
+exports[`screen files > weather.home~expert.json: which supported renderer versions draw it 1`] = `
+{
+  "drawable": [
+    "1.0.0",
+    "1.1.0",
+    "1.2.0",
+  ],
+  "name": "weather.home~expert.json",
+}
+`;
+
+exports[`screen files > weather.station.json: which supported renderer versions draw it 1`] = `
+{
+  "drawable": [
+    "1.0.0",
+    "1.1.0",
+    "1.2.0",
+  ],
+  "name": "weather.station.json",
+}
+`;

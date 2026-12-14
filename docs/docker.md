@@ -26,6 +26,7 @@ from the environment instead.
 | `GEMINI_API_KEY` | none | The key itself. Without Docker it may also be the path of a key file; with Docker, give a path in `GEMINI_API_KEY_FILE` instead, because the container cannot see your folders |
 | `GEMINI_MODEL` | `gemini-3.8-flash,gemini-3.5-flash-lite` | Models to try in order |
 | `ADMIN_TOKEN` | `local-only-admin-token` | Shared by the BFF and the studio. Set your own for anything but this computer |
+| `SESSION_SECRET` | `local-only-session-secret-change-me-0123` | Signs the demo sign-in's tokens ([personas.md](personas.md)); 32 or more characters. The BFF will not start in production without it. Set your own for anything but this computer |
 
 ## With Docker Compose
 

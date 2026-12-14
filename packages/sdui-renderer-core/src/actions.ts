@@ -1,9 +1,11 @@
 import type { Tone } from '@weather-sdui/design-tokens';
-import { ACTION_PARAMS, type ActionName, type ActionReply } from '@weather-sdui/sdui-contract';
-import type { z } from 'zod';
+import { ACTION_PARAMS, AppPath, type ActionName, type ActionReply } from '@weather-sdui/sdui-contract';
+import { z } from 'zod';
 import { safeTelemetry, type Telemetry } from './telemetry.js';
 
 type Scalar = string | number | boolean;
+
+const NAVIGATE_TO = z.strictObject({ to: AppPath });
 
 /** What each app implements: the platform side of every action. */
 export interface AppActions {
@@ -39,7 +41,8 @@ export function createActionHandlers(app: AppActions, telemetry?: Telemetry): Js
 
   return {
     async navigate(raw) {
-      const params = check('navigate', ACTION_PARAMS.navigate, raw);
+      // json-render has read any `$state` by now, so `to` must be a plain path in this app.
+      const params = check('navigate', NAVIGATE_TO, raw);
       if (params) await app.navigate(params.to);
     },
     async toast(raw) {

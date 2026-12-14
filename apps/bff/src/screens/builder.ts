@@ -1,5 +1,6 @@
 import type { ScreenVersion } from '@weather-sdui/screen-registry';
-import { isSemver, missingState, RENDERER_VERSION, Screen, SCHEMA_VERSION, specFor, type BffContext, type BffModule, type ScreenTemplate } from '@weather-sdui/sdui-contract';
+import { isSemver, missingState, pruneForEntitlements, RENDERER_VERSION, Screen, SCHEMA_VERSION, specFor, type BffContext, type BffModule, type ScreenTemplate } from '@weather-sdui/sdui-contract';
+import { personaById } from '../auth/personas.js';
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
 import type { ScreenStore } from './store.js';
@@ -25,6 +26,7 @@ export function createScreenBuilder(store: ScreenStore, modules: readonly BffMod
       screenId: template.screenId,
       rev: template.rev,
       ...(saved && { version: saved.version, hash: saved.hash, minRenderer: saved.minRenderer }),
+      ...(template.variant && { variant: template.variant }),
       maxAgeSec: data.maxAgeSec ?? template.maxAgeSec,
       params: data.params,
       source: 'template' as const,
@@ -42,11 +44,15 @@ export function createScreenBuilder(store: ScreenStore, modules: readonly BffMod
     // Each part this app is too old for becomes its fallback; apps never see `fallback` itself.
     const asked = ctx.client?.rendererVersion;
     const renderer = asked && isSemver(asked) ? asked : RENDERER_VERSION;
-    return { screen: { ...checked.data, spec: specFor(checked.data.spec, renderer) }, problems: [] };
+    // What this person may not have is removed here, so it never reaches their app.
+    const allowed = pruneForEntitlements(checked.data.spec, ctx.session.entitlements);
+    return { screen: { ...checked.data, spec: specFor(allowed, renderer) }, problems: [] };
   }
 
   async function build(screenId: string, params: Record<string, string>, ctx: BffContext): Promise<Screen> {
-    const picked = ownerOf(screenId) ? await store.pick(screenId, ctx.client?.rendererVersion) : undefined;
+    // The persona's variants first, most specific first, then the default layout.
+    const variants = personaById(ctx.session.persona)?.variants ?? [];
+    const picked = ownerOf(screenId) ? await store.pickFor(screenId, variants, ctx.client?.rendererVersion) : undefined;
     if (!picked) throw new GraphQLError(`There is no screen "${screenId}".`, { extensions: { code: 'NOT_FOUND' } });
     if (picked === 'update_required') {
       throw new GraphQLError('Update the app to see this screen.', { extensions: { code: 'UPDATE_REQUIRED', screenId } });

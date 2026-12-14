@@ -186,9 +186,12 @@ apps/bff/src/
 ├─ server.ts            Opens the screen registry, loads the starting layouts, starts on port 4200
 ├─ app.ts               Puts the app together: middleware, /health, /vitals, /graphql, /admin/graphql
 ├─ modules.ts           The modules this BFF serves: the only place a module is named
+├─ auth/                The demo sign-in (docs/personas.md)
+│  ├─ personas.ts       Everyday and Expert: the layout variants to try and the permissions of each
+│  └─ token.ts          Issues and reads the signed token
 ├─ http/                Hono middleware, one job per file
 │  ├─ env.ts            What the middleware puts on each request
-│  ├─ session.ts        The anonymous session cookie
+│  ├─ session.ts        The session: a guest, or the persona in a signed token; POST /auth/sign-in and /auth/sign-out
 │  ├─ rate-limit.ts     Requests per minute for one session
 │  ├─ admin-auth.ts     The admin token check for /admin/*
 │  ├─ vitals.ts         Checks and logs web vitals from real visits
@@ -318,11 +321,14 @@ apps/studio/
 
 ```
 modules/weather/
-├─ module.json                 id, routes, screen per route, widgets, features
+├─ module.json                 id, routes (a route may say "requires": a permission), screen per route, widgets, features
 ├─ screens/
-│  └─ weather.home.json        The shared layout as a file: new screens go live, changes become drafts
+│  ├─ weather.home.json        The shared layout as a file: new screens go live, changes become drafts
+│  ├─ weather.home~expert.json The Expert persona's variant of it (docs/personas.md)
+│  └─ weather.station.json     Station readings: a page only for people with weather.station
 ├─ schemas/
-│  └─ weather.home.state.schema.json  Generated: the data the layout may read
+│  ├─ weather.home.state.schema.json     Generated: the data the layout and its variants may read
+│  └─ weather.station.state.schema.json  Generated: the station page's data
 ├─ features/                   One folder per feature (docs/features.md)
 │  ├─ by-city/                 feature.json, the City rule (input.ts), input.schema.json
 │  └─ by-zip/                  The same, for 5-digit US zip codes
@@ -450,8 +456,9 @@ for the Router features you need first.
 ## Limits of the POC
 
 - In-memory weather cache and rate limit: several BFF copies would share them through Redis.
-- No sign-in: every visitor gets an anonymous session. The studio is protected only by a shared
-  admin token, and listens on this computer only.
+- A demo sign-in, not a real one: a person picks a persona (Everyday or Expert) and the BFF signs
+  it into a token ([personas.md](personas.md)). There are no passwords and one tenant. The studio is
+  protected only by a shared admin token, and listens on this computer only.
 - One environment: each screen has one live version. Listing screens scans the table.
 - wttr.in reports its observation time in UTC, and names its nearest weather station, which can
   be another town: the page names the city as typed, and the station in the small print.

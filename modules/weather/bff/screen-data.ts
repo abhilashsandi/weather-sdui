@@ -1,8 +1,9 @@
 import type { ScreenData } from '@weather-sdui/sdui-contract';
+import { GraphQLError } from 'graphql';
 import { enabledFeatures, FEATURES, featureFor, type WeatherFeature } from '../features/index.js';
 import { Units } from './input.js';
 import type { WeatherReport, WeatherSource } from './source.js';
-import type { ReportState, WeatherHomeState } from './state.js';
+import type { ReadingsState, ReportState, WeatherHomeState } from './state.js';
 
 export interface WeatherContext {
   source: WeatherSource;
@@ -65,12 +66,14 @@ const search = (feature: WeatherFeature): WeatherHomeState['search'] => {
   return { by: feature.manifest.choice.value, many: offered.length > 1, options: offered.map((item) => item.manifest.choice) };
 };
 
+/** A link to a page of this module for the same place and units, such as `/weather/station?by=city&city=Austin&units=F`. */
+const linkTo = (path: string, params: Record<string, string>) => `${path}?${new URLSearchParams(params).toString()}`;
+
 /**
- * The data for `weather.home`. The layout is `screens/weather.home.json` and its state is
- * defined in `state.ts`; the BFF puts this into the layout. The feature is chosen by `by` (or
- * by which input is set), and only that feature's rule, backend question and wording are used.
+ * What both weather screens start from: the feature chosen by `by` (or by which input is set),
+ * the checked input, the units, and the report from the backend when the input is valid.
  */
-export const weatherHome: ScreenData = async (params, ctx) => {
+async function lookUp(params: Record<string, string>, ctx: Parameters<ScreenData>[1]) {
   const { source, fresh } = ctx.modules.weather as WeatherContext;
   const feature = featureFor(params);
   const { param } = feature.manifest.input;
@@ -79,17 +82,10 @@ export const weatherHome: ScreenData = async (params, ctx) => {
   const parsed = feature.input.safeParse(asked);
   const value = parsed.success ? parsed.data : asked.slice(0, 60);
   const by = feature.manifest.choice.value;
-
-  const state = {
-    search: search(feature),
-    form: { ...fields(), [param]: value },
-    query: { ...fields(), [param]: value, by, units },
-  };
   const out = { by, [param]: value, units };
-
   if (!parsed.success) {
     const message = parsed.error.issues[0]?.message ?? 'Check what you typed.';
-    return { params: out, state: { ...state, status: 'invalid', notice: { title: feature.notices.invalid, message } }, maxAgeSec: 0 };
+    return { feature, param, value, by, units, out, failed: { status: 'invalid' as const, notice: { title: feature.notices.invalid, message } } };
   }
   const result = await source.get(feature.place(value), { fresh: fresh ?? false });
   if (!result.ok) {
@@ -99,10 +95,70 @@ export const weatherHome: ScreenData = async (params, ctx) => {
         : result.reason === 'not_found'
           ? feature.notices.notFound
           : UNAVAILABLE;
-    return { params: out, state: { ...state, status: result.reason, notice }, maxAgeSec: 0 };
+    return { feature, param, value, by, units, out, failed: { status: result.reason, notice } };
   }
+  return { feature, param, value, by, units, out, report: result.report };
+}
+
+/**
+ * The data for `weather.home` and its variants. The layouts are `screens/weather.home*.json`
+ * and their state is defined in `state.ts`; the BFF puts this into whichever layout it picked.
+ * Only the chosen feature's rule, backend question and wording are used.
+ */
+export const weatherHome: ScreenData = async (params, ctx) => {
+  const { feature, param, value, by, units, out, failed, report } = await lookUp(params, ctx);
+  const state = {
+    search: search(feature),
+    form: { ...fields(), [param]: value },
+    query: { ...fields(), [param]: value, by, units },
+    links: { station: linkTo('/weather/station', out) },
+  };
+  if (failed) return { params: out, state: { ...state, ...failed }, maxAgeSec: 0 };
   return {
     params: out,
-    state: { ...state, status: 'ok', notice: { title: '', message: '' }, weather: weatherState(result.report, units, feature.heading(result.report, value)) },
+    state: { ...state, status: 'ok', notice: { title: '', message: '' }, weather: weatherState(report!, units, feature.heading(report!, value)) },
+  };
+};
+
+/** Every reading in both unit systems, as text. */
+function readingsState(report: WeatherReport, units: Units, place: string): ReadingsState {
+  const { current } = report;
+  const both = (f: number, c: number) => (units === 'F' ? `${Math.round(f)}°F (${Math.round(c)}°C)` : `${Math.round(c)}°C (${Math.round(f)}°F)`);
+  return {
+    place,
+    observed: `Measured at ${report.observedAt} UTC`,
+    temperature: both(current.tempF, current.tempC),
+    feelsLike: both(current.feelsLikeF, current.feelsLikeC),
+    humidity: `${current.humidity}%`,
+    wind: `${Math.round(current.windMph)} mph, ${Math.round(current.windKmph)} km/h, from the ${current.windDirection}`,
+    visibility: `${current.visibilityMiles} mi, ${current.visibilityKm} km`,
+    uv: String(current.uvIndex),
+    unit: units === 'C' ? '°C' : '°F',
+    hourly: report.hours.map((hour) => ({
+      time: hour.time,
+      temperature: units === 'C' ? hour.tempC : hour.tempF,
+      rainChance: hour.rainChance,
+      description: hour.description,
+    })),
+  };
+}
+
+/**
+ * The data for `weather.station`: the raw readings. Only people with the `weather.station`
+ * permission get it. The menu hides the page from everyone else, but this check is the one that
+ * counts: a person who types the address still gets nothing.
+ */
+export const weatherStation: ScreenData = async (params, ctx) => {
+  if (!ctx.session.entitlements.includes('weather.station')) {
+    throw new GraphQLError('This page needs the Expert persona.', { extensions: { code: 'FORBIDDEN' } });
+  }
+  const { feature, value, units, out, failed, report } = await lookUp(params, ctx);
+  const links = { home: linkTo('/weather', out) };
+  if (failed) return { params: out, state: { ...failed, links }, maxAgeSec: 0 };
+  // Readings are per person's permission, so they are not kept by shared caches.
+  return {
+    params: out,
+    state: { status: 'ok', notice: { title: '', message: '' }, links, readings: readingsState(report!, units, feature.heading(report!, value).place) },
+    maxAgeSec: 0,
   };
 };

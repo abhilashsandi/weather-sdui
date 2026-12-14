@@ -11,6 +11,12 @@ export type Pick = ScreenVersion | 'update_required' | undefined;
  */
 export interface ScreenStore {
   pick(screenId: string, rendererVersion?: string): Promise<Pick>;
+  /**
+   * The layout for a person: the first of their variants (such as `expert`) that has a version
+   * this app can draw, else the default layout. A variant the app is too old for falls back to
+   * the default rather than asking for an update.
+   */
+  pickFor(screenId: string, variants: readonly string[], rendererVersion?: string): Promise<Pick>;
   /** Drops cached layouts of a screen, after a publish or a retire. */
   forget(screenId: string): void;
 }
@@ -18,7 +24,14 @@ export interface ScreenStore {
 export function createRegistryStore(registry: ScreenRegistry, cacheMs = 30_000): ScreenStore {
   const live = cachedLive(registry, cacheMs);
   const versions = ttlCache((screenId) => registry.versions(screenId), cacheMs);
-  return {
+  const store: ScreenStore = {
+    async pickFor(screenId, variants, rendererVersion) {
+      for (const variant of variants) {
+        const picked = await store.pick(`${screenId}~${variant}`, rendererVersion);
+        if (picked && picked !== 'update_required') return picked;
+      }
+      return store.pick(screenId, rendererVersion);
+    },
     async pick(screenId, rendererVersion) {
       const current = await live.get(screenId);
       if (!current) return undefined;
@@ -35,4 +48,5 @@ export function createRegistryStore(registry: ScreenRegistry, cacheMs = 30_000):
       versions.forget(screenId);
     },
   };
+  return store;
 }

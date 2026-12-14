@@ -2,6 +2,8 @@ import { buildSubgraphSchema } from '@apollo/subgraph';
 import type { BffModule } from '@weather-sdui/sdui-contract';
 import { GraphQLError, GraphQLScalarType, Kind, parse, type ValueNode } from 'graphql';
 import { z } from 'zod';
+import { GUEST, personaById } from '../auth/personas.js';
+import { whoIs } from '../http/session.js';
 import { ScreenParams } from '../screens/builder.js';
 
 /**
@@ -25,6 +27,8 @@ const typeDefs = parse(/* GraphQL */ `
     hash: String
     "The oldest renderer version that can draw it."
     minRenderer: String
+    "The layout variant served, such as expert. Null for the default layout."
+    variant: String
     maxAgeSec: Int!
     source: String!
     params: JSON!
@@ -47,7 +51,26 @@ const typeDefs = parse(/* GraphQL */ `
     locale: String
   }
 
+  "A persona the demo sign-in offers."
+  type PersonaOption {
+    id: ID!
+    label: String!
+    description: String!
+  }
+
+  "Who is asking: from the signed-in token, or a guest."
+  type Me {
+    persona: ID!
+    label: String!
+    "Permissions, such as weather.station: pages and elements that need one are only sent to people who have it."
+    entitlements: [String!]!
+    "Every persona the demo sign-in offers."
+    personas: [PersonaOption!]!
+  }
+
   type Query {
+    "Who is asking. Apps use it for menus; the BFF checks permissions again for every screen."
+    me: Me!
     "Builds a screen for the person asking: the layout picked for their renderer, with the data merged in. params are the screen's own inputs, such as { city }."
     screen(id: ID!, ctx: ClientContext!, params: JSON): Screen!
   }
@@ -87,6 +110,7 @@ export const JSONScalar = new GraphQLScalarType({
 });
 
 interface HostContext {
+  session: { persona: string };
   screen(id: string, params: Record<string, string>, client?: Record<string, string>): Promise<unknown>;
 }
 
@@ -100,6 +124,7 @@ const ClientInput = z.strictObject({
 const resolvers = {
   JSON: JSONScalar,
   Query: {
+    me: (_: unknown, __: unknown, ctx: HostContext) => whoIs(personaById(ctx.session.persona) ?? GUEST),
     screen(_: unknown, args: { id: string; ctx?: unknown; params?: unknown }, ctx: HostContext) {
       const params = ScreenParams.safeParse(args.params ?? {});
       if (!params.success) throw new GraphQLError('params must be an object of short strings.', { extensions: { code: 'BAD_USER_INPUT' } });

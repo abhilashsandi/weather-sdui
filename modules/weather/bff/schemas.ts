@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import moduleJson from '../module.json' with { type: 'json' };
 import { FEATURES } from '../features/index.js';
-import { WeatherHomeState } from './state.js';
+import { WeatherHomeState, WeatherStationState } from './state.js';
 
 const DRAFT = 'https://json-schema.org/draft/2020-12/schema';
 
@@ -17,6 +17,12 @@ export function generatedSchemas(): Record<string, object> {
       title: 'weather.home state',
       description: 'The data the BFF puts into screens/weather.home.json. Shared by every feature of this module.',
       ...withoutDraft(z.toJSONSchema(WeatherHomeState, { io: 'output' })),
+    },
+    'schemas/weather.station.state.schema.json': {
+      $schema: DRAFT,
+      title: 'weather.station state',
+      description: 'The data the BFF puts into screens/weather.station.json: every reading, for people with the weather.station permission.',
+      ...withoutDraft(z.toJSONSchema(WeatherStationState, { io: 'output' })),
     },
   };
   moduleJson.features.forEach((folder, index) => {

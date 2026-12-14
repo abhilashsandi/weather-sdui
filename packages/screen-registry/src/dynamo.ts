@@ -9,7 +9,7 @@ import {
 } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, QueryCommand, ScanCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { ScreenTemplate } from '@weather-sdui/sdui-contract';
-import { checkTemplate, cleanCorrelation, cleanName, cleanNote, describeTemplate } from './check.js';
+import { checkTemplate, cleanCorrelation, cleanName, cleanNote, describeTemplate, keyOf } from './check.js';
 import { upgradeVersion } from './memory.js';
 import { RegistryError, type AuditEntry, type ScreenRegistry, type ScreenSummary, type ScreenVersion } from './types.js';
 
@@ -304,8 +304,8 @@ export function createDynamoRegistry(options: DynamoRegistryOptions): ScreenRegi
     },
 
     async seed(value, by) {
-      const screenId = (value as { screenId?: unknown })?.screenId;
-      if (typeof screenId !== 'string') throw new RegistryError('INVALID', 'The layout has no screenId.');
+      const screenId = keyOf(value);
+      if (screenId === undefined) throw new RegistryError('INVALID', 'The layout has no screenId.');
       // A screen it already has is left alone before any check, as in the memory registry: a
       // changed file is handled by seedFromFiles as a draft, and must not stop the BFF starting.
       if (await meta(screenId)) return false;

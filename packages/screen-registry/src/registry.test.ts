@@ -50,7 +50,8 @@ function behavesLikeARegistry(name: string, make: () => Promise<ScreenRegistry>,
 
     it('seeds a screen once, as live version 1, without touching later edits', async () => {
       const registry = await make();
-      expect((await seedFromFiles(registry, [fileURLToPath(screensDir)])).seeded).toEqual([ID]);
+      // Every layout file becomes an entry: the screen, its expert variant (key screen~variant) and the station page.
+      expect((await seedFromFiles(registry, [fileURLToPath(screensDir)])).seeded).toEqual([ID, `${ID}~expert`, 'weather.station']);
       await registry.save({ screenId: ID, template: reordered(), baseVersion: 1, by: 'Ana' });
       expect(await seedFromFiles(registry, [fileURLToPath(screensDir)])).toEqual({ seeded: [], drafted: [] });
       expect(await registry.summary(ID)).toMatchObject({ liveVersion: 1, latestVersion: 2 });

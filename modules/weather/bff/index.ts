@@ -3,7 +3,7 @@ import { ModuleManifest, type BffModule } from '@weather-sdui/sdui-contract';
 import manifestJson from '../module.json' with { type: 'json' };
 import { resolvers } from './resolvers.js';
 import { typeDefs } from './schema.js';
-import { weatherHome, type WeatherContext } from './screen-data.js';
+import { weatherHome, weatherStation, type WeatherContext } from './screen-data.js';
 import { createWeatherSource } from './source.js';
 
 /** Shared by all requests, so its cache works across them. */
@@ -14,7 +14,7 @@ export const weatherModule: BffModule = {
   manifest: ModuleManifest.parse(manifestJson),
   typeDefs,
   resolvers,
-  screens: { 'weather.home': weatherHome },
+  screens: { 'weather.home': weatherHome, 'weather.station': weatherStation },
   context: (): WeatherContext => ({ source }),
 };
 

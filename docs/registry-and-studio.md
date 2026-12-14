@@ -80,7 +80,12 @@ CI checks every file against the contract and the supported renderer versions
 The app says which renderer it has: `screen(id, ctx)` takes a `ClientContext` with `platform`,
 `appVersion`, `rendererVersion` and `locale`. Calls from the browser, such as mutations that answer
 with a new screen, send the same as headers (`x-sdui-renderer`, `x-sdui-platform`, ...). The
-tenant is never taken from the app: it comes from the session (a token, once there is sign-in).
+tenant and the persona are never taken from the app: they come from the session's signed token.
+
+A person's persona may have a layout variant, such as `weather.home~expert`: a registry entry of its
+own, with its own versions. The BFF tries the variant first and uses the steps below on it; when the
+app can draw no version of it, the default layout is used instead. Parts marked `requires` are then
+removed for people without that permission ([personas.md](personas.md)).
 
 ```
 screen(id, ctx) ──▶ screen store ──▶ 30-second cache ──▶ registry ──▶ DynamoDB
@@ -138,7 +143,7 @@ http://localhost:3300: its admin calls are refused from any other origin.
 
 | Page | Shows |
 | --- | --- |
-| `/` | Every screen, its live and newest version, and the last change |
+| `/` | Every screen, its live and newest version, and the last change. A layout variant, such as `weather.home~expert`, is its own row, marked "expert variant" |
 | `/screens/<id>` | The layout JSON editor, a live preview, versions, a comparison, the change log |
 
 On a screen's page:
@@ -146,7 +151,9 @@ On a screen's page:
 1. **Edit the JSON** in CodeMirror. Broken JSON is underlined as you type.
 2. **The preview updates** after a short pause: the studio sends the layout to `preview`, which
    checks it and fills it with real weather for the city you choose. The app's own renderer draws
-   it. Buttons in the preview do not call the BFF.
+   it. Buttons in the preview do not call the BFF. **Preview as persona** shows it as Everyday or
+   Expert would get it: parts marked `requires` disappear for a persona without that permission.
+   A variant opens previewed as its own persona.
 3. **Problems** from the contract check are listed, and **Save as draft** stays off until there
    are none.
 4. **Save as draft** creates the next version, with an optional note. The app is unchanged.

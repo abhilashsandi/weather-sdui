@@ -1,4 +1,4 @@
-import { checkTemplate, cleanCorrelation, cleanName, cleanNote, describeTemplate } from './check.js';
+import { checkTemplate, cleanCorrelation, cleanName, cleanNote, describeTemplate, keyOf } from './check.js';
 import { RegistryError, type AuditEntry, type ScreenRegistry, type ScreenSummary, type ScreenVersion } from './types.js';
 
 /** Everything the in-memory registry holds, as plain data that can be written to a file. */
@@ -142,8 +142,8 @@ export function createMemoryRegistry({ now = () => new Date(), initial, persist 
       return copy(audit.filter((entry) => entry.screenId === screenId).reverse().slice(0, limit));
     },
     async seed(value, by) {
-      const screenId = (value as { screenId?: unknown })?.screenId;
-      if (typeof screenId !== 'string') throw new RegistryError('INVALID', 'The layout has no screenId.');
+      const screenId = keyOf(value);
+      if (screenId === undefined) throw new RegistryError('INVALID', 'The layout has no screenId.');
       if (screens.has(screenId)) return false;
       const at = now().toISOString();
       const checked = checkTemplate(screenId, value, 1);

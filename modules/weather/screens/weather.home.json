@@ -1,6 +1,6 @@
 {
   "screenId": "weather.home",
-  "rev": "weather-home-4",
+  "rev": "weather-home-5",
   "maxAgeSec": 600,
   "spec": {
     "root": "page",
@@ -9,7 +9,8 @@
       "search": { "by": "city", "many": false, "options": [] },
       "form": { "city": "", "zip": "" },
       "query": { "by": "city", "city": "", "zip": "", "units": "F" },
-      "notice": { "title": "", "message": "" }
+      "notice": { "title": "", "message": "" },
+      "links": { "station": "/weather/station" }
     },
     "elements": {
       "page": {
@@ -36,7 +37,7 @@
       "controls": {
         "type": "Stack",
         "props": { "direction": "horizontal", "gap": "sm", "align": "end" },
-        "children": ["city", "zip", "show", "to-celsius", "to-fahrenheit", "refresh"]
+        "children": ["city", "zip", "show", "to-celsius", "to-fahrenheit", "refresh", "station-link"]
       },
       "city": {
         "type": "TextField",
@@ -113,6 +114,13 @@
             }
           }
         }
+      },
+      "station-link": {
+        "type": "Button",
+        "props": { "label": "Station readings", "emphasis": "secondary" },
+        "requires": "weather.station",
+        "visible": { "$state": "/status", "eq": "ok" },
+        "on": { "press": { "action": "navigate", "params": { "to": { "$state": "/links/station" } } } }
       },
       "notice": {
         "type": "Alert",

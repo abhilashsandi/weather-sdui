@@ -20,7 +20,7 @@ const fakeFetch: typeof fetch = async (input) => {
 
 const ADMIN_TOKEN = 'test-admin-token-0123456789';
 
-async function setup(options: { logger?: pino.Logger; rateLimit?: number; production?: boolean; adminToken?: string; corsOrigins?: string[]; assistant?: Parameters<typeof createApp>[0]['assistant'] } = {}) {
+async function setup(options: { logger?: pino.Logger; rateLimit?: number; production?: boolean; adminToken?: string; corsOrigins?: string[]; sessionSecret?: string; assistant?: Parameters<typeof createApp>[0]['assistant'] } = {}) {
   const source = createWeatherSource({ fetch: fakeFetch });
   const module = { ...weatherModule, context: () => ({ source }) };
   const registry = createMemoryRegistry();
@@ -30,6 +30,7 @@ async function setup(options: { logger?: pino.Logger; rateLimit?: number; produc
     registry,
     adminToken: ADMIN_TOKEN,
     logger: pino({ level: 'silent' }),
+    ...(options.production && { sessionSecret: 'test-session-secret-at-least-32-chars' }),
     ...options,
   });
   const gql = async (query: string, variables: object = {}, headers: Record<string, string> = {}) => {
@@ -294,5 +295,96 @@ describe('BFF host', () => {
     expect((await send('not json')).status).toBe(400);
     expect((await send({ ...vital, id: 'x'.repeat(3_000) })).status).toBe(413);
     expect(lines.filter((line) => line.msg === 'web vital')).toHaveLength(1);
+  });
+});
+
+describe('personas', () => {
+  const ME = '{ me { persona label entitlements personas { id } } }';
+  const HOME = 'query { screen(id: "weather.home", ctx: { platform: "test" }, params: { city: "Dallas" }) { screenId variant rev spec } }';
+  const STATION = 'query { screen(id: "weather.station", ctx: { platform: "test" }, params: { city: "Dallas" }) { screenId spec } }';
+
+  /** Signs in as a persona, and returns the token and the cookie the website would keep. */
+  async function signIn(app: Awaited<ReturnType<typeof setup>>['app'], persona: string) {
+    const response = await app.request('/auth/sign-in', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ persona }) });
+    const body = (await response.json()) as { token?: string; persona?: string; entitlements?: string[]; error?: string };
+    const cookie = response.headers.getSetCookie().find((line) => line.startsWith('auth='));
+    return { status: response.status, body, cookie: cookie?.split(';')[0] };
+  }
+
+  it('treats everyone as a guest until they sign in', async () => {
+    const { gql } = await setup();
+    expect((await gql(ME)).body.data?.me).toMatchObject({ persona: 'everyday', entitlements: [], personas: [{ id: 'everyday' }, { id: 'expert' }] });
+  });
+
+  it('signs a persona into a token: a cookie for the website, the body for the phone app', async () => {
+    const { app, gql } = await setup();
+    const { status, body, cookie } = await signIn(app, 'expert');
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ persona: 'expert', entitlements: ['weather.station'] });
+    expect(cookie).toMatch(/^auth=/);
+    expect((await gql(ME, {}, { cookie: cookie! })).body.data?.me.persona).toBe('expert');
+    expect((await gql(ME, {}, { authorization: `Bearer ${body.token}` })).body.data?.me.persona).toBe('expert');
+  });
+
+  it('refuses an unknown persona, a plain form, and a token that was changed or signed elsewhere', async () => {
+    const { app, gql } = await setup();
+    expect((await signIn(app, 'admin')).status).toBe(400);
+    const form = await app.request('/auth/sign-in', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'persona=expert' });
+    expect(form.status).toBe(415);
+    const { body } = await signIn(app, 'everyday');
+    const [claims, signature] = body.token!.split('.');
+    const forged = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(claims!, 'base64url').toString()), persona: 'expert' })).toString('base64url');
+    expect((await gql(ME, {}, { authorization: `Bearer ${forged}.${signature}` })).body.data?.me.persona).toBe('everyday');
+    const other = await setup({ sessionSecret: 'another-secret-that-is-32-chars-long!' });
+    const elsewhere = (await signIn(other.app, 'expert')).body.token!;
+    expect((await gql(ME, {}, { authorization: `Bearer ${elsewhere}` })).body.data?.me.persona).toBe('everyday');
+  });
+
+  it('serves the expert variant to experts and the default layout to everyone else', async () => {
+    const { app, gql } = await setup();
+    const guest = (await gql(HOME)).body.data?.screen;
+    expect(guest).toMatchObject({ screenId: 'weather.home', variant: null, rev: 'weather.home@v1' });
+    const { cookie } = await signIn(app, 'expert');
+    const expert = (await gql(HOME, {}, { cookie: cookie! })).body.data?.screen;
+    expect(expert).toMatchObject({ screenId: 'weather.home', variant: 'expert', rev: 'weather.home~expert@v1' });
+    expect(expert.spec.elements.page.children.indexOf('hourly')).toBeLessThan(expert.spec.elements.page.children.indexOf('now'));
+  });
+
+  it('leaves out parts a persona may not have, so they never reach the app', async () => {
+    const { app, gql } = await setup();
+    const guest = (await gql(HOME)).body.data?.screen.spec;
+    expect(guest.elements['station-link']).toBeUndefined();
+    expect(guest.elements.controls.children).not.toContain('station-link');
+    expect(JSON.stringify(guest)).not.toContain('requires');
+    const { cookie } = await signIn(app, 'expert');
+    const expert = (await gql(HOME, {}, { cookie: cookie! })).body.data?.screen.spec;
+    expect(expert.elements['station-link']).toMatchObject({ type: 'Button', on: { press: { action: 'navigate' } } });
+    expect(expert.elements['station-link'].requires).toBeUndefined();
+    expect(expert.state.links.station).toBe('/weather/station?by=city&city=Dallas&units=F');
+  });
+
+  it('refuses the station page to a guest, whatever the menu shows, and serves it to an expert', async () => {
+    const { app, gql } = await setup();
+    expect((await gql(STATION)).body.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+    const { body } = await signIn(app, 'expert');
+    const station = (await gql(STATION, {}, { authorization: `Bearer ${body.token}` })).body.data?.screen;
+    expect(station.spec.state).toMatchObject({ status: 'ok', readings: { place: 'Dallas, Texas', humidity: expect.stringMatching(/%$/) } });
+  });
+
+  it('falls back to the default layout when the app is too old for every version of the variant', async () => {
+    const { app, gql, admin } = await setup();
+    const { cookie } = await signIn(app, 'expert');
+    // Expert version 2 drops the chart's fallback, so it needs the renderer that draws HourlyChart.
+    const template = (await admin('{ version(screenId: "weather.home~expert", version: 1) { template } }')).body.data?.version.template;
+    const { fallback: _unused, ...hourly } = template.spec.elements.hourly;
+    void _unused;
+    const t = { ...template, spec: { ...template.spec, elements: { ...template.spec.elements, hourly } } };
+    expect((await admin('mutation($t: JSON!) { saveDraft(screenId: "weather.home~expert", template: $t, baseVersion: 1) { version { version minRenderer } } }', { t })).body.data?.saveDraft.version).toMatchObject({ version: 2 });
+    await admin('mutation { publish(screenId: "weather.home~expert", version: 2) { liveVersion } }');
+    await admin('mutation { retire(screenId: "weather.home~expert", version: 1) { status } }');
+    const ask = (renderer: string) => gql(`query { screen(id: "weather.home", ctx: { platform: "test", rendererVersion: "${renderer}" }, params: { city: "Dallas" }) { variant rev } }`, {}, { cookie: cookie! });
+    // A current app gets the expert layout; an app too old for it gets the default, not "update required".
+    expect((await ask('1.2.0')).body.data?.screen).toMatchObject({ variant: 'expert', rev: 'weather.home~expert@v2' });
+    expect((await ask('1.0.0')).body.data?.screen).toMatchObject({ variant: null, rev: 'weather.home@v1' });
   });
 });

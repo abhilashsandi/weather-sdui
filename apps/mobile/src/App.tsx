@@ -6,7 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fetchScreen, runMutation } from './bff';
+import { fetchMe, fetchScreen, ForbiddenError, runMutation, signIn, type Me } from './bff';
 import { BFF_URL } from './config';
 import { ROUTES, type AppRoute } from './modules';
 
@@ -27,7 +27,13 @@ export function App() {
 
 /** The app's frame: a header with the modules' pages, and the current page's server-driven screen. */
 function Shell() {
-  const [route, setRoute] = useState<AppRoute | undefined>(ROUTES[0]);
+  // Where the app is: a page, and the params it was opened with (such as a link's ?city=Austin).
+  const [place, setPlace] = useState<{ route: AppRoute | undefined; params: Record<string, string> }>({ route: ROUTES[0], params: {} });
+  const route = place.route;
+  const setRoute = (next: AppRoute | undefined, params: Record<string, string> = {}) => setPlace({ route: next, params });
+  // Who is signed in: a guest until the persona switch says otherwise.
+  const [me, setMe] = useState<Me | undefined>();
+  const routes = ROUTES.filter((candidate) => !candidate.requires || me?.entitlements.includes(candidate.requires));
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: Tone | undefined } | undefined>();
@@ -43,7 +49,7 @@ function Shell() {
       const screen = await fetchScreen(target.screen, params);
       if (mine !== turn.current) return;
       setLoad({ state: 'ready', screen });
-      setLog(`Screen query for ${screen.screenId}, version ${screen.version ?? '?'}`);
+      setLog(`Screen query for ${screen.screenId}, version ${screen.version ?? '?'}, ${screen.variant ? `the ${screen.variant} variant` : 'the default layout'}`);
     } catch (error) {
       if (mine !== turn.current) return;
       if (keep) {
@@ -51,13 +57,32 @@ function Shell() {
         setLog(`Screen query for ${target.screen}, no answer`);
         return;
       }
-      setLoad({ state: 'failed', message: error instanceof Error ? error.message : String(error) });
+      const message = error instanceof ForbiddenError ? `${target.title} needs the Expert persona. Choose it above.` : error instanceof Error ? error.message : String(error);
+      setLoad({ state: 'failed', message });
     }
   }, []);
 
   useEffect(() => {
-    if (route) void open(route, {});
-  }, [route, open]);
+    if (place.route) void open(place.route, place.params);
+  }, [place, open]);
+
+  useEffect(() => {
+    fetchMe().then(setMe, () => undefined);
+  }, []);
+
+  /** The demo sign-in, then the page again for the new persona (or the first page, if this one is not open to it). */
+  const choosePersona = async (persona: string) => {
+    try {
+      const next = await signIn(persona);
+      setMe(next);
+      const stays = !route?.requires || next.entitlements.includes(route.requires);
+      const shown = load.state === 'ready' && load.screen.screenId === route?.screen ? load.screen.params : place.params;
+      setPlace(stays ? { route, params: shown } : { route: ROUTES[0], params: {} });
+      setToast({ message: `Signed in as ${next.label}`, tone: 'info' });
+    } catch {
+      setToast({ message: 'Could not sign in. Try again.', tone: 'danger' });
+    }
+  };
 
   useEffect(() => {
     if (!toast) return;
@@ -78,8 +103,10 @@ function Shell() {
 
   const app: AppActions = {
     navigate(to) {
-      const target = ROUTES.find((candidate) => candidate.path === to);
-      if (target) setRoute(target);
+      // A link such as /weather/station?city=Austin: the page, and its params.
+      const [path, query = ''] = to.split('?');
+      const target = routes.find((candidate) => candidate.path === path);
+      if (target) setRoute(target, Object.fromEntries(new URLSearchParams(query)));
       else setToast({ message: `This app has no page for ${to}.`, tone: 'warning' });
     },
     toast: (message, tone) => setToast({ message, tone }),
@@ -107,9 +134,26 @@ function Shell() {
         <Text style={styles.brand} role="heading">
           Weather SDUI
         </Text>
-        {ROUTES.length > 1 ? (
+        {me && me.personas.length > 0 ? (
+          <View style={styles.personas} role="radiogroup" accessibilityLabel="Signed in as">
+            <Text style={styles.personaLabel}>Signed in as</Text>
+            {me.personas.map((option) => (
+              <Pressable
+                key={option.id}
+                role="radio"
+                aria-checked={option.id === me.persona}
+                accessibilityHint={option.description}
+                onPress={() => void choosePersona(option.id)}
+                style={[styles.persona, option.id === me.persona && styles.personaChosen]}
+              >
+                <Text style={[styles.personaText, option.id === me.persona && styles.personaTextChosen]}>{option.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {routes.length > 1 ? (
           <View style={styles.tabs} role="tablist">
-            {ROUTES.map((candidate) => (
+            {routes.map((candidate) => (
               <Pressable key={candidate.path} role="tab" aria-selected={candidate === route} onPress={() => setRoute(candidate)} style={styles.tab}>
                 <Text style={[styles.tabText, candidate === route && styles.tabActive]}>{candidate.title}</Text>
               </Pressable>
@@ -169,6 +213,12 @@ const styles = StyleSheet.create({
   tab: { minHeight: 44, justifyContent: 'center' },
   tabText: { color: '#fff', opacity: 0.8, fontWeight: '600' },
   tabActive: { opacity: 1, textDecorationLine: 'underline' },
+  personas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  personaLabel: { color: '#fff', opacity: 0.85, fontSize: 13, fontWeight: '600' },
+  persona: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' },
+  personaChosen: { backgroundColor: '#fff', borderColor: '#fff' },
+  personaText: { color: '#fff', fontWeight: '600', fontSize: 14 },
+  personaTextChosen: { color: COLORS.accentStrong },
   page: { flexGrow: 1, padding: 20, gap: 16, backgroundColor: COLORS.paper },
   body: { color: COLORS.ink, fontSize: 16, lineHeight: 24 },
   muted: { color: COLORS.muted, fontSize: 13 },

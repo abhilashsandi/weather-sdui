@@ -14,6 +14,8 @@ export const ModuleManifest = z.strictObject({
       screen: z.string().min(1),
       /** Hand-built widgets shown below the screen, by name. */
       widgets: z.array(z.string()).default([]),
+      /** Only people with this permission see the page in menus. The BFF checks it again for the screen. */
+      requires: z.string().regex(/^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/).optional(),
     }),
   ),
   /** Feature flags the module reads. None yet. */
@@ -65,7 +67,11 @@ export interface ClientContext {
 
 export interface BffContext {
   requestId: string;
-  session: { id: string; tenant: string; role: string };
+  /**
+   * Who is asking, from the signed-in token (or a guest). Persona and entitlements decide the
+   * layout variant, the elements sent and the pages allowed; the app never says them itself.
+   */
+  session: { id: string; tenant: string; role: string; persona: string; entitlements: string[] };
   /** What the app said about itself: renderer version, platform, app version, locale. */
   client?: ClientContext;
   log(message: string, data?: Record<string, unknown>): void;

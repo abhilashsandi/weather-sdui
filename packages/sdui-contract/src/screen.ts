@@ -50,6 +50,12 @@ const checkFallbacks = (element: Drawable, ctx: z.RefinementCtx) => {
   }
 };
 
+/** A permission name, such as `weather.station`. The BFF decides who has which. */
+export const Entitlement = z.string().regex(/^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/, 'must be a permission such as weather.station');
+
+/** A layout variant for one group of people, such as `expert`. No variant is the default layout. */
+export const Variant = z.string().regex(/^[a-z][a-z0-9-]{0,30}$/, 'must be a short lowercase name such as expert');
+
 /** One element of a json-render spec. Its name in `elements` is its id. */
 export const ScreenElement = z
   .strictObject({
@@ -61,6 +67,11 @@ export const ScreenElement = z
     visible: VisibleCondition.optional(),
     /** What an app too old for this element draws instead. The BFF swaps it in per app. */
     fallback: FallbackElement.optional(),
+    /**
+     * Only people with this permission get the element. The BFF removes it, and everything under
+     * it, for everyone else before the screen leaves; apps never see `requires`.
+     */
+    requires: Entitlement.optional(),
   })
   .superRefine((element, ctx) => {
     checkProps(element, ctx);
@@ -85,6 +96,8 @@ const meta = {
   maxAgeSec: z.int().nonnegative(),
   /** What the screen was built for, such as { city, units }. */
   params: z.record(z.string(), z.string()),
+  /** The layout variant served, such as `expert`. Absent (or null, from GraphQL) for the default layout. */
+  variant: z.string().nullish(),
 };
 
 /** Which registry version a screen was built from. Absent for previews of unsaved layouts. */
@@ -128,6 +141,11 @@ export const ScreenEnvelope = z.object({
 export const ScreenTemplate = rejectProtoKeys(
   z.strictObject({
     screenId: z.string().min(1),
+    /**
+     * Which group of people this layout is for, such as `expert`. Leave it out for the default
+     * layout. A variant is its own registry entry, with its own versions and rollback.
+     */
+    variant: Variant.optional(),
     /** The layout's version. Bump it when the file changes. */
     rev: z.string().min(1),
     maxAgeSec: z.int().nonnegative(),
@@ -135,6 +153,37 @@ export const ScreenTemplate = rejectProtoKeys(
   }),
 );
 export type ScreenTemplate = z.infer<typeof ScreenTemplate>;
+
+/** The registry's name for a layout: the screen id, then `~variant` for a variant, such as `weather.home~expert`. */
+export const registryKey = (template: { screenId: string; variant?: string | undefined }) =>
+  template.variant ? `${template.screenId}~${template.variant}` : template.screenId;
+
+/**
+ * Removes the elements a person may not have, with everything under them, and takes `requires`
+ * off the rest. Runs in the BFF, so nothing a person is not allowed to see is sent to their app.
+ */
+export function pruneForEntitlements<S extends { root: string; elements: Record<string, { children?: string[] | undefined; requires?: string | undefined }> }>(
+  spec: S,
+  entitlements: readonly string[],
+): S {
+  const removed = new Set<string>();
+  const drop = (id: string) => {
+    if (removed.has(id)) return;
+    removed.add(id);
+    for (const child of spec.elements[id]?.children ?? []) drop(child);
+  };
+  for (const [id, element] of Object.entries(spec.elements)) if (element.requires && !entitlements.includes(element.requires)) drop(id);
+  const elements = Object.fromEntries(
+    Object.entries(spec.elements)
+      .filter(([id]) => !removed.has(id))
+      .map(([id, element]) => {
+        const { requires: _unused, ...rest } = element;
+        void _unused;
+        return [id, rest.children ? { ...rest, children: rest.children.filter((child) => !removed.has(child)) } : rest];
+      }),
+  );
+  return { ...spec, elements };
+}
 
 /** Every `$state` and `$bindState` path a spec reads: in props, visibility and actions. */
 export function statePaths(spec: { elements: Record<string, unknown> }): string[] {

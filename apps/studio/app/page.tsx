@@ -17,7 +17,8 @@ export default async function Home() {
       <h1 className="studio-title">Screens</h1>
       <p className="studio-lead">
         Each screen&apos;s layout is stored in the screen registry. Edit it as JSON, check it against live data, save a version,
-        then publish it. The app shows the published version without a deploy.
+        then publish it. The app shows the published version without a deploy. A variant, such as the expert one, is the layout
+        for one persona: it has its own versions and rollback, and people without a variant of their own get the default layout.
       </p>
       {problem ? (
         <p className="studio-alert" role="alert">
@@ -40,6 +41,7 @@ export default async function Home() {
               <tr key={screen.screenId}>
                 <td>
                   <Link href={`/screens/${encodeURIComponent(screen.screenId)}`}>{screen.screenId}</Link>
+                  {screen.screenId.includes('~') ? <span className="badge badge-variant">{screen.screenId.split('~')[1]} variant</span> : null}
                 </td>
                 <td>v{screen.liveVersion}</td>
                 <td>

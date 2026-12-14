@@ -16,6 +16,11 @@
       "type": "string",
       "minLength": 1
     },
+    "variant": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,30}$",
+      "description": "Which group of people this layout is for. Leave it out for the default layout."
+    },
     "rev": {
       "type": "string",
       "minLength": 1
@@ -64,9 +69,26 @@
                   "type": "object",
                   "properties": {
                     "to": {
-                      "type": "string",
-                      "maxLength": 200,
-                      "pattern": "^\\/(?![/\\\\])[A-Za-z0-9/_?=&.-]*$"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200,
+                          "pattern": "^\\/(?![/\\\\])[A-Za-z0-9/_?=&.-]*$"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "$state": {
+                              "type": "string",
+                              "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                            }
+                          },
+                          "required": [
+                            "$state"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -204,9 +226,26 @@
                     "type": "object",
                     "properties": {
                       "to": {
-                        "type": "string",
-                        "maxLength": 200,
-                        "pattern": "^\\/(?![/\\\\])[A-Za-z0-9/_?=&.-]*$"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 200,
+                            "pattern": "^\\/(?![/\\\\])[A-Za-z0-9/_?=&.-]*$"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "$state": {
+                                "type": "string",
+                                "pattern": "^(\\/[A-Za-z0-9_-]+)+$"
+                              }
+                            },
+                            "required": [
+                              "$state"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
                       }
                     },
                     "required": [
@@ -1480,6 +1519,11 @@
             },
             "fallback": {
               "$ref": "#/$defs/fallback"
+            },
+            "requires": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$",
+              "description": "Only people with this permission get the element; the BFF removes it for everyone else."
             }
           }
         },
@@ -1523,6 +1567,11 @@
             },
             "fallback": {
               "$ref": "#/$defs/fallback"
+            },
+            "requires": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$",
+              "description": "Only people with this permission get the element; the BFF removes it for everyone else."
             }
           }
         },
@@ -1566,6 +1615,11 @@
             },
             "fallback": {
               "$ref": "#/$defs/fallback"
+            },
+            "requires": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$",
+              "description": "Only people with this permission get the element; the BFF removes it for everyone else."
             }
           }
         },
@@ -1609,6 +1663,11 @@
             },
             "fallback": {
               "$ref": "#/$defs/fallback"
+            },
+            "requires": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$",
+              "description": "Only people with this permission get the element; the BFF removes it for everyone else."
             }
           }
         },
@@ -1652,6 +1711,11 @@
             },
             "fallback": {
               "$ref": "#/$defs/fallback"
+            },
+            "requires": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$",
+              "description": "Only people with this permission get the element; the BFF removes it for everyone else."
             }
           }
         },
@@ -1695,6 +1759,11 @@
             },
             "fallback": {
               "$ref": "#/$defs/fallback"
+            },
+            "requires": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$",
+              "description": "Only people with this permission get the element; the BFF removes it for everyone else."
             }
           }
         },
@@ -1738,6 +1807,11 @@
             },
             "fallback": {
               "$ref": "#/$defs/fallback"
+            },
+            "requires": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$",
+              "description": "Only people with this permission get the element; the BFF removes it for everyone else."
             }
           }
         },
@@ -1781,6 +1855,11 @@
             },
             "fallback": {
               "$ref": "#/$defs/fallback"
+            },
+            "requires": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$",
+              "description": "Only people with this permission get the element; the BFF removes it for everyone else."
             }
           }
         },
@@ -1824,6 +1903,11 @@
             },
             "fallback": {
               "$ref": "#/$defs/fallback"
+            },
+            "requires": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$",
+              "description": "Only people with this permission get the element; the BFF removes it for everyone else."
             }
           }
         },
@@ -1867,6 +1951,11 @@
             },
             "fallback": {
               "$ref": "#/$defs/fallback"
+            },
+            "requires": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$",
+              "description": "Only people with this permission get the element; the BFF removes it for everyone else."
             }
           }
         },
@@ -1910,6 +1999,11 @@
             },
             "fallback": {
               "$ref": "#/$defs/fallback"
+            },
+            "requires": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$",
+              "description": "Only people with this permission get the element; the BFF removes it for everyone else."
             }
           }
         },
@@ -1953,6 +2047,11 @@
             },
             "fallback": {
               "$ref": "#/$defs/fallback"
+            },
+            "requires": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$",
+              "description": "Only people with this permission get the element; the BFF removes it for everyone else."
             }
           }
         }

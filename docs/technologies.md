@@ -223,7 +223,8 @@ Hono receives every request. Apollo Server only ever sees GraphQL.
 ```
 Request ─▶ Hono
             ├─ request id middleware      adds X-Request-Id
-            ├─ session middleware         reads or sets the "sid" cookie
+            ├─ session middleware         reads or sets the "sid" cookie, and the signed-in token (cookie or bearer)
+            ├─ POST /auth/sign-in         the demo sign-in: a persona in, a signed token out
             ├─ GET /health                answered by Hono alone
             └─ /graphql
                  ├─ rate-limit middleware  per session, 429 when over

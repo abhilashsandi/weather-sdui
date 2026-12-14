@@ -59,6 +59,12 @@ export const typeDefs = /* GraphQL */ `
   }
 
   "A layout filled with real data, as the app would get it. problems is empty when it is valid."
+  type StudioPersona {
+    id: ID!
+    label: String!
+    description: String!
+  }
+
   type Preview {
     screen: JSON
     problems: [String!]!
@@ -103,8 +109,10 @@ export const typeDefs = /* GraphQL */ `
     version(screenId: ID!, version: Int!): ScreenVersion
     "Changes, newest first."
     audit(screenId: ID!, limit: Int): [AuditEntry!]!
-    "Checks a layout and fills it with real data, without saving it."
-    preview(template: JSON!, params: JSON): Preview!
+    "Checks a layout and fills it with real data, without saving it, as the persona given (default: a guest)."
+    preview(template: JSON!, params: JSON, persona: String): Preview!
+    "The personas the apps' sign-in offers, for previewing a layout as one of them."
+    personas: [StudioPersona!]!
   }
 
   type Mutation {

@@ -38,6 +38,7 @@ h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
 .badge { display: inline-block; margin-left: 0.5rem; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; vertical-align: 0.1em; }
 .badge-live { background: #dcfce7; color: var(--color-success); }
 .badge-draft { background: var(--color-blush); color: var(--color-accent-strong); }
+.badge-variant { background: #e0e7ff; color: #1e3a8a; }
 
 .editor-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; }
 .studio-status { min-height: 1rem; margin-block: 0.75rem; }

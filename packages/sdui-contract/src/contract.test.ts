@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Action, ActionList } from './actions.js';
 import { COMPONENT_TYPES, validateProps } from './catalog.js';
 import { ModuleManifest } from './modules.js';
-import { missingState, Screen, screenProblems, SCHEMA_VERSION, statePaths } from './screen.js';
+import { missingState, pruneForEntitlements, registryKey, Screen, ScreenTemplate, screenProblems, SCHEMA_VERSION, statePaths } from './screen.js';
 
 const screen = (elements: object, root = 'root', state?: object) => ({
   schemaVersion: SCHEMA_VERSION,
@@ -239,5 +239,48 @@ describe('features', () => {
     };
     for (const path of ['/status', '/form/zip', '/weather/days/0/high']) expect(schemaHasPath(schema, path), path).toBe(true);
     for (const path of ['/form/city', '/weather/days/high', '/status/x']) expect(schemaHasPath(schema, path), path).toBe(false);
+  });
+});
+
+describe('personas in the contract', () => {
+  const spec: { root: string; elements: Record<string, { type: string; props: object; children?: string[]; requires?: string }> } = {
+    root: 'page',
+    elements: {
+      page: { type: 'Stack', props: {}, children: ['open', 'expert-only'] },
+      open: { type: 'Text', props: { text: 'For everyone' } },
+      'expert-only': { type: 'Stack', props: {}, requires: 'weather.station', children: ['inside'] },
+      inside: { type: 'Text', props: { text: 'Readings' } },
+    },
+  };
+
+  it('removes parts a person may not have, with everything under them, and drops `requires` from the rest', () => {
+    const guest = pruneForEntitlements(spec, []);
+    expect(Object.keys(guest.elements)).toEqual(['page', 'open']);
+    expect(guest.elements.page?.children).toEqual(['open']);
+    const expert = pruneForEntitlements(spec, ['weather.station']);
+    expect(Object.keys(expert.elements)).toEqual(Object.keys(spec.elements));
+    expect(JSON.stringify(expert)).not.toContain('requires');
+  });
+
+  it('names a variant in the registry as screen~variant, and checks variant and permission names', () => {
+    expect(registryKey({ screenId: 'weather.home' })).toBe('weather.home');
+    expect(registryKey({ screenId: 'weather.home', variant: 'expert' })).toBe('weather.home~expert');
+    const layout = { screenId: 'weather.home', rev: 'r', maxAgeSec: 0, spec: { root: 'a', elements: { a: { type: 'Text', props: { text: 'Hi' } } } } };
+    expect(ScreenTemplate.safeParse({ ...layout, variant: 'expert' }).success).toBe(true);
+    expect(ScreenTemplate.safeParse({ ...layout, variant: 'Expert!' }).success).toBe(false);
+    const marked = (requires: string) => ({ ...layout, spec: { ...layout.spec, elements: { a: { type: 'Text', props: { text: 'Hi' }, requires } } } });
+    expect(ScreenTemplate.safeParse(marked('weather.station')).success).toBe(true);
+    expect(ScreenTemplate.safeParse(marked('everyone')).success).toBe(false);
+  });
+
+  it('accepts a screen from GraphQL with variant null, for the default layout', async () => {
+    const { ScreenEnvelope } = await import('./screen.js');
+    const screen = { schemaVersion: 1, screenId: 'a.b', rev: 'r', maxAgeSec: 0, params: {}, source: 'template', variant: null, spec: { root: 'a', elements: { a: { type: 'Text', props: {} } } } };
+    expect(ScreenEnvelope.safeParse(screen).success).toBe(true);
+  });
+
+  it('lets navigate take its path from state', () => {
+    expect(Action.safeParse({ action: 'navigate', params: { to: { $state: '/links/station' } } }).success).toBe(true);
+    expect(Action.safeParse({ action: 'navigate', params: { to: 'https://example.com' } }).success).toBe(false);
   });
 });

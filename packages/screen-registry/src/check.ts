@@ -1,8 +1,16 @@
 import { createHash } from 'node:crypto';
-import { minRendererFor, ScreenTemplate } from '@weather-sdui/sdui-contract';
+import { minRendererFor, registryKey, ScreenTemplate } from '@weather-sdui/sdui-contract';
 import { RegistryError } from './types.js';
 
-export const SCREEN_ID = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/;
+/** A registry key: a screen id such as `weather.home`, and `~variant` for a layout variant, such as `weather.home~expert`. */
+export const SCREEN_ID = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+(~[a-z][a-z0-9-]{0,30})?$/;
+
+/** The registry key a raw layout asks for, before it is checked: its screenId, and its variant if it has one. */
+export function keyOf(value: unknown): string | undefined {
+  const { screenId, variant } = (value ?? {}) as { screenId?: unknown; variant?: unknown };
+  if (typeof screenId !== 'string') return undefined;
+  return registryKey({ screenId, ...(typeof variant === 'string' && { variant }) });
+}
 
 /** The problems with a stored layout, as "place: message" lines. Empty means it is valid. */
 export function templateProblems(value: unknown): string[] {
@@ -42,9 +50,10 @@ export function checkTemplate(screenId: string, value: unknown, version: number)
   if (!result.success) {
     throw new RegistryError('INVALID', 'The layout does not match the contract.', templateProblems(value));
   }
-  if (result.data.screenId !== screenId) {
-    throw new RegistryError('INVALID', `The layout says screenId "${result.data.screenId}", not "${screenId}".`, [
-      `screenId: expected "${screenId}"`,
+  // A layout cannot move itself to another screen or variant: its key must be the one it is saved under.
+  if (registryKey(result.data) !== screenId) {
+    throw new RegistryError('INVALID', `The layout is for "${registryKey(result.data)}", not "${screenId}".`, [
+      `screenId: expected the layout for "${screenId}"`,
     ]);
   }
   return { ...result.data, rev: revFor(screenId, version) };

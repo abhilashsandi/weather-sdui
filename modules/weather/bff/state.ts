@@ -45,6 +45,32 @@ export const WeatherHomeState = z.strictObject({
   /** What the screen shows now: the feature, its value per feature, and the units. */
   query: perFeature().extend({ by: text, units: Units }),
   notice: z.strictObject({ title: text, message: text }),
+  /** Pages this screen links to, with the same place and units. */
+  links: z.strictObject({ station: text }),
   weather: ReportState.optional(),
 });
 export type WeatherHomeState = z.infer<typeof WeatherHomeState>;
+
+/** The raw readings, in both unit systems: for the station page, which only experts get. */
+export const ReadingsState = z.strictObject({
+  place: text,
+  observed: text,
+  temperature: text,
+  feelsLike: text,
+  humidity: text,
+  wind: text,
+  visibility: text,
+  uv: text,
+  unit: text,
+  hourly: ReportState.shape.hourly,
+});
+export type ReadingsState = z.infer<typeof ReadingsState>;
+
+/** The state of `weather.station`. */
+export const WeatherStationState = z.strictObject({
+  status: z.enum(STATUSES),
+  notice: z.strictObject({ title: text, message: text }),
+  links: z.strictObject({ home: text }),
+  readings: ReadingsState.optional(),
+});
+export type WeatherStationState = z.infer<typeof WeatherStationState>;

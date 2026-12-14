@@ -36,6 +36,8 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
   const [note, setNote] = useState('');
   const [name, setName] = useState('');
   const [city, setCity] = useState('Dallas');
+  // A variant is previewed as the persona of the same name (weather.home~expert as Expert); the rest as a guest.
+  const [persona, setPersona] = useState(() => screenId.split('~')[1] ?? 'everyday');
   const [status, setStatus] = useState<Status>();
   const [busy, setBusy] = useState(false);
   // What the comparison shows: a version or the editor against live, or the editor before and after a proposal.
@@ -57,7 +59,7 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
       return { error: error instanceof Error ? error.message : 'The JSON cannot be read.' };
     }
   }, [text]);
-  const preview = usePreview(parsed, city, editor);
+  const preview = usePreview(parsed, city, editor, persona);
   const dirty = text !== pretty(data.versions.find((v) => v.version === openVersion)?.template ?? {});
   const canSave = !busy && !('error' in parsed) && preview.problems.length === 0 && !preview.checking;
 
@@ -241,7 +243,7 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
           onSave={save}
           onCompare={() => setCompare({ label: 'Editor', text })}
         />
-        <PreviewPane preview={preview} city={city} onCity={setCity} onNotice={(message) => setStatus({ tone: 'info', text: message })} />
+        <PreviewPane preview={preview} city={city} onCity={setCity} persona={persona} onPersona={setPersona} editor={editor} onNotice={(message) => setStatus({ tone: 'info', text: message })} />
       </div>
 
       {compare && (

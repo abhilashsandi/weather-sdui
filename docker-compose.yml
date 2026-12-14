@@ -62,6 +62,8 @@ services:
       AWS_SECRET_ACCESS_KEY: local
       # Shared with the studio. Local only: set your own in .env for anything else.
       ADMIN_TOKEN: ${ADMIN_TOKEN:-local-only-admin-token}
+      # Signs the demo sign-in's tokens (at least 32 characters). Local only: set your own in .env for anything else.
+      SESSION_SECRET: ${SESSION_SECRET:-local-only-session-secret-change-me-0123}
       # AI edits in the studio. The key is read from the secret below; GEMINI_API_KEY in .env
       # also works. Without either, they are off.
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}

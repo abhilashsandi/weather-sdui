@@ -124,6 +124,8 @@ registry, start DynamoDB Local (`docker compose up -d dynamodb`) and run
 | `packages/ui-web/src/components/` | One React component per file, registered with `defineRegistry` in `registry.tsx` |
 | `packages/ui-native/src/components/` | The same components for React Native, one per file, for the mobile app |
 | `apps/mobile/src/App.tsx` | The mobile app: asks the BFF for the screen and draws it with `ui-native` |
+| `modules/weather/screens/weather.home~expert.json` | A layout variant: the weather page for the Expert persona ([docs/personas.md](docs/personas.md)) |
+| `apps/bff/src/auth/` | The demo sign-in: personas, and the signed token that carries one |
 | `packages/ui-web/src/components/HourlyChart.tsx` | The hourly chart: a json-render component that draws points from the screen's state |
 
 [docs/how-it-works.html](docs/how-it-works.html) puts it all on one illustrated page: what calls
@@ -141,6 +143,8 @@ page updates after a button press, and the loading skeletons.
 [docs/decision-trees.md](docs/decision-trees.md) helps choose an approach when adding something.
 [docs/features.md](docs/features.md) explains features (weather by city, weather by zip code), how
 to add one or turn one off, and the plan and open questions for feature flags.
+[docs/personas.md](docs/personas.md) explains personas: the demo sign-in, layout variants, parts and
+pages only some people get, and the folders for them.
 
 ## Folders
 
@@ -166,8 +170,10 @@ docs/                  Architecture, diagrams, and code reviews (docs/reviews/)
 .claude/               Coding-agent skills and settings (see "Working with coding agents")
 ```
 
-The weather data is cached in memory for 10 minutes per city. There is no sign-in: every visitor
-gets an anonymous session cookie, and the studio is protected only by a shared admin token and by
+The weather data is cached in memory for 10 minutes per city. Sign-in is a demo: "Signed in as"
+picks a persona (Everyday or Expert), and the BFF signs it into a token that decides the layout
+variant, the parts and the pages a person gets ([docs/personas.md](docs/personas.md)). There are no
+passwords. The studio is protected only by a shared admin token and by
 listening on this computer only (127.0.0.1 with `npm start`, ports bound to 127.0.0.1 in Docker).
 Open it at http://localhost:3300: its admin calls accept only that origin.
 

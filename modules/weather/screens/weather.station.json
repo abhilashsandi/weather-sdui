@@ -1,0 +1,185 @@
+{
+  "screenId": "weather.station",
+  "rev": "weather-station-1",
+  "maxAgeSec": 0,
+  "spec": {
+    "root": "page",
+    "state": {
+      "status": "loading",
+      "notice": {
+        "title": "",
+        "message": ""
+      },
+      "links": {
+        "home": "/weather"
+      }
+    },
+    "elements": {
+      "page": {
+        "type": "Stack",
+        "props": {
+          "gap": "lg"
+        },
+        "children": [
+          "heading",
+          "notice",
+          "readings",
+          "back"
+        ]
+      },
+      "heading": {
+        "type": "Heading",
+        "props": {
+          "text": "Station readings",
+          "subtitle": "Every reading, in both units. For the Expert persona."
+        }
+      },
+      "notice": {
+        "type": "Alert",
+        "props": {
+          "tone": "warning",
+          "title": {
+            "$state": "/notice/title"
+          },
+          "message": {
+            "$state": "/notice/message"
+          }
+        },
+        "visible": {
+          "$state": "/status",
+          "neq": "ok"
+        }
+      },
+      "readings": {
+        "type": "Stack",
+        "props": {
+          "gap": "md"
+        },
+        "visible": {
+          "$state": "/status",
+          "eq": "ok"
+        },
+        "children": [
+          "place",
+          "grid",
+          "hourly"
+        ]
+      },
+      "place": {
+        "type": "Heading",
+        "props": {
+          "text": {
+            "$state": "/readings/place"
+          },
+          "subtitle": {
+            "$state": "/readings/observed"
+          }
+        }
+      },
+      "grid": {
+        "type": "Grid",
+        "props": {
+          "minWidth": "narrow"
+        },
+        "children": [
+          "temperature",
+          "feels-like",
+          "humidity",
+          "wind",
+          "visibility",
+          "uv"
+        ]
+      },
+      "temperature": {
+        "type": "Stat",
+        "props": {
+          "label": "Temperature",
+          "value": {
+            "$state": "/readings/temperature"
+          }
+        }
+      },
+      "feels-like": {
+        "type": "Stat",
+        "props": {
+          "label": "Feels like",
+          "value": {
+            "$state": "/readings/feelsLike"
+          }
+        }
+      },
+      "humidity": {
+        "type": "Stat",
+        "props": {
+          "label": "Humidity",
+          "value": {
+            "$state": "/readings/humidity"
+          }
+        }
+      },
+      "wind": {
+        "type": "Stat",
+        "props": {
+          "label": "Wind",
+          "value": {
+            "$state": "/readings/wind"
+          }
+        }
+      },
+      "visibility": {
+        "type": "Stat",
+        "props": {
+          "label": "Visibility",
+          "value": {
+            "$state": "/readings/visibility"
+          }
+        }
+      },
+      "uv": {
+        "type": "Stat",
+        "props": {
+          "label": "UV index",
+          "value": {
+            "$state": "/readings/uv"
+          }
+        }
+      },
+      "hourly": {
+        "type": "HourlyChart",
+        "props": {
+          "title": "Every three hours",
+          "unit": {
+            "$state": "/readings/unit"
+          },
+          "hours": {
+            "$state": "/readings/hourly"
+          }
+        },
+        "fallback": {
+          "type": "Text",
+          "props": {
+            "text": "Update the app to see the readings hour by hour.",
+            "tone": "muted"
+          }
+        }
+      },
+      "back": {
+        "type": "Button",
+        "props": {
+          "label": "Back to the forecast",
+          "emphasis": "secondary"
+        },
+        "on": {
+          "press": {
+            "action": "navigate",
+            "params": {
+              "to": {
+                "$state": "/links/home"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

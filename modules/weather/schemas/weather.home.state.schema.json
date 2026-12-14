@@ -113,6 +113,18 @@
       ],
       "additionalProperties": false
     },
+    "links": {
+      "type": "object",
+      "properties": {
+        "station": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "station"
+      ],
+      "additionalProperties": false
+    },
     "weather": {
       "type": "object",
       "properties": {
@@ -239,7 +251,8 @@
     "search",
     "form",
     "query",
-    "notice"
+    "notice",
+    "links"
   ],
   "additionalProperties": false
 }

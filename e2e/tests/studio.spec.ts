@@ -21,7 +21,7 @@ async function forecastFirst(page: Page) {
 
 test('a layout edited in the studio reaches the app only when published, and rolls back', async ({ page }) => {
   await page.goto(STUDIO);
-  await page.getByRole('link', { name: 'weather.home' }).click();
+  await page.getByRole('link', { name: 'weather.home', exact: true }).click();
   const preview = page.locator('.preview-frame');
   await expect(preview.getByRole('heading', { name: 'Dallas, Texas' })).toBeVisible();
 

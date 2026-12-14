@@ -16,7 +16,8 @@ export const AppPath = z.string().max(200).regex(/^\/(?![/\\])[A-Za-z0-9/_?=&.-]
 export const MutationName = z.string().regex(/^[a-z][A-Za-z0-9]{0,60}$/, 'must be a mutation name such as changeCity');
 
 export const ACTION_PARAMS = {
-  navigate: z.strictObject({ to: AppPath }),
+  /** A fixed path, or one from state, such as a link the BFF built with the screen's own params. */
+  navigate: z.strictObject({ to: z.union([AppPath, StateRef]) }),
   toast: z.strictObject({ message: z.string().min(1).max(200), tone: z.enum(TONE).optional() }),
   callMutation: z.strictObject({
     name: MutationName,

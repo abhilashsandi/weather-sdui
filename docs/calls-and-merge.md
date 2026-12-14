@@ -215,6 +215,8 @@ keeps the zip code as the city's id.
 | --- | --- | --- |
 | `content-type: application/json` | The caller | Apollo Server refuses GraphQL posts without it, which blocks cross-site form attacks |
 | `cookie: sid=...` / `set-cookie: sid=...` | Hono | An anonymous session. The rate limit counts per session. `HttpOnly`, and `Secure` in production |
+| `cookie: auth=...` | The website's `/api/auth/sign-in` | The demo sign-in's signed token: the persona ([personas.md](personas.md)). `HttpOnly`; the website passes it on with every screen query |
+| `authorization: Bearer ...` | The phone app | The same token, from `POST /auth/sign-in`, for an app without cookies |
 | `x-request-id` | Hono | One id per request, also in every BFF log line for it |
 
 A session over 120 requests a minute gets `429 Too many requests`.

@@ -5,6 +5,7 @@
 # Settings (environment variables, all optional):
 #   GEMINI_API_KEY_FILE  file holding the Gemini key, relative to the repo (default ../SDUI/gemini_key.txt)
 #   ADMIN_TOKEN          shared by the BFF and the studio (default local-only-admin-token)
+#   SESSION_SECRET       signs the demo sign-in's tokens, 32+ characters (default local only)
 #   --tools              also start the database UI on http://localhost:8001
 set -euo pipefail
 
@@ -13,6 +14,7 @@ export MSYS_NO_PATHCONV=1
 ROOT="$(cd "$(dirname "$0")/.." && (pwd -W 2>/dev/null || pwd))"
 NET=weather-sdui
 ADMIN_TOKEN="${ADMIN_TOKEN:-local-only-admin-token}"
+SESSION_SECRET="${SESSION_SECRET:-local-only-session-secret-change-me-0123}"
 KEY_FILE="${GEMINI_API_KEY_FILE:-../SDUI/gemini_key.txt}"
 case "$KEY_FILE" in /* | [A-Za-z]:*) ;; *) KEY_FILE="$ROOT/$KEY_FILE" ;; esac
 
@@ -43,7 +45,7 @@ docker run -d --name wsdui-bff --network "$NET" -p 127.0.0.1:4200:4200 \
   -e WEATHER_CORE_URL=http://wsdui-core:4300 -e CORS_ORIGINS="${CORS_ORIGINS:-http://localhost:8081}" \
   -e DYNAMODB_TABLE=sdui-screens -e DYNAMODB_ENDPOINT=http://wsdui-dynamodb:8000 \
   -e AWS_REGION=us-east-1 -e AWS_ACCESS_KEY_ID=local -e AWS_SECRET_ACCESS_KEY=local \
-  -e ADMIN_TOKEN="$ADMIN_TOKEN" "${KEY_ARGS[@]}" \
+  -e ADMIN_TOKEN="$ADMIN_TOKEN" -e SESSION_SECRET="$SESSION_SECRET" "${KEY_ARGS[@]}" \
   weather-sdui node apps/bff/dist/server.js
 
 echo "Waiting for the BFF..."

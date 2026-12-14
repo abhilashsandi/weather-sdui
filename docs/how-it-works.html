@@ -78,6 +78,7 @@ button[aria-pressed=true],button.go{background:var(--acc);border-color:var(--acc
 #sC{overflow-x:auto;background:#14162a;color:#eef0ff;border-radius:10px;padding:16px;font:14px/1.5 ui-monospace,Consolas,monospace;margin:0;min-height:120px;white-space:pre}
 #flow{background:var(--panel)}
 .vers,.who{display:grid;gap:16px;margin:14px 0}
+.xv{margin:8px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.xv em{white-space:nowrap}.xv>span:last-child{flex-basis:100%;color:var(--mute)}.xs{font-size:13px;color:var(--mute)}
 .vers{grid-template-columns:repeat(3,minmax(0,1fr))}.who{grid-template-columns:repeat(2,minmax(0,1fr))}
 .v{background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:16px 18px}
 .v h3{margin:0 0 6px;font-size:20px}.v small{color:var(--mute);font-size:14px}.v b{display:block;margin-top:4px}
@@ -143,7 +144,7 @@ button[aria-pressed=true],button.go{background:var(--acc);border-color:var(--acc
 
 <nav class="scroll band" style="padding-block:14px" aria-label="Sections">
 <div class="wrap" style="display:flex;gap:6px 18px;flex-wrap:wrap">
-<a href="#flow">Follow a request</a><a href="#screen">A screen</a><a href="#page">Opening a page</a><a href="#button">Pressing a button</a><a href="#bff">Inside the BFF</a><a href="#versions">Picking a version</a><a href="#studio">Studio and publishing</a><a href="#mobile">Mobile</a><a href="#checks">Checks</a><a href="#folders">Folders</a><a href="#docker">Running it</a><a href="#limits">Limits</a><a href="#docs">Source docs</a>
+<a href="#flow">Follow a request</a><a href="#screen">A screen</a><a href="#page">Opening a page</a><a href="#button">Pressing a button</a><a href="#bff">Inside the BFF</a><a href="#versions">Picking a version</a><a href="#studio">Studio and publishing</a><a href="#personas">Personas</a><a href="#mobile">Mobile</a><a href="#checks">Checks</a><a href="#folders">Folders</a><a href="#docker">Running it</a><a href="#limits">Limits</a><a href="#docs">Source docs</a>
 </div>
 </nav>
 
@@ -285,7 +286,7 @@ variables: { "id": "weather.home",
 <defs><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
 <rect class="box" x="20" y="72" width="100" height="50" rx="6"/><text class="t" x="70" y="102" text-anchor="middle">Request</text>
 <rect class="box" x="150" y="72" width="140" height="50" rx="6"/><text class="t" x="220" y="93" text-anchor="middle">Request id</text><text class="s" x="220" y="111" text-anchor="middle">x-request-id, in logs</text>
-<rect class="box" x="320" y="72" width="150" height="50" rx="6"/><text class="t" x="395" y="93" text-anchor="middle">Session cookie</text><text class="s" x="395" y="111" text-anchor="middle">anonymous sid</text>
+<rect class="box" x="320" y="72" width="150" height="50" rx="6"/><text class="t" x="395" y="93" text-anchor="middle">Session</text><text class="s" x="395" y="111" text-anchor="middle">guest, or a signed persona</text>
 <rect class="box" x="500" y="72" width="150" height="50" rx="6"/><text class="t" x="575" y="93" text-anchor="middle">Rate limit</text><text class="s" x="575" y="111" text-anchor="middle">120 a minute, else 429</text>
 <rect class="box" x="720" y="10" width="260" height="36" rx="6"/><text class="l" x="736" y="33">/health  answers ok</text>
 <rect class="box" x="720" y="56" width="260" height="36" rx="6"/><text class="l" x="736" y="79">/vitals  logs web vitals</text>
@@ -307,7 +308,8 @@ variables: { "id": "weather.home",
 <dt>server.ts</dt><dd>Opens the registry, loads starting layouts, starts on 4200</dd>
 <dt>app.ts</dt><dd>Middleware, /health, /vitals, /graphql, /admin/graphql</dd>
 <dt>modules.ts</dt><dd>The only place a module is named</dd>
-<dt>http/</dt><dd>session, rate-limit, admin-auth, vitals, graphql hand-off</dd>
+<dt>http/</dt><dd>session and sign-in, rate-limit, admin-auth, vitals, graphql hand-off</dd>
+<dt>auth/</dt><dd>Personas and the signed token for the demo sign-in</dd>
 </dl>
 <dl class="tree">
 <dt>graphql/schema.ts</dt><dd>Screen, ActionReply, screen(id); joined with each module's part into one Federation 2 subgraph</dd>
@@ -317,7 +319,7 @@ variables: { "id": "weather.home",
 </dl>
 <dl class="tree">
 <dt>screens/builder.ts</dt><dd>Finds the owning module, merges its data, checks the result; the studio preview uses it too</dd>
-<dt>screens/store.ts</dt><dd>Picks the version for the app's renderer, 30-second cache</dd>
+<dt>screens/store.ts</dt><dd>Picks the persona's variant, then the version for the app's renderer, 30-second cache</dd>
 <dt>admin/</dt><dd>Admin schema, resolvers, its own Apollo Server</dd>
 <dt>assistant/</dt><dd>Gemini prompt, JSON Patch limited to /spec, check and retry once</dd>
 </dl>
@@ -400,6 +402,75 @@ variables: { "id": "weather.home",
 </div>
 </section>
 
+<section class="band" id="personas">
+<div class="wrap">
+<h2>Personas: the same app, a different screen for each person</h2>
+<p class="col">"Signed in as" picks a persona: <b>Everyday</b> (everyone, by default) or <b>Expert</b>. It's a demo sign-in standing in for an identity provider: the BFF signs the choice into a token, and from then on decides on the server which layout, which parts and which pages the person gets. The app never says who the person is.</p>
+<figure>
+<div class="fig">
+<svg viewBox="0 0 1000 300" role="img" aria-label="An Expert's app sends its signed token with the screen query. The BFF tries the expert variant of weather.home first, falling back to the default layout if the app can't draw it, merges the same data, removes parts marked requires that the persona lacks, swaps in fallbacks, and answers with variant expert. An Everyday person gets the default layout with the Station readings button removed.">
+<defs><marker id="m9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="m9a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="ac"/></marker></defs>
+<rect class="hot" x="20" y="40" width="170" height="64" rx="6"/><text class="t" x="105" y="66" text-anchor="middle">Expert's app</text><text class="s" x="105" y="86" text-anchor="middle">token: persona expert</text>
+<rect class="box" x="20" y="190" width="170" height="64" rx="6"/><text class="t" x="105" y="216" text-anchor="middle">Everyday's app</text><text class="s" x="105" y="236" text-anchor="middle">no token: a guest</text>
+<rect class="box" x="250" y="40" width="200" height="64" rx="6"/><text class="t" x="350" y="66" text-anchor="middle">1. Layout</text><text class="s" x="350" y="86" text-anchor="middle">weather.home~expert first</text>
+<rect class="box" x="250" y="190" width="200" height="64" rx="6"/><text class="t" x="350" y="216" text-anchor="middle">1. Layout</text><text class="s" x="350" y="236" text-anchor="middle">weather.home (default)</text>
+<rect class="box" x="510" y="115" width="170" height="64" rx="6"/><text class="t" x="595" y="141" text-anchor="middle">2. Same data</text><text class="s" x="595" y="161" text-anchor="middle">one loader, any variant</text>
+<rect class="hot" x="740" y="115" width="240" height="64" rx="6"/><text class="t" x="860" y="141" text-anchor="middle">3. Remove "requires" parts</text><text class="s" x="860" y="161" text-anchor="middle">never sent, then fallbacks</text>
+<line class="la" x1="190" y1="72" x2="247" y2="72" marker-end="url(#m9a)"/>
+<line class="ln" x1="190" y1="222" x2="247" y2="222" marker-end="url(#m9)"/>
+<path class="la" d="M450 72H480V135H507" marker-end="url(#m9a)"/>
+<path class="ln" d="M450 222H480V160H507" marker-end="url(#m9)"/>
+<line class="ln" x1="680" y1="147" x2="737" y2="147" marker-end="url(#m9)"/>
+<path class="ln" d="M350 104V160" stroke-dasharray="4 4"/><text class="l" x="360" y="140">too old for every expert version: the default</text>
+<text class="l" x="760" y="210">Expert: the Station readings button stays</text>
+<text class="l" x="760" y="230">Everyday: it is taken out, with its children</text>
+<text class="l" x="760" y="250">The answer says variant: expert, or null</text>
+</svg>
+</div>
+<figcaption>The token is signed with <code>SESSION_SECRET</code>, so editing it makes the person a guest. A variant is its own registry entry (<code>weather.home~expert</code>) with its own versions, publishing and rollback.</figcaption>
+</figure>
+<div class="grid">
+<div>
+<h3>A different job: a different screen</h3>
+<p><code>weather.station</code>, the Station readings page, is only for Expert. Its route in <code>module.json</code> says <code>"requires": "weather.station"</code>, so menus leave it out, and its data loader refuses anyone else (<code>FORBIDDEN</code>), whatever address they type.</p>
+</div>
+<div>
+<h3>The same job, more detail: a variant</h3>
+<p><code>screens/weather.home~expert.json</code> has the same <code>screenId</code> and <code>"variant": "expert"</code>. The chart comes first and every reading shows. It shares the default layout's data, so only the layout differs.</p>
+</div>
+<div>
+<h3>A part not everyone may have: removed</h3>
+<p>The Station readings button says <code>"requires": "weather.station"</code>. The BFF removes it for everyone without that permission before the screen leaves, so it never reaches their app. <code>visible</code> is for interface state, never for access.</p>
+</div>
+</div>
+<div class="grid" style="margin-top:20px">
+<dl class="tree">
+<dt>apps/bff/src/auth/personas.ts</dt><dd>Everyday and Expert: the variants to try and the permissions of each</dd>
+<dt>apps/bff/src/auth/token.ts</dt><dd>Issues and reads the signed token</dd>
+<dt>apps/bff/src/http/session.ts</dt><dd>Reads the token (cookie or bearer); POST /auth/sign-in and /auth/sign-out</dd>
+</dl>
+<dl class="tree">
+<dt>screens/store.ts: pickFor</dt><dd>The persona's variant first, then the default layout</dd>
+<dt>screens/builder.ts</dt><dd>Removes "requires" parts; says which variant was served</dd>
+<dt>graphql: me</dt><dd>Who is signed in, for menus only; screens are checked again</dd>
+</dl>
+<dl class="tree">
+<dt>Website</dt><dd>"Signed in as" in the header; the <code>auth</code> cookie is httpOnly and passed on with every screen query</dd>
+<dt>Phone app</dt><dd>Persona buttons; the token is kept in memory and sent as <code>Authorization: Bearer</code></dd>
+<dt>Studio</dt><dd>Variants listed as their own rows; the preview's <b>As</b> shows a layout as a persona</dd>
+</dl>
+</div>
+<h3>Try it: personas and publishing</h3>
+<p class="col">Two layouts of one page: <code>weather.home</code> for everyone, and <code>weather.home~expert</code>, each with its own versions. Sign in as someone, publish the Expert layout’s version 2, and see what each person’s app gets.</p>
+<div class="btns" role="group" aria-label="Signed in as"><button id="asE">Signed in as Everyday</button><button id="asX">Signed in as Expert</button></div>
+<div class="btns"><button id="xpub">Publish Expert version 2</button><button id="xroll">Roll back Expert</button><label class="chk"><input type="checkbox" id="xold"> An older app (renderer 1.0)</label></div>
+<div class="who" id="xreg"></div>
+<div class="v" id="xgot" style="margin-top:4px"></div>
+<p id="xnote" role="status"></p>
+<p class="col mute">A simplified example: in the real repo both layouts give the chart a text fallback, so every supported app gets its persona’s layout.</p>
+<p class="col" style="margin-top:16px">Try it: choose Expert at the top of the weather page, press Station readings, then choose Everyday again. Details: <a href="personas.md">docs/personas.md</a>.</p>
+</div>
+</section>
 <section class="band" id="mobile">
 <div class="wrap">
 <h2>The mobile app draws the same screens</h2>
@@ -471,7 +542,9 @@ variables: { "id": "weather.home",
 <h3>modules/weather/</h3>
 <dl class="tree">
 <dt>module.json</dt><dd>Id, routes, screen per route, widgets, features: the apps build menus and routes from it</dd>
-<dt>screens/weather.home.json</dt><dd>The starting layout</dd>
+<dt>screens/weather.home.json</dt><dd>The starting layout, for everyone</dd>
+<dt>screens/weather.home~expert.json</dt><dd>The Expert persona's variant of it</dd>
+<dt>screens/weather.station.json</dt><dd>Station readings, Expert only</dd>
 <dt>features/by-city, by-zip</dt><dd>One folder per feature: <code>feature.json</code> and its input rule</dd>
 <dt>bff/</dt><dd>GraphQL types and resolvers, screen data (text ready to show), the weather source with its 10-minute cache</dd>
 <dt>web/, mobile/</dt><dd>The mutation documents the screen's buttons may run</dd>
@@ -515,7 +588,7 @@ variables: { "id": "weather.home",
 <h2>What the proof of concept leaves out</h2>
 <div class="grid">
 <ul>
-<li>No sign-in: anonymous sessions, and one shared admin token for the studio.</li>
+<li>A demo sign-in: pick a persona, no passwords, one tenant; one shared admin token for the studio.</li>
 <li>One environment: each screen has one live version; no promotion from test to prod.</li>
 <li>Weather cache and rate limit in memory; several BFF copies would need Redis.</li>
 </ul>
@@ -551,7 +624,7 @@ variables: { "id": "weather.home",
 </tbody>
 </table>
 </div>
-<footer>Based on weather-sdui <code>main</code> at commit 18e3b88, 12 December 2026.</footer>
+<footer>Based on weather-sdui <code>main</code>, 14 December 2026, with personas.</footer>
 </div>
 </section>
 
@@ -583,7 +656,21 @@ const Fl={'Open a page':[
 [1,2,'The app asks for a screen','As usual.','screen weather.home'],
 [2,4,'The backend does not answer','The BFF waits up to 8 seconds, then stops. After 150 ms the app shows skeletons: plain shapes where the data will go.','(waiting…)'],
 [2,1,'The screen comes back with a notice','The layout has a warning that shows when the data’s status is not ok. No GraphQL error, no crash.','"status": "unavailable"'],
-[1,0,'The notice replaces the skeletons','The old numbers stayed hidden during the wait, so nobody mistook them for new ones. The buttons stay, so the person can try again.','Weather is unavailable right now']]};
+[1,0,'The notice replaces the skeletons','The old numbers stayed hidden during the wait, so nobody mistook them for new ones. The buttons stay, so the person can try again.','Weather is unavailable right now']],
+'Sign in as Expert':[
+[0,1,'Someone chooses Expert','“Signed in as” on the website, or the persona buttons in the phone app. This stands in for the identity provider’s sign-in.','POST /auth/sign-in\n{ "persona": "expert" }'],
+[1,2,'The BFF signs a token','It checks the persona exists and signs who it is with SESSION_SECRET. Change one letter and the signature no longer matches.','{ "persona": "expert",\n  "entitlements": ["weather.station"],\n  "token": "eyJzaWQi…" }','The website keeps it in an httpOnly cookie; the phone app sends it as Authorization: Bearer.'],
+[1,2,'The app asks for the same screen','The page still asks for weather.home. The app never says it is an expert: the token does.','screen(id: "weather.home", …)\nCookie: auth=eyJzaWQi…'],
+[2,3,'The BFF picks the Expert layout','It tries the persona’s variant first, weather.home~expert. If the app can draw no version of it, the default layout is used instead.','weather.home~expert → version 1\n(else weather.home)'],
+[2,4,'Same data as everyone','Both layouts use the same data loader. Only the layout differs.','GET /v1/weather?city=Dallas'],
+[2,1,'Parts are removed, then sent','Parts marked "requires" stay only for people with that permission. An Expert keeps the Station readings button; for Everyday it is taken out and never sent.','{ "screenId": "weather.home",\n  "variant": "expert", … }'],
+[1,0,'The Expert page appears','The chart first, every reading, the Station readings button, and the page in the menu.','All readings now · Station readings']],
+'Publish for one persona':[
+[0,5,'Someone opens the Expert layout','In the studio, weather.home~expert is its own row, marked “expert variant”. The preview’s “As” shows it as Expert or Everyday.','weather.home~expert, preview as Expert'],
+[5,2,'The studio saves a draft','Checked against the contract like any layout. The default layout is not touched.','saveDraft(weather.home~expert) → version 2'],
+[2,3,'A person publishes it','Only the Expert layout’s live pointer moves. Everyday keeps getting weather.home as it was.','weather.home~expert: live 1 → 2\nweather.home: live 1 (unchanged)'],
+[3,2,'The next Expert visit gets it','No deploy, no store review. An Expert app too old for version 2 gets version 1, or the default layout if it can draw no Expert version.','Expert → weather.home~expert v2\nEveryday → weather.home v1'],
+[2,5,'Roll back the Expert layout only','Publishing the older Expert version moves only its pointer back.','publish weather.home~expert 1']]};
 let fl='Open a page',st=0,timer=0;
 N.forEach(([a,b])=>{const d=el('div','node',a);d.append(el('small','',b));$('nodes').append(d)});
 const pk=el('div');pk.id='packet';$('nodes').append(pk);
@@ -623,6 +710,33 @@ $('pub').onclick=()=>{live=3;pubd.add(3);vers()};
 $('roll').onclick=()=>{live--;vers(`Rolled back: the live pointer moved to version ${live}. Nothing was deleted, and the next visit gets it.`)};
 $('fb').onchange=()=>vers();
 vers(0);
+}
+{
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const D=[[1,'For everyone: forecast first','1.0']],X=[[1,'Chart first, every reading','1.0'],[2,'Adds a rain chart with no fallback','1.2']];
+let who='everyday',xlive=1;const xpub=new Set([1]);
+const r=()=>$('xold').checked?'1.0':'1.2';
+function pick(){
+ if(who==='expert'){const v=X.filter(v=>v[0]<=xlive&&xpub.has(v[0])&&v[2]<=r()).pop();if(v)return{key:'weather.home~expert',v};}
+ return{key:'weather.home',v:D[0],fell:who==='expert'};
+}
+function show(m){
+ $('asE').setAttribute('aria-pressed',String(who==='everyday'));$('asX').setAttribute('aria-pressed',String(who==='expert'));
+ const col=(name,list,live)=>{const d=el('div','v');d.append(el('h3','',name));list.forEach(([n,t,need])=>{const p=el('p','xv'),h=el('b','',`Version ${n}`);p.append(h);if(n===live)p.append(el('em','','live'));else if(!name.includes('~')||xpub.has(n))p.append(el('span','xs','published, not live'));else p.append(el('span','xs','draft, not served'));p.append(el('span','',`${t}. Needs renderer ${need}.`));d.append(p)});return d};
+ $('xreg').replaceChildren(col('weather.home',D,1),col('weather.home~expert',X,xlive));
+ const g=pick(),exp=who==='expert',parts=[exp&&g.key.includes('~')?'The chart first, then “All readings now”':'“Right now”, then the forecast, then the chart',exp?'Station readings button: sent':'Station readings button: removed by the BFF, never sent',exp?'Menu: Weather, Station readings':'Menu: Weather'];
+ const box=$('xgot');box.replaceChildren(el('h3','',`${exp?'Expert':'Everyday'}’s app, renderer ${r()}`),el('b','',`Gets ${g.key} version ${g.v[0]}`));
+ const ul=el('ul');parts.forEach(p=>ul.append(el('li','',p)));box.append(ul);
+ $('xnote').textContent=m||(g.fell?'The Expert layout has no version this app can draw, so the BFF serves the default layout instead of “update required”. The Station readings button still comes, because it is in both layouts and Expert has the permission.':exp?`The token says Expert, so the BFF tries weather.home~expert first and serves its live version${xlive===2&&g.v[0]===1?', or the newest older one this app can draw':''}.`:'No token, or Everyday: the default layout, with the Expert-only button taken out. Publishing the Expert layout never changes this.');
+ $('xpub').disabled=xlive===2;$('xroll').disabled=xlive===1;
+ if(m!==0&&box.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)box.animate([{transform:'scale(1.02)'},{transform:'none'}],{duration:400});
+}
+$('asE').onclick=()=>{who='everyday';show()};
+$('asX').onclick=()=>{who='expert';show()};
+$('xpub').onclick=()=>{xlive=2;xpub.add(2);show(who==='expert'?undefined:'Published: the Expert layout’s live pointer moved to version 2. Everyday still gets weather.home version 1. Sign in as Expert to see it.')};
+$('xroll').onclick=()=>{xlive=1;show('Rolled back the Expert layout only: its pointer is back at version 1. Nothing was deleted, and the default layout never moved.')};
+$('xold').onchange=()=>show();
+show(0);
 }
 </script>
 </body>

@@ -2,6 +2,7 @@ import { RegistryError, templateProblems, type ScreenRegistry } from '@weather-s
 import { RENDERER_VERSION, ScreenTemplate, SUPPORTED_RENDERERS, type BffContext } from '@weather-sdui/sdui-contract';
 import { GraphQLError } from 'graphql';
 import { proposeChange, ModelError, type JsonModel } from '../assistant/index.js';
+import { GUEST, PERSONAS, personaById } from '../auth/personas.js';
 import { JSONScalar } from '../graphql/schema.js';
 import { ScreenParams, type createScreenBuilder } from '../screens/builder.js';
 import type { ScreenStore } from '../screens/store.js';
@@ -68,14 +69,25 @@ export function adminResolvers({ registry, store, fill, assistant }: Omit<Deps, 
         return found && { ...found, live: found.version === (await withLive(args.screenId)) };
       },
       audit: (_: unknown, args: { screenId: string; limit?: number }) => registry.audit(args.screenId, Math.min(Math.max(args.limit ?? 50, 1), 200)),
-      async preview(_: unknown, args: { template: unknown; params?: unknown }, ctx: AdminContext) {
+      async preview(_: unknown, args: { template: unknown; params?: unknown; persona?: string | null }, ctx: AdminContext) {
         const problems = templateProblems(args.template);
         if (problems.length > 0) return { screen: null, problems };
         const params = ScreenParams.safeParse(args.params ?? {});
         if (!params.success) return { screen: null, problems: ['params: must be an object of short strings'] };
-        const filled = await fill(ScreenTemplate.parse(args.template), params.data, ctx.bff);
-        return { screen: filled.screen ?? null, problems: filled.problems };
+        // The preview shows what that persona would get: elements they may not have are removed.
+        const persona = personaById(args.persona ?? undefined) ?? GUEST;
+        const as: BffContext = { ...ctx.bff, session: { ...ctx.bff.session, persona: persona.id, entitlements: persona.entitlements } };
+        try {
+          const filled = await fill(ScreenTemplate.parse(args.template), params.data, as);
+          return { screen: filled.screen ?? null, problems: filled.problems };
+        } catch (error) {
+          if (error instanceof GraphQLError && error.extensions?.code === 'FORBIDDEN') {
+            return { screen: null, problems: [`${error.message} Preview it as another persona.`] };
+          }
+          throw error;
+        }
       },
+      personas: () => PERSONAS.map(({ id, label, description }) => ({ id, label, description })),
     },
     Mutation: {
       async saveDraft(_: unknown, args: { screenId: string; template: unknown; baseVersion: number; note?: string }, ctx: AdminContext) {

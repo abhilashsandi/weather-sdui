@@ -82,7 +82,7 @@ export function ModulePage({ moduleId, widgets, initial }: Props) {
         const Widget = module?.widgets[name];
         return Widget ? <Widget key={name} params={screen.params} /> : null;
       })}
-      <p className="call-log">{log ? `Last call from the browser: ${log}` : `Rendered on the server from the screen query, rev ${screen.rev}${screen.minRenderer ? `, needs renderer ${screen.minRenderer}` : ''}`}</p>
+      <p className="call-log">{log ? `Last call from the browser: ${log}` : `Rendered on the server from the screen query, rev ${screen.rev}${screen.variant ? `, the ${screen.variant} variant` : ', the default layout'}${screen.minRenderer ? `, needs renderer ${screen.minRenderer}` : ''}`}</p>
       <div className="toast-region" role="status">
         {toast && (
           <div className={`toast toast-${toast.tone ?? 'default'}`}>

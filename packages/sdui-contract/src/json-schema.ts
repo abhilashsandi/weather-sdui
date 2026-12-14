@@ -65,6 +65,7 @@ export function screenJsonSchema(): Json {
         on: { type: 'object', additionalProperties: false, properties: { press: { $ref: '#/$defs/actions' }, submit: { $ref: '#/$defs/actions' } } },
         visible: { $ref: '#/$defs/visible' },
         fallback: { $ref: '#/$defs/fallback' },
+        requires: { type: 'string', pattern: '^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$', description: 'Only people with this permission get the element; the BFF removes it for everyone else.' },
       },
     })),
   };
@@ -80,6 +81,7 @@ export function screenJsonSchema(): Json {
     required: ['screenId', 'rev', 'maxAgeSec', 'spec'],
     properties: {
       screenId: { type: 'string', minLength: 1 },
+      variant: { type: 'string', pattern: '^[a-z][a-z0-9-]{0,30}$', description: 'Which group of people this layout is for. Leave it out for the default layout.' },
       rev: { type: 'string', minLength: 1 },
       maxAgeSec: { type: 'integer', minimum: 0 },
       spec: {
