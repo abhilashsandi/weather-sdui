@@ -126,6 +126,9 @@ registry, start DynamoDB Local (`docker compose up -d dynamodb`) and run
 | `apps/mobile/src/App.tsx` | The mobile app: asks the BFF for the screen and draws it with `ui-native` |
 | `packages/ui-web/src/components/HourlyChart.tsx` | The hourly chart: a json-render component that draws points from the screen's state |
 
+[docs/how-it-works.html](docs/how-it-works.html) puts it all on one illustrated page: what calls
+what, how a screen is built, publishing, and every folder, with step-by-step walkthroughs to click
+through. Download it and open it in a browser (GitHub shows HTML files as source).
 [docs/architecture.md](docs/architecture.md) explains how it fits together, with diagrams, and
 what every folder and file does ([Folder structure](docs/architecture.md#folder-structure)).
 [docs/technologies.md](docs/technologies.md) explains each technology and how they work together,

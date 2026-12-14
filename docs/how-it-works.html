@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How weather-sdui works</title>
+<meta name="claude:search" content="A single illustrated guide to the weather-sdui server-driven UI proof of concept: what runs, what calls what, how a stored layout is merged with live data, how the studio publishes, and what every folder does. A long reading page with hand-drawn system, sequence and flow diagrams, like an engineering handbook or architecture walkthrough.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#e8e9f2);--mute:light-dark(#5b6270,#a3a8ba);--line:light-dark(#d5d9e2,#2c3045);--panel:light-dark(#f3f5f9,#161a2b);--acc:light-dark(#1d2bd8,#8d98ff);--accbg:light-dark(#e8eaff,#1c2150)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.col{max-width:760px}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3.4vw,36px);margin-top:.2em}
+h3{font-size:21px;margin-top:1.4em}
+p{margin:0 0 1em}
+a{color:var(--acc)}
+code{font:14px/1.4 ui-monospace,Consolas,monospace;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.lede{font-size:clamp(18px,2vw,21px);color:var(--ink);max-width:760px}
+.mute{color:var(--mute)}
+.hero{background:var(--panel);border-bottom:1px solid var(--line)}
+nav.scroll{display:flex;gap:6px 18px;flex-wrap:wrap;padding-block:14px;border-bottom:1px solid var(--line);font-size:15px}
+nav.scroll a{text-decoration:none;font-weight:500}
+nav.scroll a:hover,nav.scroll a:focus-visible{text-decoration:underline}
+section{border-bottom:1px solid var(--line)}
+figure{margin:24px 0 8px}
+figcaption{color:var(--mute);font-size:15px;margin-top:10px;max-width:760px}
+.fig{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.fig svg{display:block;width:100%;height:auto;min-width:720px;color:var(--ink)}
+svg text{font-family:Inter,system-ui,sans-serif;font-size:13px;fill:currentColor}
+svg .t{font-weight:600;font-size:14px}
+svg .s{font-size:12px;fill:var(--mute)}
+svg .l{font-size:12px}
+svg .box{fill:var(--bg);stroke:currentColor;stroke-width:1.2}
+svg .grp{fill:var(--panel);stroke:var(--line);stroke-width:1.2}
+svg .hot{fill:var(--accbg);stroke:var(--acc);stroke-width:1.6}
+svg .ln{fill:none;stroke:currentColor;stroke-width:1.3}
+svg .la{fill:none;stroke:var(--acc);stroke-width:2}
+svg .dash{stroke-dasharray:5 4}
+svg .life{stroke:var(--line);stroke-dasharray:4 4}
+svg .ac{fill:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 28px}
+.steps{list-style:none;padding:0;margin:20px 0;display:grid;gap:10px;max-width:860px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--accbg);color:var(--acc);font-weight:700;font-size:15px}
+.tw{overflow-x:auto;margin:16px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}
+th{font-weight:600}
+.tree{background:var(--panel);border-radius:8px;padding:14px 16px;margin:0}
+.tree dt{font:600 14px/1.4 ui-monospace,Consolas,monospace;margin-top:8px}
+.tree dt:first-child{margin-top:0}
+.tree dd{margin:0 0 0 0;color:var(--mute);font-size:15px}
+.key{border-left:3px solid var(--acc);padding:4px 0 4px 16px;margin:20px 0;max-width:760px;font-size:17px}
+.big{font-family:Spectral,Georgia,serif;font-size:clamp(20px,2.4vw,26px);line-height:1.3;max-width:900px}
+footer{color:var(--mute);font-size:14px}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true],button.go{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0d0e18)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.nodes{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:22px;margin:16px 0 18px}
+.node{background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:16px 8px;text-align:center;font-weight:700;font-size:16px;transition:opacity .2s,border-color .2s}
+.node small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.node.off{border-style:dashed;background:transparent;font-weight:400;opacity:.6}
+.node.on{border-color:var(--acc);box-shadow:0 0 0 5px color-mix(in srgb,var(--acc) 20%,transparent)}
+#packet{position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--acc);opacity:0;pointer-events:none;margin:-12px 0 0 -12px}
+.step{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start;margin-top:8px}
+.step h3{margin-top:0}
+#sC{overflow-x:auto;background:#14162a;color:#eef0ff;border-radius:10px;padding:16px;font:14px/1.5 ui-monospace,Consolas,monospace;margin:0;min-height:120px;white-space:pre}
+#flow{background:var(--panel)}
+.vers,.who{display:grid;gap:16px;margin:14px 0}
+.vers{grid-template-columns:repeat(3,minmax(0,1fr))}.who{grid-template-columns:repeat(2,minmax(0,1fr))}
+.v{background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:16px 18px}
+.v h3{margin:0 0 6px;font-size:20px}.v small{color:var(--mute);font-size:14px}.v b{display:block;margin-top:4px}
+.v.live{border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 18%,transparent)}
+.v em{font:600 13px Inter,sans-serif;font-style:normal;background:var(--acc);color:light-dark(#fff,#0d0e18);border-radius:999px;padding:2px 10px;margin-left:8px;vertical-align:middle}
+.chk{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:500;cursor:pointer}.chk input{width:20px;height:20px;accent-color:var(--acc)}
+#vnote{max-width:860px;font-size:16px}
+@media(max-width:760px){.vers,.who{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.nodes{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.step{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.node{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+<div class="wrap">
+<h1>How weather-sdui works</h1>
+<p class="lede">The app ships the components, the registry holds the layout, the weather backend holds the data, the BFF joins them, and the app draws the result. Every page and button press goes through one GraphQL BFF, and the layout can change in the studio without a code change or a deploy.</p>
+<figure>
+<div class="fig">
+<svg viewBox="0 0 1080 500" role="img" aria-label="System map: the browser talks to the Next.js website, which calls the BFF; the phone calls the BFF directly; the studio calls the BFF's admin API. The BFF reads layouts from the DynamoDB screen registry, gets weather from the weather backend, which calls wttr.in, and asks Gemini for layout edits.">
+<defs>
+<marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="m1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ac"/></marker>
+</defs>
+<rect class="grp" x="500" y="20" width="260" height="350" rx="10"/>
+<text class="t" x="516" y="44">BFF  ·  port 4200</text>
+<rect class="box" x="20" y="60" width="150" height="56" rx="6"/><text class="t" x="95" y="84" text-anchor="middle">Browser</text><text class="s" x="95" y="102" text-anchor="middle">a visitor</text>
+<rect class="box" x="20" y="232" width="150" height="56" rx="6"/><text class="t" x="95" y="256" text-anchor="middle">Phone</text><text class="s" x="95" y="274" text-anchor="middle">Expo app</text>
+<rect class="box" x="20" y="430" width="150" height="56" rx="6"/><text class="t" x="95" y="454" text-anchor="middle">Editor's browser</text><text class="s" x="95" y="472" text-anchor="middle">localhost only</text>
+<rect class="hot" x="260" y="60" width="170" height="56" rx="6"/><text class="t" x="345" y="84" text-anchor="middle">Website</text><text class="s" x="345" y="102" text-anchor="middle">Next.js · port 3200</text>
+<rect class="box" x="260" y="430" width="170" height="56" rx="6"/><text class="t" x="345" y="454" text-anchor="middle">Studio</text><text class="s" x="345" y="472" text-anchor="middle">Next.js · port 3300</text>
+<rect class="hot" x="520" y="66" width="220" height="50" rx="6"/><text class="t" x="630" y="87" text-anchor="middle">Hono</text><text class="s" x="630" y="104" text-anchor="middle">request id, session, rate limit</text>
+<rect class="hot" x="520" y="140" width="220" height="50" rx="6"/><text class="t" x="630" y="161" text-anchor="middle">Apollo Server /graphql</text><text class="s" x="630" y="178" text-anchor="middle">screen query, mutations</text>
+<rect class="hot" x="520" y="214" width="220" height="50" rx="6"/><text class="t" x="630" y="235" text-anchor="middle">Weather module</text><text class="s" x="630" y="252" text-anchor="middle">resolvers, screen data, cache</text>
+<rect class="box" x="520" y="300" width="220" height="50" rx="6"/><text class="t" x="630" y="321" text-anchor="middle">Admin API</text><text class="s" x="630" y="338" text-anchor="middle">/admin/graphql, token check</text>
+<rect class="box" x="520" y="430" width="220" height="50" rx="6"/><text class="t" x="630" y="451" text-anchor="middle">Gemini</text><text class="s" x="630" y="468" text-anchor="middle">proposes layout edits</text>
+<rect class="hot" x="830" y="60" width="220" height="50" rx="6"/><text class="t" x="940" y="81" text-anchor="middle">wttr.in</text><text class="s" x="940" y="98" text-anchor="middle">public weather API</text>
+<rect class="hot" x="830" y="211" width="220" height="56" rx="6"/><text class="t" x="940" y="235" text-anchor="middle">Weather backend</text><text class="s" x="940" y="253" text-anchor="middle">core-stub · port 4300</text>
+<rect class="hot" x="830" y="300" width="220" height="56" rx="6"/><text class="t" x="940" y="324" text-anchor="middle">Screen registry</text><text class="s" x="940" y="342" text-anchor="middle">DynamoDB · port 8000</text>
+<rect class="box" x="830" y="430" width="220" height="50" rx="6"/><text class="t" x="940" y="451" text-anchor="middle">dynamodb-admin</text><text class="s" x="940" y="468" text-anchor="middle">table viewer · port 8001</text>
+<line class="la" x1="170" y1="88" x2="257" y2="88" marker-end="url(#m1a)"/><text class="l" x="214" y="80" text-anchor="middle">pages, clicks</text>
+<line class="la" x1="430" y1="91" x2="517" y2="91" marker-end="url(#m1a)"/><text class="l" x="474" y="83" text-anchor="middle">GraphQL</text>
+<path class="ln" d="M170 260H470V104H517" marker-end="url(#m1)"/><text class="l" x="320" y="252" text-anchor="middle">GraphQL, straight to the BFF</text>
+<line class="ln" x1="170" y1="458" x2="257" y2="458" marker-end="url(#m1)"/><text class="l" x="214" y="450" text-anchor="middle">edit JSON</text>
+<path class="ln" d="M430 458H470V325H517" marker-end="url(#m1)"/><text class="l" x="476" y="404">+ token</text>
+<line class="la" x1="630" y1="116" x2="630" y2="137" marker-end="url(#m1a)"/>
+<line class="la" x1="630" y1="190" x2="630" y2="211" marker-end="url(#m1a)"/>
+<line class="la" x1="740" y1="239" x2="827" y2="239" marker-end="url(#m1a)"/><text class="l" x="813" y="231" text-anchor="middle">REST</text>
+<line class="la" x1="940" y1="211" x2="940" y2="113" marker-end="url(#m1a)"/><text class="l" x="948" y="166">HTTPS GET</text>
+<path class="la" d="M740 168H795V231A8 8 0 0 1 795 247V314H827" marker-end="url(#m1a)"/><text class="l" x="803" y="160">live layout</text><text class="s" x="803" y="200">30 s cache</text>
+<line class="ln" x1="740" y1="338" x2="827" y2="338" marker-start="url(#m1)" marker-end="url(#m1)"/><text class="l" x="784" y="356" text-anchor="middle">save, publish</text>
+<line class="ln" x1="630" y1="350" x2="630" y2="427" marker-end="url(#m1)"/><text class="l" x="638" y="394">propose a change</text>
+<line class="ln" x1="940" y1="430" x2="940" y2="359" marker-end="url(#m1)"/><text class="l" x="948" y="398">reads</text>
+</svg>
+</div>
+<figcaption>The six Docker containers and the two clients. The blue path is a page opening in a browser: Apollo's screen query reads the live layout from the registry (kept 30 seconds) and the weather module gets the data. The phone skips the website and calls the BFF itself. The studio's server adds the admin token, so the editor's browser never sees it, and the admin API saves and publishes versions in the same registry.</figcaption>
+</figure>
+</div>
+</header>
+
+<nav class="scroll band" style="padding-block:14px" aria-label="Sections">
+<div class="wrap" style="display:flex;gap:6px 18px;flex-wrap:wrap">
+<a href="#flow">Follow a request</a><a href="#screen">A screen</a><a href="#page">Opening a page</a><a href="#button">Pressing a button</a><a href="#bff">Inside the BFF</a><a href="#versions">Picking a version</a><a href="#studio">Studio and publishing</a><a href="#mobile">Mobile</a><a href="#checks">Checks</a><a href="#folders">Folders</a><a href="#docker">Running it</a><a href="#limits">Limits</a><a href="#docs">Source docs</a>
+</div>
+</nav>
+
+<section class="band" id="flow">
+<div class="wrap">
+<h2>Follow a request, step by step</h2>
+<p>Pick a situation, then press Next.</p>
+<div class="btns" id="flows"></div>
+<div class="nodes" id="nodes"></div>
+<div class="btns"><button id="prev">Back</button><button id="next" class="go">Next</button><button id="play">Play all</button></div>
+<div class="step" aria-live="polite"><div><h3 id="sT"></h3><p id="sD"></p><p id="sN" class="mute"></p></div><pre id="sC" tabindex="0"></pre></div>
+</div>
+</section>
+
+<section class="band" id="screen">
+<div class="wrap">
+<h2>A screen is a stored layout plus live data</h2>
+<p class="col">The two pieces never mix in storage. The layout lives in the screen registry with no weather in it; text that depends on the weather says where to find it, such as <code>{ "$state": "/weather/temperature" }</code>. The data comes fresh on every request. The BFF puts the data into the layout's <code>state</code> and checks the result before sending it.</p>
+<figure>
+<div class="fig">
+<svg viewBox="0 0 1000 230" role="img" aria-label="The stored layout and the live data both flow into the BFF, which merges the data into the layout's state and checks it with Zod, producing the screen JSON, which json-render draws.">
+<defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="box" x="20" y="20" width="240" height="84" rx="6"/><text class="t" x="140" y="46" text-anchor="middle">Stored layout</text><text class="s" x="140" y="66" text-anchor="middle">root, elements, starting state</text><text class="s" x="140" y="84" text-anchor="middle">from the registry, no weather</text>
+<rect class="box" x="20" y="128" width="240" height="84" rx="6"/><text class="t" x="140" y="154" text-anchor="middle">Live data</text><text class="s" x="140" y="174" text-anchor="middle">weather module, from wttr.in</text><text class="s" x="140" y="192" text-anchor="middle">text ready to show: "53°F"</text>
+<rect class="hot" x="330" y="70" width="240" height="92" rx="6"/><text class="t" x="450" y="98" text-anchor="middle">BFF merges and checks</text><text class="s" x="450" y="118" text-anchor="middle">state = layout state + data</text><text class="s" x="450" y="136" text-anchor="middle">Zod checks the whole screen</text>
+<rect class="box" x="640" y="70" width="150" height="92" rx="6"/><text class="t" x="715" y="110" text-anchor="middle">Screen JSON</text><text class="s" x="715" y="130" text-anchor="middle">layout + data</text>
+<rect class="box" x="830" y="70" width="150" height="92" rx="6"/><text class="t" x="905" y="110" text-anchor="middle">json-render</text><text class="s" x="905" y="130" text-anchor="middle">fills $state, visible</text>
+<path class="ln" d="M260 62H295V100H327" marker-end="url(#m2)"/>
+<path class="ln" d="M260 170H295V132H327" marker-end="url(#m2)"/>
+<line class="ln" x1="570" y1="116" x2="637" y2="116" marker-end="url(#m2)"/>
+<line class="ln" x1="790" y1="116" x2="827" y2="116" marker-end="url(#m2)"/>
+</svg>
+</div>
+<figcaption>The merge is one line in <code>apps/bff/src/screens/builder.ts</code>: <code>state: { ...template.spec.state, ...data.state }</code>. Elements are never touched, and each top-level key of the data replaces the layout's key of the same name.</figcaption>
+</figure>
+<div class="grid" style="margin-top:20px">
+<div>
+<h3>What a screen holds</h3>
+<p><code>{ schemaVersion, screenId, rev, maxAgeSec, params, source, spec }</code>. The <code>spec</code> is a json-render spec, unchanged: a <code>root</code>, a flat map of <code>elements</code> (each with <code>type</code>, <code>props</code>, <code>children</code>, <code>on</code>, <code>visible</code>) and <code>state</code>.</p>
+</div>
+<div>
+<h3>A deliberate subset of json-render</h3>
+<p>Allowed: <code>$state</code> in text and mutation variables, <code>$bindState</code> for a text field, <code>visible</code> with one path (truthy, <code>not</code>, <code>eq</code>, <code>neq</code>), and three actions: <code>navigate</code>, <code>toast</code>, <code>callMutation</code>. Not allowed: computed expressions, templates, <code>repeat</code>, <code>watch</code>, <code>setState</code>.</p>
+</div>
+<div>
+<h3>When there is no weather</h3>
+<p>The data sets <code>status</code> to <code>ok</code>, <code>invalid</code>, <code>not_found</code> or <code>unavailable</code>. The same layout shows a notice and hides the hero and forecast through their <code>visible</code> conditions. These are answers, not GraphQL errors; errors are kept for real faults.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="page">
+<div class="wrap">
+<h2>Opening a page: four calls, two caches</h2>
+<p class="col">Opening <code>localhost:3200/weather?city=Dallas</code>. Next.js matches <code>/weather</code> in the module's <code>module.json</code>, which names the screen <code>weather.home</code>, and turns the query string into the screen's params.</p>
+<figure>
+<div class="fig">
+<svg viewBox="0 0 1000 560" role="img" aria-label="Sequence of a page load: the browser asks Next.js, Next.js asks the BFF for the screen, the BFF reads the live layout from the registry and asks the weather module for data, the module calls the weather backend, which calls wttr.in; the answers flow back, the BFF merges and checks the screen, and Next.js sends HTML.">
+<defs><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="m3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="ac"/></marker></defs>
+<g>
+<rect class="box" x="10" y="16" width="120" height="44" rx="6"/><text class="t" x="70" y="43" text-anchor="middle">Browser</text>
+<rect class="box" x="150" y="16" width="120" height="44" rx="6"/><text class="t" x="210" y="43" text-anchor="middle">Next.js server</text>
+<rect class="hot" x="300" y="16" width="120" height="44" rx="6"/><text class="t" x="360" y="43" text-anchor="middle">BFF</text>
+<rect class="box" x="450" y="16" width="120" height="44" rx="6"/><text class="t" x="510" y="43" text-anchor="middle">Registry</text>
+<rect class="box" x="590" y="16" width="120" height="44" rx="6"/><text class="t" x="650" y="36" text-anchor="middle">Weather</text><text class="t" x="650" y="53" text-anchor="middle">module</text>
+<rect class="box" x="730" y="16" width="120" height="44" rx="6"/><text class="t" x="790" y="36" text-anchor="middle">Weather</text><text class="t" x="790" y="53" text-anchor="middle">backend</text>
+<rect class="box" x="870" y="16" width="120" height="44" rx="6"/><text class="t" x="930" y="43" text-anchor="middle">wttr.in</text>
+</g>
+<g class="life"><line x1="70" y1="60" x2="70" y2="545"/><line x1="210" y1="60" x2="210" y2="545"/><line x1="360" y1="60" x2="360" y2="545"/><line x1="510" y1="60" x2="510" y2="545"/><line x1="650" y1="60" x2="650" y2="545"/><line x1="790" y1="60" x2="790" y2="545"/><line x1="930" y1="60" x2="930" y2="545"/></g>
+<line class="la" x1="70" y1="100" x2="207" y2="100" marker-end="url(#m3a)"/><text class="l" x="140" y="93" text-anchor="middle">GET /weather</text>
+<line class="la" x1="210" y1="134" x2="357" y2="134" marker-end="url(#m3a)"/><text class="l" x="285" y="127" text-anchor="middle">screen(id, ctx)</text>
+<line class="la" x1="360" y1="168" x2="507" y2="168" marker-end="url(#m3a)"/><text class="l" x="435" y="161" text-anchor="middle">live layout?</text>
+<line class="ln dash" x1="510" y1="202" x2="363" y2="202" marker-end="url(#m3)"/><text class="l" x="435" y="195" text-anchor="middle">layout JSON</text>
+<line class="la" x1="360" y1="236" x2="647" y2="236" marker-end="url(#m3a)"/><text class="l" x="505" y="229" text-anchor="middle">screen data for Dallas</text>
+<line class="la" x1="650" y1="270" x2="787" y2="270" marker-end="url(#m3a)"/><text class="l" x="720" y="263" text-anchor="middle">GET /v1/weather</text>
+<line class="la" x1="790" y1="304" x2="927" y2="304" marker-end="url(#m3a)"/><text class="l" x="860" y="297" text-anchor="middle">/Dallas?format=j1</text>
+<line class="ln dash" x1="930" y1="338" x2="793" y2="338" marker-end="url(#m3)"/><text class="l" x="860" y="331" text-anchor="middle">JSON</text>
+<rect class="grp" x="735" y="348" width="110" height="24" rx="4"/><text class="s" x="790" y="365" text-anchor="middle">Zod check, map</text>
+<line class="ln dash" x1="790" y1="390" x2="653" y2="390" marker-end="url(#m3)"/><text class="l" x="720" y="383" text-anchor="middle">WeatherReport</text>
+<line class="ln dash" x1="650" y1="424" x2="363" y2="424" marker-end="url(#m3)"/><text class="l" x="505" y="417" text-anchor="middle">state, as text ready to show</text>
+<rect class="hot" x="290" y="440" width="140" height="28" rx="4"/><text class="s" x="360" y="459" text-anchor="middle" style="fill:var(--ink)">merge + Zod check</text>
+<line class="ln dash" x1="360" y1="494" x2="213" y2="494" marker-end="url(#m3)"/><text class="l" x="285" y="487" text-anchor="middle">Screen JSON</text>
+<line class="ln dash" x1="210" y1="528" x2="73" y2="528" marker-end="url(#m3)"/><text class="l" x="140" y="521" text-anchor="middle">HTML, then hydrate</text>
+</svg>
+</div>
+<figcaption>Solid arrows are requests, dashed ones replies. The BFF keeps each layout for 30 seconds, so most requests never reach the registry. The weather source keeps a report for 10 minutes (a not-found for 1 minute), and requests for the same city at once share one call. The page shows as HTML before any JavaScript runs; then React takes over the same screen so the buttons work.</figcaption>
+</figure>
+
+<div class="tw">
+<table class="stack">
+<thead><tr><th>Call</th><th>From</th><th>To</th><th>What</th></tr></thead>
+<tbody>
+<tr><td>1. A page opens</td><td>Next.js server (<code>apps/web/src/bff.ts</code>)</td><td>BFF <code>/graphql</code></td><td>The <code>screen</code> query, with <code>ctx</code>: platform and renderer version</td></tr>
+<tr><td>2. A button is pressed</td><td>Browser</td><td>Next.js <code>/api/graphql</code>, then BFF <code>/graphql</code></td><td>A mutation, such as <code>changeUnits</code></td></tr>
+<tr><td>3. Weather not cached</td><td>Weather module (<code>bff/source.ts</code>)</td><td>Weather backend <code>GET /v1/weather?city=</code></td><td>REST through the client generated from <code>contracts/openapi/weather-core.yaml</code></td></tr>
+<tr><td>4. The backend calls the partner</td><td><code>apps/core-stub</code> wttr adapter</td><td><code>wttr.in/&lt;city&gt;?format=j1</code></td><td>Plain HTTP, 4-second timeout, one retry. Zip codes go as <code>75201,us</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>The query the website sends</h3>
+<pre class="tree" style="overflow-x:auto"><code style="background:none;padding:0">query Screen($id: ID!, $ctx: ClientContext!, $params: JSON) {
+  screen(id: $id, ctx: $ctx, params: $params) {
+    schemaVersion screenId rev version hash minRenderer maxAgeSec source params spec
+  }
+}
+variables: { "id": "weather.home",
+             "ctx": { "platform": "web", "rendererVersion": "1.2.0" },
+             "params": { "city": "Dallas" } }</code></pre>
+<p class="col mute" style="margin-top:10px">The query never changes when components or props are added: they all travel inside <code>spec</code>. The browser never calls the BFF or wttr.in itself.</p>
+</div>
+</section>
+
+<section class="band" id="button">
+<div class="wrap">
+<h2>Pressing a button: the layout says which mutation, the BFF says what comes next</h2>
+<p class="col">The "Show in °C" button is stored in the layout with <code>on.press</code> naming <code>callMutation</code> with <code>name: "changeUnits"</code> and variables that read from state. There is no <code>onSuccess</code> or <code>onError</code>: the reply decides what happens.</p>
+<ol class="steps">
+<li><div>The button calls <code>emit('press')</code>. json-render reads <code>on.press</code> and fills each <code>$state</code>, so <code>{ "$state": "/query/city" }</code> becomes <code>"Dallas"</code>.</div></li>
+<li><div><code>sdui-renderer-core</code> checks the params with Zod and ignores a second identical press while the first runs.</div></li>
+<li><div>The website finds <code>changeUnits</code> in the weather module's <code>web/mutations.ts</code> and posts it to its own <code>/api/graphql</code>, which forwards it with the cookie to the BFF.</div></li>
+<li><div>Hono adds a request id, reads the session, checks the rate limit and hands it to Apollo Server, which calls the module's resolver.</div></li>
+<li><div>The resolver builds <code>weather.home</code> again for the new params, the same way as a page load, and answers an <code>ActionReply</code>: a new screen, a message and a tone.</div></li>
+<li><div>After 150 ms with no reply, skeletons cover the data; buttons and headings stay. A reply older than one already shown is dropped.</div></li>
+<li><div>The screen has the same id, so the app writes the new state into json-render's store and React changes only what differs. Focus stays put.</div></li>
+<li><div>The message shows as a toast and the address becomes <code>?city=Dallas&amp;units=C</code>, so a reload or shared link shows the same thing.</div></li>
+</ol>
+</div>
+</section>
+
+<section class="band" id="bff">
+<div class="wrap">
+<h2>Inside the BFF: Hono at the edge, Apollo for GraphQL</h2>
+<p class="col">Hono does the gateway jobs, one middleware per file in <code>apps/bff/src/http/</code>, then routes. Two Apollo Servers live in the same process: the public one and the studio's admin API.</p>
+<figure>
+<div class="fig">
+<svg viewBox="0 0 1000 200" role="img" aria-label="A request passes Hono's request id, session cookie and rate limit middleware, then is routed to /health, /vitals, /graphql (Apollo with a depth limit of 8) or /admin (admin token check, then the admin API).">
+<defs><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="box" x="20" y="72" width="100" height="50" rx="6"/><text class="t" x="70" y="102" text-anchor="middle">Request</text>
+<rect class="box" x="150" y="72" width="140" height="50" rx="6"/><text class="t" x="220" y="93" text-anchor="middle">Request id</text><text class="s" x="220" y="111" text-anchor="middle">x-request-id, in logs</text>
+<rect class="box" x="320" y="72" width="150" height="50" rx="6"/><text class="t" x="395" y="93" text-anchor="middle">Session cookie</text><text class="s" x="395" y="111" text-anchor="middle">anonymous sid</text>
+<rect class="box" x="500" y="72" width="150" height="50" rx="6"/><text class="t" x="575" y="93" text-anchor="middle">Rate limit</text><text class="s" x="575" y="111" text-anchor="middle">120 a minute, else 429</text>
+<rect class="box" x="720" y="10" width="260" height="36" rx="6"/><text class="l" x="736" y="33">/health  answers ok</text>
+<rect class="box" x="720" y="56" width="260" height="36" rx="6"/><text class="l" x="736" y="79">/vitals  logs web vitals</text>
+<rect class="hot" x="720" y="102" width="260" height="36" rx="6"/><text class="l" x="736" y="125">/graphql  Apollo, depth limit 8</text>
+<rect class="box" x="720" y="148" width="260" height="36" rx="6"/><text class="l" x="736" y="171">/admin/*  token check, admin API</text>
+<line class="ln" x1="120" y1="97" x2="147" y2="97" marker-end="url(#m4)"/>
+<line class="ln" x1="290" y1="97" x2="317" y2="97" marker-end="url(#m4)"/>
+<line class="ln" x1="470" y1="97" x2="497" y2="97" marker-end="url(#m4)"/>
+<path class="ln" d="M650 97H685V28H717" marker-end="url(#m4)"/>
+<path class="ln" d="M685 74H717" marker-end="url(#m4)"/>
+<path class="ln" d="M685 97V120H717" marker-end="url(#m4)"/>
+<path class="ln" d="M685 120V166H717" marker-end="url(#m4)"/>
+</svg>
+</div>
+<figcaption>Hono runs first for every request. GraphQL posts must be <code>application/json</code>, which blocks cross-site form attacks. Without <code>ADMIN_TOKEN</code> set, the admin API does not exist.</figcaption>
+</figure>
+<div class="grid">
+<dl class="tree">
+<dt>server.ts</dt><dd>Opens the registry, loads starting layouts, starts on 4200</dd>
+<dt>app.ts</dt><dd>Middleware, /health, /vitals, /graphql, /admin/graphql</dd>
+<dt>modules.ts</dt><dd>The only place a module is named</dd>
+<dt>http/</dt><dd>session, rate-limit, admin-auth, vitals, graphql hand-off</dd>
+</dl>
+<dl class="tree">
+<dt>graphql/schema.ts</dt><dd>Screen, ActionReply, screen(id); joined with each module's part into one Federation 2 subgraph</dd>
+<dt>graphql/context.ts</dt><dd>Request id, session, logger, module contexts</dd>
+<dt>graphql/limits.ts</dt><dd>Refuses queries nested more than 8 levels</dd>
+<dt>graphql/schema.test.ts</dt><dd>Fails on a breaking change against <code>contracts/graphql/bff.graphql</code></dd>
+</dl>
+<dl class="tree">
+<dt>screens/builder.ts</dt><dd>Finds the owning module, merges its data, checks the result; the studio preview uses it too</dd>
+<dt>screens/store.ts</dt><dd>Picks the version for the app's renderer, 30-second cache</dd>
+<dt>admin/</dt><dd>Admin schema, resolvers, its own Apollo Server</dd>
+<dt>assistant/</dt><dd>Gemini prompt, JSON Patch limited to /spec, check and retry once</dd>
+</dl>
+</div>
+</div>
+</section>
+
+<section class="band" id="versions">
+<div class="wrap">
+<h2>Picking a version: older apps keep working</h2>
+<p class="col">Every app says which renderer it has in <code>ctx.rendererVersion</code>. The contract's <code>RENDERER_VERSION</code> is 1.2.0, and 1.0.0, 1.1.0 and 1.2.0 are supported. Each component records the renderer that first draws it (<code>since</code>), and a later prop its own (<code>propsSince</code>).</p>
+<figure>
+<div class="fig">
+<svg viewBox="0 0 1000 270" role="img" aria-label="Version choice: if the app's renderer can draw the live version, it gets the live version; otherwise the newest older published version it can draw; otherwise UPDATE_REQUIRED. Then each part the renderer is too old for is swapped for its fallback.">
+<defs><marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="box" x="20" y="104" width="160" height="56" rx="6"/><text class="t" x="100" y="128" text-anchor="middle">screen(id, ctx)</text><text class="s" x="100" y="146" text-anchor="middle">renderer 1.0.0</text>
+<rect class="box" x="230" y="104" width="230" height="56" rx="6"/><text class="t" x="345" y="128" text-anchor="middle">Can it draw the live one?</text><text class="s" x="345" y="146" text-anchor="middle">renderer ≥ minRenderer</text>
+<rect class="hot" x="530" y="16" width="210" height="50" rx="6"/><text class="t" x="635" y="46" text-anchor="middle">Live version</text>
+<rect class="box" x="530" y="104" width="210" height="56" rx="6"/><text class="t" x="635" y="128" text-anchor="middle">An older published one</text><text class="s" x="635" y="146" text-anchor="middle">that it can draw?</text>
+<rect class="box" x="800" y="104" width="180" height="56" rx="6"/><text class="t" x="890" y="136" text-anchor="middle">Newest such version</text>
+<rect class="box" x="530" y="204" width="210" height="50" rx="6"/><text class="t" x="635" y="234" text-anchor="middle">UPDATE_REQUIRED</text>
+<rect class="grp" x="800" y="16" width="180" height="50" rx="6"/><text class="s" x="890" y="37" text-anchor="middle" style="fill:var(--ink)">then swap in fallbacks</text><text class="s" x="890" y="54" text-anchor="middle">for this renderer</text>
+<line class="ln" x1="180" y1="132" x2="227" y2="132" marker-end="url(#m5)"/>
+<path class="ln" d="M460 120H495V41H527" marker-end="url(#m5)"/><text class="l" x="503" y="84">yes</text>
+<line class="ln" x1="460" y1="132" x2="527" y2="132" marker-end="url(#m5)"/><text class="l" x="494" y="150" text-anchor="middle">no</text>
+<line class="ln" x1="740" y1="132" x2="797" y2="132" marker-end="url(#m5)"/><text class="l" x="768" y="124" text-anchor="middle">yes</text>
+<line class="ln" x1="635" y1="160" x2="635" y2="201" marker-end="url(#m5)"/><text class="l" x="643" y="185">no</text>
+<line class="ln dash" x1="740" y1="41" x2="797" y2="41" marker-end="url(#m5)"/>
+<path class="ln dash" d="M890 104V69" marker-end="url(#m5)"/>
+</svg>
+</div>
+<figcaption>Drafts and retired versions never reach an app. <code>weather.home</code> gives the hourly chart (since 1.1.0) and the "Search by" choice (since 1.2.0) a text fallback, so its <code>minRenderer</code> is 1.0.0: a 1.0 app gets the live version with a line of text in their place. The BFF removes <code>fallback</code> before sending, so apps never read it.</figcaption>
+</figure>
+<p class="col">If a part still reaches an app that cannot draw it, the app's own last check (<code>sanitizeSpec</code>) draws its fallback, leaves out unknown components, drops unknown props and reports <code>prop_ignored</code> or <code>node_fallback</code>. A new prop must be optional; changing what a prop means is a new component.</p>
+<h3>Try it: publish, roll back, and old phones</h3>
+<p class="col">Publishing moves a pointer; nothing is deployed. Each version notes the oldest renderer that can draw it. Publish version 3, then look at what each phone gets, with and without a fallback for the chart.</p>
+<div class="btns"><button id="pub">Publish version 3</button><button id="roll">Roll back</button><label class="chk"><input type="checkbox" id="fb"> The chart names a fallback</label></div>
+<div class="vers" id="vers"></div><div class="who" id="who"></div>
+<p id="vnote" role="status"></p>
+<p class="col mute">A simplified example: the real <code>weather.home</code> does name text fallbacks, so every supported app gets its live version.</p>
+</div>
+</section>
+
+<section class="band" id="studio">
+<div class="wrap">
+<h2>The studio: edit, preview, save, publish, roll back</h2>
+<p class="col">The studio (<code>apps/studio</code>, port 3300, listening on this computer only) edits a layout as JSON, previews it with live data through the app's own renderer, and calls the admin API through its server, which adds the admin token. Gemini can propose a change in words; a person reviews it before it is saved.</p>
+<figure>
+<div class="fig">
+<svg viewBox="0 0 1000 240" role="img" aria-label="Version lifecycle: a studio save or a changed screen file creates a draft; publishing makes a version live; publishing an older version is a rollback; a version can be retired, except the live one. A brand-new screen file becomes live version 1.">
+<defs><marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="m6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="ac"/></marker></defs>
+<text class="l" x="40" y="26">studio save, or a changed screen file</text>
+<text class="l" x="420" y="26">a new screen file becomes v1</text>
+<rect class="box" x="40" y="90" width="180" height="56" rx="6"/><text class="t" x="130" y="114" text-anchor="middle">Draft</text><text class="s" x="130" y="132" text-anchor="middle">saved, never served</text>
+<rect class="hot" x="390" y="90" width="220" height="56" rx="6"/><text class="t" x="500" y="114" text-anchor="middle">Published, live</text><text class="s" x="500" y="132" text-anchor="middle">liveVersion points here</text>
+<rect class="box" x="780" y="90" width="180" height="56" rx="6"/><text class="t" x="870" y="114" text-anchor="middle">Retired</text><text class="s" x="870" y="132" text-anchor="middle">never served again</text>
+<line class="ln" x1="130" y1="34" x2="130" y2="87" marker-end="url(#m6)"/>
+<line class="ln" x1="500" y1="34" x2="500" y2="87" marker-end="url(#m6)"/>
+<line class="la" x1="220" y1="118" x2="387" y2="118" marker-end="url(#m6a)"/><text class="l" x="304" y="110" text-anchor="middle">publish</text>
+<line class="ln" x1="610" y1="118" x2="777" y2="118" marker-end="url(#m6)"/><text class="l" x="694" y="110" text-anchor="middle">retire, not if live</text>
+<path class="ln" d="M440 146C440 210 560 210 560 149" marker-end="url(#m6)"/><text class="l" x="500" y="226" text-anchor="middle">roll back: publish an older version</text>
+</svg>
+</div>
+<figcaption>A layout never changes once saved; every change is a new version. A save names the version the editor started from, so two editors can't overwrite each other (a conflict is refused). Each version stores a SHA-256 <code>hash</code>, its <code>minRenderer</code>, the <code>previous</code> live version, who saved it and a note, and every change goes to the change log.</figcaption>
+</figure>
+<div class="grid">
+<div>
+<h3>Admin API at /admin/graphql</h3>
+<p><code>screens</code>, <code>versions</code>, <code>audit</code>, <code>preview(template, params)</code>, <code>saveDraft</code> (answers problems or a conflict), <code>publish</code>, <code>retire</code>, <code>renderer</code>, <code>assistant</code>, and <code>proposeChange</code>, which asks Gemini and saves nothing.</p>
+</div>
+<div>
+<h3>Stored in DynamoDB</h3>
+<p>One table, <code>sdui-screens</code>, a partition per screen: a <code>META</code> row with the live and latest version, one <code>V#…</code> row per version holding the layout, and <code>AUDIT#…</code> rows for the change log. A file store and a memory store behave the same, for running without a database and for tests.</p>
+</div>
+<div>
+<h3>Screen files in modules</h3>
+<p>When the BFF starts, each file in <code>modules/&lt;name&gt;/screens/</code> is compared by hash: a screen the registry lacks becomes live version 1, a changed file becomes a draft for a person to publish, and a matching file changes nothing. Studio edits are never overwritten.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="mobile">
+<div class="wrap">
+<h2>The mobile app draws the same screens</h2>
+<div class="grid">
+<p><code>apps/mobile</code> is an Expo app. It has no server of its own, so it calls the BFF's <code>/graphql</code> directly (<code>EXPO_PUBLIC_BFF_URL</code>) with the same screen query and mutation documents, sending <code>platform: "ios"</code> or <code>"android"</code> in <code>ctx</code>.</p>
+<p>It shares the contract, the renderer core and the design token values with the website. Only the components differ: <code>packages/ui-native</code> has one React Native component per catalog type, registered with <code>@json-render/react-native</code>.</p>
+<p>The weather module's <code>mobile/</code> folder gives it the manifest and the mutation documents. It is tested in its browser version and as unit tests; on a real phone it has been tried by hand in Expo Go.</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="checks">
+<div class="wrap">
+<h2>Where a screen is checked</h2>
+<p class="col">One Zod contract in <code>packages/sdui-contract</code> defines what a screen may hold. It is checked at every step, and a generated JSON Schema carries the same rules to other tools.</p>
+<ol class="steps">
+<li><div><b>In CI, on every pull request.</b> Every screen file against Zod and the JSON Schema and each supported renderer (<code>files.test.ts</code>); the GraphQL schema against <code>contracts/graphql/bff.graphql</code> for breaking changes; the OpenAPI client against its contract.</div></li>
+<li><div><b>When saved.</b> The registry refuses a layout that breaks the contract, an unknown prop, or a fallback that is not drawable by an older renderer.</div></li>
+<li><div><b>When served.</b> The BFF checks the merged screen with Zod and never sends one that fails; it logs any <code>$state</code> path the data did not fill.</div></li>
+<li><div><b>When drawn.</b> The app's <code>sanitizeSpec</code> swaps fallbacks, drops what it can't draw and stops loops. Components with data check their values again.</div></li>
+</ol>
+<p class="col mute">The JSON Schema can't express that elements form a tree, that each is used once, or that a fallback needs an older renderer; Zod checks those.</p>
+</div>
+</section>
+
+<section class="band" id="folders">
+<div class="wrap">
+<h2>What every folder does</h2>
+<p class="col"><b>apps</b> run and deploy. <b>packages</b> are shared code with no feature logic. <b>modules</b> are feature areas, such as weather, that plug into the apps; the apps load them without knowing them.</p>
+<figure>
+<div class="fig">
+<svg viewBox="0 0 1000 250" role="img" aria-label="Dependency rules: apps may import modules and packages; modules may import packages; packages may import only other packages. Nothing imports sideways between apps or between modules.">
+<defs><marker id="m7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="hot" x="20" y="16" width="960" height="56" rx="8"/><text class="t" x="40" y="40">apps</text><text class="s" x="40" y="60" style="fill:var(--ink)">bff · web · mobile · studio · core-stub</text>
+<rect class="box" x="20" y="104" width="760" height="50" rx="8"/><text class="t" x="40" y="126">modules</text><text class="s" x="40" y="144">weather: module.json, features, screens, bff, web, mobile</text>
+<rect class="box" x="20" y="186" width="960" height="56" rx="8"/><text class="t" x="40" y="210">packages</text><text class="s" x="40" y="230">sdui-contract · sdui-renderer-core · ui-web · ui-native · screen-registry · design-tokens · api-clients</text>
+<line class="ln" x1="600" y1="72" x2="600" y2="101" marker-end="url(#m7)"/><text class="l" x="608" y="92">may import</text>
+<line class="ln" x1="600" y1="154" x2="600" y2="183" marker-end="url(#m7)"/><text class="l" x="608" y="174">may import</text>
+<line class="ln" x1="880" y1="72" x2="880" y2="183" marker-end="url(#m7)"/><text class="l" x="888" y="132">may import</text>
+</svg>
+</div>
+<figcaption>No app imports another app, no module imports another module, and packages never import apps or modules. The contract, renderer core, tokens and registry also never use React components or the DOM, so the mobile app can share them. Nx's module-boundary lint rule enforces this from tags in each <code>package.json</code>.</figcaption>
+</figure>
+
+<div class="grid" style="margin-top:24px">
+<div>
+<h3>apps/</h3>
+<dl class="tree">
+<dt>bff/</dt><dd>Hono + Apollo Server on 4200: the gateway, GraphQL, screen building, admin API, Gemini</dd>
+<dt>web/</dt><dd>Next.js on 3200. <code>app/[...path]/page.tsx</code> renders every module page on the server; <code>app/api/graphql/route.ts</code> forwards browser calls; <code>src/module-page.tsx</code> runs actions</dd>
+<dt>mobile/</dt><dd>Expo and React Native; calls the BFF directly</dd>
+<dt>studio/</dt><dd>Next.js on 3300: screen list, editor, preview, versions, compare, change log, Ask Gemini; <code>app/api/admin/route.ts</code> adds the token</dd>
+<dt>core-stub/</dt><dd>The weather backend stand-in on 4300: <code>GET /v1/weather</code>, and the wttr.in adapter (client with timeout and retry, Zod check, map to the canonical model)</dd>
+</dl>
+</div>
+<div>
+<h3>packages/</h3>
+<dl class="tree">
+<dt>sdui-contract/</dt><dd>One file per component (Zod props, <code>since</code>), the json-render catalog, actions, safe <code>$state</code> forms, the screen format, tree check, renderer versions, JSON Schema writer</dd>
+<dt>sdui-renderer-core/</dt><dd>Checks a screen before drawing and runs its actions; no UI</dd>
+<dt>ui-web/</dt><dd>React components, <code>defineRegistry</code>, <code>ScreenRenderer</code>, styles from tokens</dd>
+<dt>ui-native/</dt><dd>The same for React Native</dd>
+<dt>screen-registry/</dt><dd>Versions, live pointer, change log: DynamoDB, file or memory; seeding; caches</dd>
+<dt>design-tokens/</dt><dd>Token names, CSS values, and the same values for React Native</dd>
+<dt>api-clients/</dt><dd>Typed clients generated from the OpenAPI contracts</dd>
+</dl>
+</div>
+<div>
+<h3>modules/weather/</h3>
+<dl class="tree">
+<dt>module.json</dt><dd>Id, routes, screen per route, widgets, features: the apps build menus and routes from it</dd>
+<dt>screens/weather.home.json</dt><dd>The starting layout</dd>
+<dt>features/by-city, by-zip</dt><dd>One folder per feature: <code>feature.json</code> and its input rule</dd>
+<dt>bff/</dt><dd>GraphQL types and resolvers, screen data (text ready to show), the weather source with its 10-minute cache</dd>
+<dt>web/, mobile/</dt><dd>The mutation documents the screen's buttons may run</dd>
+</dl>
+<h3>Around them</h3>
+<dl class="tree">
+<dt>contracts/</dt><dd><code>graphql/bff.graphql</code>, <code>openapi/weather-core.yaml</code>, generated <code>screen/screen.schema.json</code></dd>
+<dt>e2e/</dt><dd>Browser tests against a fake wttr.in and a fake Gemini</dd>
+<dt>.claude/, AGENTS.md</dt><dd>Guides and skills for coding agents</dd>
+<dt>docs/</dt><dd>The source of this page, with Mermaid diagrams</dd>
+</dl>
+</div>
+</div>
+<p class="key">Adding a module touches three lines in the apps: <code>apps/bff/src/modules.ts</code>, <code>apps/web/src/modules.ts</code> and <code>apps/web/app/modules.css</code>. The menu, routes, schema and screens come from the module.</p>
+</div>
+</section>
+
+<section class="band" id="docker">
+<div class="wrap">
+<h2>Running it: six containers</h2>
+<p class="col"><code>docker compose --profile tools up -d --build</code> starts everything, each port bound to 127.0.0.1. Settings come from <code>.env</code> (copied from <code>.env.example</code>): the Gemini key file and the admin token. Without a key, AI edits are off.</p>
+<div class="tw">
+<table class="stack">
+<thead><tr><th>Container</th><th>Port</th><th>What it runs</th><th>Calls</th></tr></thead>
+<tbody>
+<tr><td>dynamodb</td><td>8000</td><td>DynamoDB Local: the screen registry</td><td></td></tr>
+<tr><td>dynamodb-admin</td><td>8001</td><td>A web view of the table (tools profile)</td><td>dynamodb</td></tr>
+<tr><td>core</td><td>4300</td><td>The weather backend stand-in</td><td>wttr.in</td></tr>
+<tr><td>bff</td><td>4200</td><td>Hono, Apollo Server, admin API</td><td>core, dynamodb, Gemini</td></tr>
+<tr><td>web</td><td>3200</td><td>The website</td><td>bff</td></tr>
+<tr><td>studio</td><td>3300</td><td>The screen studio, opened at localhost</td><td>bff (admin)</td></tr>
+</tbody>
+</table>
+</div>
+<p class="col">Built and wired by Nx and pnpm (strict catalog), in TypeScript throughout, tested with Vitest and Playwright, checked in GitHub Actions. <code>node .claude/skills/renderer-compat-check/scripts/check.mjs</code> shows what each supported renderer gets from the running BFF.</p>
+</div>
+</section>
+
+<section class="band" id="limits">
+<div class="wrap">
+<h2>What the proof of concept leaves out</h2>
+<div class="grid">
+<ul>
+<li>No sign-in: anonymous sessions, and one shared admin token for the studio.</li>
+<li>One environment: each screen has one live version; no promotion from test to prod.</li>
+<li>Weather cache and rate limit in memory; several BFF copies would need Redis.</li>
+</ul>
+<ul>
+<li>Features switch in <code>feature.json</code>, which needs a rebuild and restart; no flag service.</li>
+<li>Web vitals are only logged, not stored or charted.</li>
+<li>The Docker image holds the whole workspace, about 1 GB.</li>
+</ul>
+<ul>
+<li>Ready for federation: the BFF schema is a Federation 2 subgraph and <code>City</code> is an entity; Apollo Router would join subgraphs later, with Hono still at the edge.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band" id="docs" style="border-bottom:0">
+<div class="wrap">
+<h2>Source docs</h2>
+<p class="col">This page combines these documents in weather-sdui; each goes deeper.</p>
+<div class="tw">
+<table class="stack">
+<thead><tr><th>Doc</th><th>Covers</th></tr></thead>
+<tbody>
+<tr><td><a href="architecture.md">architecture.md</a></td><td>Layers, folders, modules, fallbacks and props, federation, limits</td></tr>
+<tr><td><a href="calls-and-merge.md">calls-and-merge.md</a></td><td>Every call with its JSON, headers, the merge, caching</td></tr>
+<tr><td><a href="technologies.md">technologies.md</a></td><td>Each technology and how they connect, one request end to end</td></tr>
+<tr><td><a href="registry-and-studio.md">registry-and-studio.md</a></td><td>Storage, versions, admin API, studio, Gemini</td></tr>
+<tr><td><a href="rendering.md">rendering.md</a></td><td>Drawing, in-place updates, skeletons, focus</td></tr>
+<tr><td><a href="features.md">features.md</a></td><td>Features, flags, adding a feature</td></tr>
+<tr><td><a href="mobile.md">mobile.md</a></td><td>The Expo app</td></tr>
+<tr><td><a href="docker.md">docker.md</a></td><td>Running the containers</td></tr>
+<tr><td><a href="decision-trees.md">decision-trees.md</a></td><td>Where a change goes and what it needs</td></tr>
+</tbody>
+</table>
+</div>
+<footer>Based on weather-sdui <code>main</code> at commit 18e3b88, 12 December 2026.</footer>
+</div>
+</section>
+
+<script>
+{
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const N=[['Person',''],['App','web or phone'],['BFF','Hono + Apollo'],['Registry','layouts'],['Backend','data'],['Studio','editing']];
+const Fl={'Open a page':[
+[0,1,'Someone opens the weather page','The app sees the address and finds which screen it needs in the module’s module.json. On the web, Next.js does this on the server.','GET /weather?city=Dallas'],
+[1,2,'The app asks for a screen','One GraphQL question. It says which screen, which platform, and which renderer version this app has.','query Screen {\n  screen(\n    id: "weather.home",\n    ctx: { platform: "web",\n           rendererVersion: "1.2.0" },\n    params: { city: "Dallas" }\n  ) { version minRenderer spec }\n}'],
+[2,3,'The BFF gets the layout','The live version, if this app can draw it. Otherwise the newest older published one it can. Kept for 30 seconds, so most requests skip the database.','{\n  "screenId": "weather.home",\n  "version": 3,\n  "minRenderer": "1.0.0",\n  "spec": { "root": "page", ... }\n}'],
+[2,4,'The BFF gets the data','Through a client generated from the backend’s OpenAPI contract. A report under ten minutes old is reused.','GET /v1/weather?city=Dallas\n\n{ "city": { "name": "Dallas", ... },\n  "current": { "tempF": 51, ... } }','The backend calls wttr.in through an adapter, so a partner change touches one folder.'],
+[2,1,'The BFF joins them and replies','It puts the data into the layout’s state, checks the whole screen with Zod, and sends one finished screen.','{\n  "spec": {\n    "elements": { ... },\n    "state": {\n      "weather": {\n        "temperature": "51°F" } } } }'],
+[1,0,'The page appears','Next.js sends finished HTML, so the page shows before JavaScript runs. Then React takes over and the buttons come alive. On a phone, React Native draws it directly.','<h1>Dallas, Texas</h1>\n<p>51°F</p>']],
+'Press a button':[
+[0,1,'Someone presses “Show in °C”','The layout named an action. The app fills in the city from what is on screen.','"on": { "press": {\n  "action": "callMutation",\n  "params": {\n    "name": "changeUnits",\n    "variables": {\n      "city": { "$state": "/query/city" },\n      "units": "C" } } } }'],
+[1,2,'The app runs an allowed operation','It looks up changeUnits in the module’s own list of mutation documents. A name not on the list does nothing.','mutation ChangeUnits {\n  changeUnits(city: "Dallas", units: C) {\n    screen { ... } message tone\n  }\n}','A second identical press is ignored while the first is running.'],
+[2,4,'The BFF rebuilds the screen','Same layout, new numbers. It may not need the backend at all if it has a recent copy.','params: { city: "Dallas", units: "C" }'],
+[2,1,'The reply is a whole new screen','With a message. The app does not decide what to do next; it shows what it is given.','{ "message": "Showing °C",\n  "tone": "success",\n  "screen": { ... } }'],
+[1,0,'The screen updates','The screen updates in place, so a keyboard user keeps their spot, the message shows as a toast, and the address becomes ?city=Dallas&units=C.','Showing °C']],
+'Publish a change':[
+[0,5,'Someone edits a layout','By hand in the JSON editor, or by describing the change and letting Gemini propose it. The preview shows it with live data.','Move the forecast above “Right now”'],
+[5,2,'The studio saves a draft','Through the admin API, with the admin token. The BFF checks it against the contract. A draft is never served to anyone.','saveDraft → version 4, draft'],
+[2,3,'A person publishes it','The version can never be edited again. The live pointer moves to it, and the change log records who and when.','publish → live: 3 → 4'],
+[3,2,'The next visit gets version 4','No build, no deploy, no store review. Other BFF copies follow within the 30-second cache.','screen weather.home → version 4'],
+[2,5,'Something wrong? Roll back','Publishing an older version moves the pointer back. Nothing is lost.','publish 3 → live: 4 → 3']],
+'A partner is slow':[
+[1,2,'The app asks for a screen','As usual.','screen weather.home'],
+[2,4,'The backend does not answer','The BFF waits up to 8 seconds, then stops. After 150 ms the app shows skeletons: plain shapes where the data will go.','(waiting…)'],
+[2,1,'The screen comes back with a notice','The layout has a warning that shows when the data’s status is not ok. No GraphQL error, no crash.','"status": "unavailable"'],
+[1,0,'The notice replaces the skeletons','The old numbers stayed hidden during the wait, so nobody mistook them for new ones. The buttons stay, so the person can try again.','Weather is unavailable right now']]};
+let fl='Open a page',st=0,timer=0;
+N.forEach(([a,b])=>{const d=el('div','node',a);d.append(el('small','',b));$('nodes').append(d)});
+const pk=el('div');pk.id='packet';$('nodes').append(pk);
+const stop=()=>{clearInterval(timer);timer=0;$('play').textContent='Play all'};
+Object.keys(Fl).forEach(k=>{const b=el('button','',k);b.onclick=()=>{stop();fl=k;st=0;step()};$('flows').append(b)});
+function step(quiet){
+ const S=Fl[fl],[a,z,t,d,c,n]=S[st],nd=[...document.querySelectorAll('.node')],used=new Set(S.flatMap(x=>[x[0],x[1]]));
+ [...$('flows').children].forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===fl)));
+ nd.forEach((e,i)=>{e.classList.toggle('off',!used.has(i));e.classList.toggle('on',i===a||i===z)});
+ $('sT').textContent=`Step ${st+1} of ${S.length}: ${t}`;$('sD').textContent=d;$('sN').textContent=n||'';$('sC').textContent=c;
+ $('prev').disabled=!st;$('next').disabled=st===S.length-1;
+ if(quiet||calm||!pk.animate)return;
+ const R=$('nodes').getBoundingClientRect(),mid=e=>{const r=e.getBoundingClientRect();return[r.left+r.width/2-R.left,r.top+r.height/2-R.top]};
+ const [x1,y1]=mid(nd[a]),[x2,y2]=mid(nd[z]);
+ pk.style.background=(a===4||z===4)?'var(--ink)':'var(--acc)';
+ pk.animate([{transform:`translate(${x1}px,${y1}px)`,opacity:0},{opacity:1,offset:.15},{opacity:1,offset:.85},{transform:`translate(${x2}px,${y2}px)`,opacity:0}],{duration:1100,easing:'ease-in-out'});
+ $('sT').animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:350});
+}
+$('next').onclick=()=>{stop();if(st<Fl[fl].length-1){st++;step()}};
+$('prev').onclick=()=>{stop();if(st>0){st--;step()}};
+$('play').onclick=()=>{if(timer)return stop();st=0;step();$('play').textContent='Stop';timer=setInterval(()=>{if(st>=Fl[fl].length-1)return stop();st++;step()},4200)};
+step(true);
+}
+{
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const V=[[1,'Banner and details','1.0'],[2,'Adds the forecast','1.0'],[3,'Adds the hourly chart','1.1']];let live=2;const pubd=new Set([1,2]);
+const need=v=>v[0]===3&&$('fb').checked?'1.0':v[2];
+function vers(m){
+ $('vers').replaceChildren(...V.map(v=>{const [n,t]=v,d=el('div','v'+(n===live?' live':''));const h=el('h3','',`Version ${n}`);if(n===live)h.append(el('em','','live'));else if(!pubd.has(n))h.append(el('small','','  draft, not served'));d.append(h,el('div','',t),el('small','',`needs renderer ${need(v)}`+(v[0]===3&&$('fb').checked?' (chart falls back to text)':'')));return d}));
+ const got=[];
+ $('who').replaceChildren(...[['New phone','1.1'],['Older phone','1.0']].map(([n,r])=>{const pick=V.filter(v=>v[0]<=live&&need(v)<=r).pop(),d=el('div','v');got.push(pick[0]);d.append(el('h3','',n),el('div','',`Has renderer ${r}`),el('b','',`Gets version ${pick[0]}`+(pick[0]===3&&r==='1.0'?', with a line of text for the chart':'')));return d}));
+ $('vnote').textContent=m||(live<3?`Version ${live} is live. Both phones can draw it.`:$('fb').checked?'Version 3 is live and the chart names a fallback, so the older phone gets version 3 too, with a short line of text where the chart would be. Nobody sees a broken screen.':'The older phone cannot draw the hourly chart. With no fallback named, it keeps version 2, the newest older version it can draw. Nobody sees a broken screen.');
+ $('pub').disabled=live===3;$('roll').disabled=live===1;
+ const e=document.querySelector('.v.live');if(m!==0&&e&&e.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)e.animate([{transform:'scale(1.04)'},{transform:'none'}],{duration:450});
+}
+$('pub').onclick=()=>{live=3;pubd.add(3);vers()};
+$('roll').onclick=()=>{live--;vers(`Rolled back: the live pointer moved to version ${live}. Nothing was deleted, and the next visit gets it.`)};
+$('fb').onchange=()=>vers();
+vers(0);
+}
+</script>
+</body>
+</html>
