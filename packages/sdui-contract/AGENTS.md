@@ -12,4 +12,5 @@ The contract between the BFF and every app: components and their Zod props, the 
   - **Changed meaning or a removed prop:** this needs a new component, such as `ChartV2`.
 - **Generated output:** after any change, run `npm run schemas:update`. It rewrites `contracts/screen/screen.schema.json`, and the tests fail until you do.
 - **Descriptions matter.** The component descriptions also go into Gemini's prompt in the studio, so keep them short and exact.
-- **Tests:** `src/contract.test.ts` and `src/json-schema.test.ts`.
+- **Studio-only code goes in `src/studio/`**, the `@weather-sdui/sdui-contract/studio` entry: example props, layout edits, form fields. Everything else here is downloaded by every visitor of the website, which has a 200 KB JavaScript budget.
+- **Tests:** `src/contract.test.ts` and `src/json-schema.test.ts`, and `src/studio/studio.test.ts`.

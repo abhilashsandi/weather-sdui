@@ -68,6 +68,11 @@ test.describe('accessibility, WCAG 2.2 AA with axe', () => {
     await page.goto(`${STUDIO}/screens/weather.home`);
     await expect(page.locator('.preview-frame').getByRole('heading', { name: 'Dallas, Texas' })).toBeVisible();
     await expectAccessible(page);
+    // The outline, with an element's form open: hero has text props bound to live data.
+    await page.getByRole('button', { name: 'Outline', exact: true }).click();
+    await page.getByRole('list', { name: 'Page outline' }).getByRole('button', { name: /^hero / }).click();
+    await expect(page.getByRole('region', { name: 'Element hero' })).toBeVisible();
+    await expectAccessible(page);
   });
 
   test('the flag service\'s page, and the new pages behind flags', async ({ browser, page }) => {

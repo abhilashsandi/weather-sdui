@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { Action, ActionList } from './actions.js';
 import { COMPONENT_TYPES, validateProps } from './catalog.js';
 import { ModuleManifest } from './modules.js';
-import { addElement } from './add-element.js';
 import { keepOnly } from './state.js';
 import { missingState, pruneForEntitlements, registryKey, Screen, ScreenTemplate, screenProblems, SCHEMA_VERSION, statePaths } from './screen.js';
 
@@ -143,40 +142,6 @@ describe('keepOnly', () => {
   it('finds nothing for no paths, or paths that lead nowhere', () => {
     expect(keepOnly(report, [])).toBeUndefined();
     expect(keepOnly(report, [['days', '9', 'sun'], ['city', 'name', 'more'], ['nope']])).toBeUndefined();
-  });
-});
-
-describe('addElement', () => {
-  const blank = { screenId: 'weather.test', rev: 'test-1', maxAgeSec: 60, spec: { root: 'page', elements: { page: { type: 'Stack', props: {}, children: ['text'] }, text: { type: 'Text', props: { text: 'Hello' } } } } };
-  /** The new layout; fails the test when there is none. */
-  const added = (template: unknown, type: (typeof COMPONENT_TYPES)[number]) => {
-    const result = addElement(template, type);
-    if ('problem' in result) throw new Error(result.problem);
-    return result;
-  };
-
-  it.each(COMPONENT_TYPES)('adds a %s that passes the contract as it is, last on the page', (type) => {
-    const { template, id } = added(blank, type);
-    const checked = ScreenTemplate.parse(template);
-    expect(checked.spec.elements.page!.children).toEqual(['text', id]);
-    expect(checked.spec.elements[id]!.type).toBe(type);
-    expect(missingState(checked.spec)).toEqual([]);
-  });
-
-  it('gives each one its own id and its own place in state, and leaves the layout it was given alone', () => {
-    const first = added(blank, 'TextField');
-    const second = added(first.template, 'TextField');
-    expect([first.id, second.id, added(blank, 'Text').id]).toEqual(['text-field', 'text-field-2', 'text-2']);
-    const { spec } = ScreenTemplate.parse(second.template);
-    expect(spec.state).toEqual({ added: { 'text-field': '', 'text-field-2': '' } });
-    expect(spec.elements['text-field-2']!.props.value).toEqual({ $bindState: '/added/text-field-2' });
-    expect(blank.spec.elements.page.children).toEqual(['text']);
-  });
-
-  it('says why when there is nothing to add to', () => {
-    expect(addElement([], 'Text')).toEqual({ problem: expect.stringContaining('"spec"') });
-    expect(addElement({ spec: { root: 'gone', elements: {} } }, 'Text')).toEqual({ problem: expect.stringContaining('"root"') });
-    expect(addElement({ spec: { root: 'a', elements: { a: { type: 'Text', props: {} } } } }, 'Text')).toEqual({ problem: expect.stringContaining('cannot hold') });
   });
 });
 

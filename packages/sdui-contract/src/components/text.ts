@@ -8,5 +8,4 @@ export const Text = defineComponent({
     text: Words.describe('The words to show.'),
     tone: z.enum(TONE).optional().describe('The colour of the text.'),
   }),
-  example: { props: { text: 'New text', tone: 'default' } },
 });

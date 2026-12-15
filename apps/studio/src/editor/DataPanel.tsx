@@ -1,36 +1,15 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import type { StateRow } from './state-rows';
 
 interface Props {
   /** The screen's state, filled with live data and the whole raw report: what the layout can bind to. */
-  state: unknown;
-}
-
-interface Row {
-  path: string;
-  /** What is there: a value, or how many items or fields. */
-  shown: string;
-  leaf: boolean;
+  rows: StateRow[];
 }
 
 /** Most rows a list shows at once; a filter finds the rest. */
 const LIMIT = 300;
-
-/** Every path in a value, such as /weather/temperature, depth first, with a short view of what is there. */
-function rowsOf(value: unknown, path = '', out: Row[] = []): Row[] {
-  if (Array.isArray(value)) {
-    if (path) out.push({ path, shown: `a list of ${value.length}`, leaf: false });
-    value.forEach((item, index) => rowsOf(item, `${path}/${index}`, out));
-  } else if (value && typeof value === 'object') {
-    const keys = Object.keys(value);
-    if (path) out.push({ path, shown: `${keys.length} ${keys.length === 1 ? 'field' : 'fields'}`, leaf: false });
-    for (const key of keys) rowsOf((value as Record<string, unknown>)[key], `${path}/${key}`, out);
-  } else {
-    out.push({ path, shown: JSON.stringify(value) ?? 'null', leaf: true });
-  }
-  return out;
-}
 
 /**
  * The data behind the preview, so a person editing the layout knows what to put. Every path can be
@@ -38,10 +17,9 @@ function rowsOf(value: unknown, path = '', out: Row[] = []): Row[] {
  * backend's raw answer: the BFF sends an app only the ones its layout binds, so any of them can be
  * used with no code change.
  */
-export function DataPanel({ state }: Props) {
+export function DataPanel({ rows }: Props) {
   const [filter, setFilter] = useState('');
   const [copied, setCopied] = useState('');
-  const rows = useMemo(() => rowsOf(state), [state]);
   const wanted = filter.trim().toLowerCase();
   const found = wanted ? rows.filter((row) => row.path.toLowerCase().includes(wanted)) : rows;
   const shown = found.slice(0, LIMIT);

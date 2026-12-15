@@ -2,16 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { addElement, type ComponentType } from '@weather-sdui/sdui-contract';
+import type { ComponentType } from '@weather-sdui/sdui-contract';
+import { addElement } from '@weather-sdui/sdui-contract/studio';
 import { adminFromBrowser, DELETE_PAGE, pretty, PROPOSE, PUBLISH, RETIRE, SAVE_DRAFT, SCREEN_PAGE, SET_PAGE_HIDDEN, TAKE_DOWN_PAGE, type PageInfo, type AssistantStatus, type RendererInfo, type AuditEntry, type Proposal, type ScreenSummary, type ScreenVersion } from '../admin';
 import { AssistantBox } from './AssistantBox';
 import { ChangeLog } from './ChangeLog';
 import { DataPanel } from './DataPanel';
 import { DiffView } from './DiffView';
 import type { Reveal } from './JsonEditor';
-import { LayoutPane } from './LayoutPane';
+import { LayoutPane, type LayoutView } from './LayoutPane';
 import { PagePanel } from './PagePanel';
 import { PreviewPane } from './PreviewPane';
+import { rowsOf } from './state-rows';
 import { StatusLine, type Status } from './StatusLine';
 import { usePreview, type Parsed } from './usePreview';
 import { VersionsTable } from './VersionsTable';
@@ -25,6 +27,14 @@ export interface PageData {
 }
 
 const NAME_KEY = 'studio-editor-name';
+const VIEW_KEY = 'studio-layout-view';
+
+/** A change made with a button or the form, kept so Undo can take it back. */
+interface Step {
+  name: string;
+  before: string;
+  after: string;
+}
 
 /**
  * The editor for one screen: the layout JSON beside the app's real renderer filled with live
@@ -50,11 +60,18 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
   const [compare, setCompare] = useState<{ label: string; text: string; before?: { label: string; text: string } } | undefined>();
   const [asking, setAsking] = useState(false);
   const [reveal, setReveal] = useState<Reveal>();
+  const [view, setView] = useState<LayoutView>('json');
+  // The element picked in the outline.
+  const [selected, setSelected] = useState<string>();
+  const [steps, setSteps] = useState<Step[]>([]);
   // The editor's text right now, for code that resumes after a call and must not overwrite newer typing.
   const textRef = useRef(text);
   textRef.current = text;
 
-  useEffect(() => setName(localStorage.getItem(NAME_KEY) ?? ''), []);
+  useEffect(() => {
+    setName(localStorage.getItem(NAME_KEY) ?? '');
+    if (localStorage.getItem(VIEW_KEY) === 'outline') setView('outline');
+  }, []);
   const editor = name.trim() || 'studio user';
 
   const live = data.versions.find((v) => v.live);
@@ -69,6 +86,11 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
     }
   }, [text]);
   const preview = usePreview(parsed, city, editor, persona);
+  // While the layout has a problem the preview is empty; the form keeps offering the last data.
+  const state = preview.screen?.spec.state;
+  const lastState = useRef(state);
+  if (state) lastState.current = state;
+  const stateRows = useMemo(() => (lastState.current ? rowsOf(lastState.current) : []), [state]);
   const dirty = text !== pretty(data.versions.find((v) => v.version === openVersion)?.template ?? {});
   const canSave = !busy && !('error' in parsed) && preview.problems.length === 0 && !preview.checking;
 
@@ -240,7 +262,43 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
     }
   }
 
-  /** Puts a component at the end of the page, with example props, and shows it in the JSON. */
+  const show = (next: LayoutView) => {
+    setView(next);
+    localStorage.setItem(VIEW_KEY, next);
+  };
+
+  /** Puts a changed layout in the editor, as a step Undo can take back. */
+  function change(template: unknown, name: string) {
+    const after = pretty(template);
+    const before = textRef.current;
+    if (after === before) return after;
+    setText(after);
+    setSteps((all) => {
+      const last = all.at(-1);
+      // Typing in one field is one step, not one for each letter.
+      if (last?.name === name && name.startsWith('set ') && last.after === before) return [...all.slice(0, -1), { ...last, after }];
+      return [...all, { name, before, after }].slice(-50);
+    });
+    return after;
+  }
+
+  // Only while the text is still what the last step made: later typing is never thrown away.
+  const lastStep = steps.at(-1);
+  const canUndo = lastStep !== undefined && lastStep.after === text;
+  const undo = () => {
+    if (!canUndo) return;
+    setText(lastStep.before);
+    setSteps((all) => all.slice(0, -1));
+  };
+
+  /** Selects an element in the JSON, as `pretty` writes it: its name six spaces in, up to the brace that closes it. */
+  function revealIn(json: string, id: string) {
+    const start = json.indexOf(`\n      ${JSON.stringify(id)}: {`, json.indexOf('\n    "elements": {'));
+    if (start < 0) return;
+    setReveal({ from: start + 1, to: json.indexOf('\n      }', start) + '\n      }'.length });
+  }
+
+  /** Puts a component at the end of the page, with example props, and shows it. */
   function add(type: ComponentType) {
     if ('error' in parsed) return;
     const result = addElement(parsed.value, type);
@@ -248,16 +306,23 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
       setStatus({ tone: 'danger', text: `Nothing was added. ${result.problem}` });
       return;
     }
-    const after = pretty(result.template);
-    // Where `pretty` writes an element: its name six spaces in, up to the brace that closes it.
-    const from = after.indexOf(`\n      "${result.id}": {`, after.indexOf('\n    "elements": {')) + 1;
-    const end = after.indexOf('\n      }', from);
-    setText(after);
-    setReveal({ from, to: end + '\n      }'.length });
+    revealIn(change(result.template, `add ${result.id}`), result.id);
+    setSelected(result.id);
     setStatus({
       tone: 'info',
-      text: `Added "${result.id}" at the end of the page. To move it, move its name in a "children" list. Ctrl+Z in the editor takes it out.`,
+      text:
+        view === 'outline'
+          ? `Added "${result.id}" at the end of the page. Change it below, or move it up.`
+          : `Added "${result.id}" at the end of the page. To move it, use the outline, or move its name in a "children" list.`,
     });
+  }
+
+  function showInJson(id: string) {
+    if ('error' in parsed) return;
+    const json = pretty(parsed.value);
+    setText(json);
+    show('json');
+    revealIn(json, id);
   }
 
   const open = (version: ScreenVersion) => {
@@ -300,6 +365,18 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
 
       <div className="editor-grid">
         <LayoutPane
+          view={view}
+          onView={show}
+          outline={{
+            template: 'error' in parsed ? undefined : parsed.value,
+            selected,
+            onSelect: setSelected,
+            onChange: change,
+            canUndo,
+            onUndo: undo,
+            onShowJson: showInJson,
+            data: stateRows,
+          }}
           text={text}
           onText={setText}
           reveal={reveal}
@@ -315,7 +392,7 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
         <PreviewPane preview={preview} city={city} onCity={setCity} persona={persona} onPersona={setPersona} editor={editor} onNotice={(message) => setStatus({ tone: 'info', text: message })} />
       </div>
 
-      <DataPanel state={preview.screen?.spec.state} />
+      <DataPanel rows={stateRows} />
 
       {compare && (
         <section aria-labelledby="compare-heading" className="studio-section">

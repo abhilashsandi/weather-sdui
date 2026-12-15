@@ -52,13 +52,17 @@ export function JsonEditor({ value, onChange, reveal }: Props) {
   useEffect(() => {
     const editor = view.current;
     if (!editor || editor.state.doc.toString() === value) return;
-    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value }, selection: { anchor: 0 }, scrollIntoView: true });
+    // Hidden behind the outline, there is nothing to scroll.
+    const shown = parent.current?.offsetParent != null;
+    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value }, selection: { anchor: 0 }, scrollIntoView: shown });
   }, [value]);
 
   // After the effect above, so the range is found in the new text. Focus stays where it is.
   useEffect(() => {
     const editor = view.current;
-    if (!editor || !reveal || reveal.to > editor.state.doc.length) return;
+    if (!editor || !reveal || reveal.to > editor.state.doc.length || parent.current?.offsetParent == null) return;
+    // The whole editor first: on a short window the element could be in the editor but below the window's edge.
+    parent.current.scrollIntoView({ block: 'nearest' });
     editor.dispatch({ selection: { anchor: reveal.from, head: reveal.to }, effects: EditorView.scrollIntoView(reveal.from, { y: 'start', yMargin: 40 }) });
   }, [reveal]);
 

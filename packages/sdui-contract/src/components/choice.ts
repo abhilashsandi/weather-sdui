@@ -18,15 +18,4 @@ export const Choice = defineComponent({
     value: z.union([z.string().max(40), BindStateRef]).describe('Use { "$bindState": "/search/by" } so choosing changes state.'),
     options: z.union([z.array(ChoiceOption).min(1).max(6), StateRef]).describe('The options, in order, or { "$state": "/search/options" }.'),
   }),
-  example: {
-    props: {
-      label: 'Pick one',
-      value: { $bindState: '/added/choice' },
-      options: [
-        { value: 'first', label: 'First' },
-        { value: 'second', label: 'Second' },
-      ],
-    },
-    start: 'first',
-  },
 });

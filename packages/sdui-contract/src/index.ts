@@ -1,5 +1,4 @@
 export * from './actions.js';
-export * from './add-element.js';
 export * from './catalog.js';
 export * from './components/index.js';
 export * from './graph.js';

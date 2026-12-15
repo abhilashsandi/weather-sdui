@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { ActionList } from '../actions.js';
 import { textOrState } from '../state.js';
 
 /** Text written in the layout itself, such as a button label. */
@@ -12,16 +11,6 @@ export const Words = textOrState(Fixed);
 export interface ComponentDefinition<P extends z.ZodType = z.ZodType> {
   props: P;
   description: string;
-  /**
-   * What the studio's "Add a component" puts in a layout: valid as it is, with the optional props
-   * filled in too, so a person sees what can be set.
-   */
-  example: {
-    props: z.input<P>;
-    on?: { press?: ActionList };
-    /** For a prop bound with $bindState: its value before anyone types or chooses. */
-    start?: string;
-  };
   /** Containers take children in json-render's default slot. */
   container?: true;
   /** The first renderer version that can draw it (semver). Leave out for 1.0.0. */

@@ -89,6 +89,74 @@ test('a component added from the list lands at the end of the page, ready to sav
   await expect(add).toBeDisabled();
 });
 
+test('the outline adds, moves, changes and removes elements without the JSON', async ({ page }) => {
+  await page.goto(`${STUDIO}/screens/weather.home`);
+  const preview = page.locator('.preview-frame');
+  await expect(preview.getByRole('heading', { name: 'Dallas, Texas' })).toBeVisible();
+  await page.getByRole('button', { name: 'Outline', exact: true }).click();
+  const rows = page.getByRole('list', { name: 'Page outline' });
+  const names = () => rows.getByRole('listitem').locator('button > span:first-child').allTextContents();
+
+  // Add: the new element is picked, last on the page, with its form open.
+  await page.getByLabel('Add a component').selectOption('Text');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const element = page.getByRole('region', { name: 'Element text' });
+  await expect(element).toBeVisible();
+  expect((await names()).at(-1)).toBe('text');
+  await expect(element.getByRole('button', { name: 'Move down' })).toHaveAttribute('aria-disabled', 'true');
+
+  // Change its words and its colour.
+  await element.getByRole('textbox', { name: 'Text' }).fill('Pack an umbrella');
+  await element.getByLabel('Tone').selectOption('muted');
+  await expect(preview.getByText('Pack an umbrella')).toHaveClass(/ui-tone-muted/);
+
+  // Live data: pick a field by its path, see its value now, and see it in the preview.
+  await element.getByRole('checkbox', { name: 'Live data for Text' }).check();
+  const path = element.getByRole('combobox', { name: 'Text' });
+  await path.fill('/weather/nowhere');
+  await path.blur();
+  await expect(element.getByRole('alert')).toContainText('There is no "/weather/nowhere"');
+  await path.fill('/weather/place');
+  await expect(element.getByText('Now: "Dallas, Texas"')).toBeVisible();
+  await expect(preview.locator('p.ui-text', { hasText: 'Dallas, Texas' })).toBeVisible();
+
+  // Move it up by keyboard, then into another element.
+  const before = (await names()).filter((name) => name !== 'text');
+  await element.getByRole('button', { name: 'Move up' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(element.getByRole('button', { name: 'Move down' })).toHaveAttribute('aria-disabled', 'false');
+  await element.getByLabel('Move into which element').selectOption('now');
+  await element.getByRole('button', { name: 'Move into' }).click();
+  await expect(rows.getByRole('button', { name: /^text .* in now$/ })).toBeVisible();
+
+  // Undo twice: out of "now", then back at the end.
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  await undo.click();
+  await undo.click();
+  expect(await names()).toEqual([...before, 'text']);
+
+  // Remove: focus goes to a neighbour, not to the top of the page.
+  await element.getByRole('button', { name: 'Remove' }).click();
+  expect(await names()).toEqual(before);
+  await expect(rows.locator('button[aria-pressed="true"]')).toBeFocused();
+  await undo.click();
+  expect(await names()).toEqual([...before, 'text']);
+
+  // The same layout as JSON, at the same element.
+  await rows.getByRole('button', { name: /^text / }).click();
+  await element.getByRole('button', { name: 'Show in JSON' }).click();
+  const json = page.getByRole('textbox', { name: 'Layout JSON' });
+  await expect(json.getByText('"/weather/place"').last()).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Save as draft' })).toBeEnabled();
+
+  // Typing in the JSON is never thrown away by the outline's Undo.
+  await json.focus();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText(' ');
+  await page.getByRole('button', { name: 'Outline', exact: true }).click();
+  await expect(undo).toBeDisabled();
+});
+
 test('the studio will not save a layout that breaks the contract', async ({ page }) => {
   await page.goto(`${STUDIO}/screens/weather.home`);
   const broken = structuredClone(layout);

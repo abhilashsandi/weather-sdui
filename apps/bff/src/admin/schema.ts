@@ -79,8 +79,6 @@ export const typeDefs = /* GraphQL */ `
   type Preview {
     screen: JSON
     problems: [String!]!
-    "What the screen's module gets from its backend for these params, whole, before the loader picks from it. Null when the module does not say."
-    backend: JSON
   }
 
   type SaveResult {

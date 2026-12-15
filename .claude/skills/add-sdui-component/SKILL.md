@@ -15,10 +15,9 @@ For a **new prop** on an existing component, skip to "Adding a prop".
 2. **Write the contract.** Create `packages/sdui-contract/src/components/<kebab-name>.ts` with `defineComponent`:
    - a `description` of one sentence. Gemini reads it in the studio, so make it exact.
    - `props` as a `z.strictObject`. Use `Words` and `Fixed` from `fields.ts` for text, and `StateRef`/`BindStateRef` from `state.ts` for values read from or written to state. Every prop has `.describe()`.
-   - `example`: props that are valid as they are, the optional ones included. The studio's "Add a component" inserts it, and a contract test checks it.
    - `since`: the next renderer version.
 
-   Add it to `components` in `components/index.ts`.
+   Add it to `components` in `components/index.ts`, and its example to `src/studio/examples.ts`: props valid as they are, the optional ones included. The studio's "Add a component" inserts it, and a test checks it.
 3. **Raise the version.** In `src/renderer.ts`, raise `RENDERER_VERSION` (minor version for an addition) and append it to `SUPPORTED_RENDERERS`.
 4. **Write the web component.** Create `packages/ui-web/src/components/<Name>.tsx`, typed `CatalogComponent<'<Name>'>`, reading props through `resolved(props)`. Add it to `components/index.ts`. Use semantic HTML and visible focus. A component that shows data gets the `ui-data` class so skeletons cover it (`docs/rendering.md`).
 5. **Write the web styles.** Add a `.ui-<name>` block in `packages/ui-web/src/styles.css`, using only `var(--token)` values from `packages/design-tokens/src/tokens.css`.

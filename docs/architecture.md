@@ -396,11 +396,11 @@ not resolve it. `.github/CODEOWNERS` names who reviews each folder.
 
 ### Adding a component
 
-1. `packages/sdui-contract/src/components/<name>.ts`: its Zod props, description, `example`
-   (what the studio's **Add a component** inserts), and `since`, the renderer version that first
-   draws it; then add it to `components/index.ts`. Raise
+1. `packages/sdui-contract/src/components/<name>.ts`: its Zod props, description, and `since`,
+   the renderer version that first draws it; then add it to `components/index.ts`. Raise
    `RENDERER_VERSION` in `src/renderer.ts` and add it to `SUPPORTED_RENDERERS`. Run
    `npm run schemas:update` so `contracts/screen/screen.schema.json` includes it.
+   Add its example to `src/studio/examples.ts`, which the studio's **Add a component** inserts.
 2. `packages/ui-web/src/components/<Name>.tsx`: its React component, then add it to
    `components/index.ts`. TypeScript fails until both sides have it.
 3. Its styles in `packages/ui-web/src/styles.css`, from token variables only.
@@ -455,8 +455,7 @@ The studio checks and previews the new component as soon as the BFF and studio a
 1. Create `modules/<name>/` with `module.json`, `screens/`, `bff/` and `web/`, shaped like
    the weather module.
 2. In `bff/index.ts`, export a `BffModule`: GraphQL types and resolvers, a data loader per
-   screen, and per-request context. Optionally `inspect`, which gives the studio's Data panel the
-   backend's whole answer for a screen.
+   screen, and per-request context.
 3. In `web/index.ts`, export a `WebModule`: mutation documents and widgets.
 4. Add it to `apps/bff/src/modules.ts`, `apps/web/src/modules.ts` and `apps/web/app/modules.css`.
 

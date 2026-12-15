@@ -102,11 +102,7 @@ export function adminResolvers({ registry, store, pages, modules, fill, assistan
           const template = ScreenTemplate.parse(args.template);
           // The whole report, so the studio's Data panel lists every field a layout could bind.
           const filled = await fill(template, params.data, as, undefined, true);
-          // The backend's whole answer, so the studio can show what else the page could use.
-          const loader = template.page?.dataFrom ?? (pages.ownerOf(template.screenId) ? template.screenId : (await pages.studio(template.screenId))?.dataFrom);
-          const owner = loader ? modules.find((module) => Object.hasOwn(module.screens, loader)) : undefined;
-          const backend = owner?.inspect && loader ? await owner.inspect(loader, params.data, as).catch(() => null) : null;
-          return { screen: filled.screen ?? null, problems: filled.problems, backend };
+          return { screen: filled.screen ?? null, problems: filled.problems };
         } catch (error) {
           if (error instanceof GraphQLError && error.extensions?.code === 'FORBIDDEN') {
             return { screen: null, problems: [`${error.message} Preview it as another persona.`] };

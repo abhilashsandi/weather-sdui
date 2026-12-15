@@ -71,6 +71,37 @@ h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
 .editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 @media (max-width: 64rem) { .editor-grid { grid-template-columns: minmax(0, 1fr); } }
 .editor-pane { min-width: 0; }
+.layout-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; }
+.layout-head h2 { margin: 0; }
+.view-tabs { display: inline-flex; border: 1px solid var(--color-line); border-radius: 999px; padding: 0.15rem; background: var(--color-surface); }
+.view-tabs button { min-height: 2.25rem; padding: 0 0.85rem; border: 0; border-radius: 999px; background: none; color: var(--color-muted); font: 600 0.85rem var(--font-sans); cursor: pointer; }
+.view-tabs button[aria-pressed='true'] { background: var(--color-ink); color: var(--color-surface); }
+.button[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+
+.outline-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
+.outline-head p { margin: 0; font-size: 0.85rem; }
+.outline ul { max-height: 20rem; overflow: auto; margin: 0; padding: 0.35rem; list-style: none; border: 1px solid var(--color-line); border-radius: 0.6rem; background: var(--color-surface); }
+.outline li button { display: flex; align-items: baseline; gap: 0.5rem; width: 100%; min-height: 2rem; padding: 0.25rem 0.6rem; border: 0; border-radius: 0.4rem; background: none; color: inherit; font: 600 0.88rem var(--font-sans); text-align: left; cursor: pointer; }
+.outline li button:hover { background: var(--color-paper); }
+.outline li button[aria-pressed='true'] { background: var(--color-ink); color: var(--color-surface); }
+.outline-type { font-weight: 400; font-size: 0.8rem; color: var(--color-muted); }
+.outline-hint { flex: 1; min-width: 0; overflow: hidden; font-weight: 400; font-size: 0.8rem; color: var(--color-muted); text-overflow: ellipsis; white-space: nowrap; }
+.outline li button[aria-pressed='true'] :is(.outline-type, .outline-hint) { color: inherit; }
+.outline-element { margin-top: 0.75rem; padding: 0.9rem 1rem; border: 1px solid var(--color-line); border-radius: 0.6rem; background: var(--color-surface); }
+.outline-element h3 { margin: 0 0 0.6rem; font-size: 1rem; }
+.outline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.outline-into { display: inline-flex; gap: 0.25rem; }
+
+.props-form { display: grid; gap: 0.9rem; margin-top: 1rem; }
+.props-form p { margin: 0.25rem 0 0; font-size: 0.8rem; line-height: 1.4; }
+.prop-field-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.3rem; font-size: 0.85rem; }
+.prop-name { font-weight: 600; }
+.prop-name .studio-muted { font-weight: 400; }
+.prop-field-head label { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 1.5rem; }
+.outline-element :is(select, input:not([type='checkbox'])) { box-sizing: border-box; min-height: 2.25rem; padding: 0 0.6rem; border: 1px solid var(--color-line); border-radius: 0.5rem; background: var(--color-surface); color: inherit; font: 400 0.9rem var(--font-sans); }
+.prop-field :is(select, input:not([type='checkbox'])) { width: 100%; }
+.props-form .field-problem { color: var(--color-danger); }
+
 .add-component { margin-bottom: 0.75rem; }
 .add-component-row { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
 .add-component-row .studio-field { flex: 0 1 18rem; }

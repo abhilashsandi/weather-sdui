@@ -7,5 +7,4 @@ export const Heading = defineComponent({
     text: Words.describe('The heading.'),
     subtitle: Words.optional().describe('A line below it.'),
   }),
-  example: { props: { text: 'New heading', subtitle: 'A line below it' } },
 });

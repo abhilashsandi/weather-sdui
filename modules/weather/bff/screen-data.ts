@@ -78,21 +78,6 @@ const linkTo = (path: string, params: Record<string, string>) => `${path}?${new 
  * the checked input, the units, and the report from the backend when the input is valid.
  */
 /**
- * For the studio: the weather backend's whole report for the place the params ask for, as the
- * typed client gives it. The loaders pick what each screen shows from it.
- */
-export async function inspectWeather(params: Record<string, string>, ctx: Parameters<ScreenData>[1]): Promise<unknown> {
-  const { source } = ctx.modules.weather as WeatherContext;
-  // The studio may look at a search that is turned off.
-  const feature = featureFor(params, FEATURES)!;
-  const asked = params[feature.manifest.input.param] ?? feature.defaultValue;
-  const parsed = feature.input.safeParse(asked);
-  if (!parsed.success) return { problem: parsed.error.issues[0]?.message ?? 'Check what you typed.' };
-  const result = await source.get(feature.place(parsed.data));
-  return result.ok ? result.report : { problem: result.detail, reason: result.reason };
-}
-
-/**
  * The place a weather page is for, the same way on every page: the search chosen by `by` (or by
  * which input is set), its checked value, the units, and the report, or why there is none. `out`
  * is the params that name this place, such as { by: 'airport', airport: 'DFW', units: 'F' }:

@@ -8,8 +8,4 @@ export const Button = defineComponent({
     label: Fixed.describe('The words on the button.'),
     emphasis: z.enum(EMPHASIS).optional().describe('Default: primary.'),
   }),
-  example: {
-    props: { label: 'Press me', emphasis: 'secondary' },
-    on: { press: { action: 'toast', params: { message: 'You pressed the button.' } } },
-  },
 });

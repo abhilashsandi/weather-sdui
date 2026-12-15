@@ -143,9 +143,4 @@ export interface BffModule {
   screens: Record<string, ScreenData>;
   /** Per-request data access, stored at `ctx.modules[manifest.id]`. */
   context?(base: Omit<BffContext, 'modules' | 'screen'>): unknown;
-  /**
-   * For the studio: what this module's backend gives for a screen and its params, whole, before
-   * the loader picks from it, so a person can see what a page could show. Never sent to an app.
-   */
-  inspect?(screenId: string, params: Record<string, string>, ctx: BffContext): Promise<unknown>;
 }

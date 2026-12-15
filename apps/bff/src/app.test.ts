@@ -570,25 +570,20 @@ describe('static pages', () => {
 });
 
 describe('the studio preview', () => {
-  const PREVIEW = 'query($t: JSON!, $p: JSON) { preview(template: $t, params: $p) { screen problems backend } }';
+  const PREVIEW = 'query($t: JSON!, $p: JSON) { preview(template: $t, params: $p) { screen problems } }';
 
-  it('shows the screen\'s state, and the backend\'s whole answer for the same place', async () => {
+  it('shows the screen\'s state with the whole raw report, also for a studio page\'s data source', async () => {
     const { admin } = await setup();
     const template = (await admin('{ version(screenId: "weather.home", version: 1) { template } }')).body.data?.version.template;
-    const { screen, backend } = (await admin(PREVIEW, { t: template, p: { city: 'Dallas' } })).body.data?.preview;
-    expect(screen.spec.state.weather).toMatchObject({ place: 'Dallas, Texas' });
-    // More than the screen shows: every reading, each day's hours, the place's coordinates.
-    expect(backend.city).toMatchObject({ name: 'Dallas', latitude: 32.783 });
-    expect(backend.days[1].hours).toHaveLength(8);
-    expect(backend.hours[0]).toHaveProperty('thunderChance');
-  });
-
-  it('gives the backend\'s problem for an unknown place, and the same answer for a studio page\'s data source', async () => {
-    const { admin } = await setup();
-    const template = (await admin('{ version(screenId: "weather.home", version: 1) { template } }')).body.data?.version.template;
-    expect((await admin(PREVIEW, { t: template, p: { city: 'Atlantis' } })).body.data?.preview.backend).toMatchObject({ reason: 'not_found' });
     const page = { ...template, screenId: 'weather.today', page: { path: '/weather/today', title: 'Today', dataFrom: 'weather.home' } };
-    expect((await admin(PREVIEW, { t: page, p: { city: 'Dallas' } })).body.data?.preview.backend.city.name).toBe('Dallas');
+    for (const t of [template, page]) {
+      const { state } = (await admin(PREVIEW, { t, p: { city: 'Dallas' } })).body.data?.preview.screen.spec;
+      expect(state.weather).toMatchObject({ place: 'Dallas, Texas' });
+      // More than the screen shows: every reading, each day's hours, the place's coordinates.
+      expect(state.report.city).toMatchObject({ name: 'Dallas', latitude: 32.783 });
+      expect(state.report.days[1].hours).toHaveLength(8);
+      expect(state.report.hours[0]).toHaveProperty('thunderChance');
+    }
   });
 });
 

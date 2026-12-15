@@ -120,7 +120,7 @@ part of the app's federated graph.
 | `screens` | Every screen with its live and newest version |
 | `versions(screenId)`, `version(screenId, version)` | Saved versions, newest first, with the layout JSON |
 | `audit(screenId)` | The change log, newest first |
-| `preview(template, params, persona)` | Checks a layout and fills it with real data, as the app would get it, without saving. `backend` is what the module's backend gave for the same params, whole (the module's `inspect`) |
+| `preview(template, params, persona)` | Checks a layout and fills it with real data, as the app would get it, without saving. Its state holds the whole raw report, at `/report` |
 | `saveDraft(screenId, template, baseVersion, note)` | Saves a new version as a draft. Answers `problems` when the layout breaks the contract and `conflict` when someone saved first |
 | `publish(screenId, version, note)` | Makes a version live. An older version is a rollback. A retired version is refused |
 | `retire(screenId, version, note)` | Takes a version out of use for good. The live version is refused |
@@ -155,9 +155,14 @@ On a screen's page:
 
 1. **Edit the JSON** in CodeMirror. Broken JSON is underlined as you type. **Add a component**
    lists the whole catalog: **Add** puts the chosen one at the end of the page with example props
-   (its `example` in `packages/sdui-contract/src/components/`) and an id of its own, and selects it
-   in the JSON. Change its props there, and move its name in a `children` list to move it. A text
-   box or a choice also gets its own place in `state`, `/added/<id>`.
+   (from `packages/sdui-contract/src/studio/examples.ts`) and an id of its own, and selects it. A
+   text box or a choice also gets its own place in `state`, `/added/<id>`.
+   **Outline** shows the same layout as a list of its elements. Pick one to move it up, down or
+   into another element, remove it with everything under it, or change its props in a form. The
+   form is made from the component's Zod props, so it always matches the contract. **Live data** on
+   a prop binds it to a field of the screen's data, chosen from a list with live values. **Undo**
+   takes back changes made here, until the JSON is typed in. Actions (`on`), `visible` and lists
+   are set in the JSON.
 2. **The preview updates** after a short pause: the studio sends the layout to `preview`, which
    checks it and fills it with real weather for the city you choose. The app's own renderer draws
    it. Buttons in the preview do not call the BFF. **Preview as persona** shows it as Everyday or
