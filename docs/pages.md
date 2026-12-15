@@ -1,5 +1,8 @@
 # Adding a page: in code, or in the studio
 
+For the steps to follow, with code to copy, see [add-a-page-or-api.md](add-a-page-or-api.md). This is the
+reference: what each way writes, and what the BFF checks.
+
 A page is three things: a **route** (its address and menu title), a **data loader** in the BFF,
 and a **layout** in the screen registry. There are two ways to add one, depending on whether the
 page needs data the BFF does not load yet.

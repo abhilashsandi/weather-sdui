@@ -144,7 +144,8 @@ page updates after a button press, and the loading skeletons.
 [docs/features.md](docs/features.md) explains features (weather by city, by zip code, by airport, by latitude and longitude), how
 to add one or turn one off, and the plan and open questions for feature flags.
 [docs/personas.md](docs/personas.md) explains personas: the demo sign-in, layout variants, parts and
-pages only some people get, and the folders for them. [docs/pages.md](docs/pages.md) explains the
+pages only some people get, and the folders for them. [docs/add-a-page-or-api.md](docs/add-a-page-or-api.md)
+is the step-by-step guide to adding a page or an API, and checking it in. [docs/pages.md](docs/pages.md) explains the
 two ways to add a page: the page generator for a page with new data, and New page in the studio for
 a page that shows data a module already loads, with no deploy.
 

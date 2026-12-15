@@ -46,6 +46,8 @@ e2e/             Playwright tests against a fake wttr.in and a fake Gemini
 docs/            Architecture; read docs/decision-trees.md before adding something
 ```
 
+Adding a page or connecting an API: follow `docs/add-a-page-or-api.md`.
+
 ## Rules that always apply
 
 - **Boundaries:**
