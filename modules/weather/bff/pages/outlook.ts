@@ -53,5 +53,5 @@ export const outlookPage: ScreenData = async (params, ctx) => {
     return { params: found.out, state, maxAgeSec: 0 };
   }
   const state: OutlookPageState = { status: 'ok', place: found.feature.heading(found.report, found.value).place, notice: '', days: outlookDays(found.report, found.units) };
-  return { params: found.out, state, maxAgeSec: 600 };
+  return { params: found.out, state, report: found.report, maxAgeSec: 600 };
 };

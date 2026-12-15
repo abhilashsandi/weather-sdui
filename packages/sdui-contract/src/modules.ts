@@ -115,7 +115,17 @@ export type ScreenData = (
    * it has an input box for. Left out in some tests.
    */
   layout?: ScreenSpec,
-) => Promise<{ params: Record<string, string>; state: Record<string, unknown>; maxAgeSec?: number }>;
+) => Promise<{
+  params: Record<string, string>;
+  state: Record<string, unknown>;
+  maxAgeSec?: number;
+  /**
+   * Everything the loader got from its backend, raw. The BFF puts it in the screen's state at
+   * `/report`, so a layout can bind any of it (`{ "$state": "/report/days/1/sunHours" }`) with no
+   * code change. Only the fields the layout binds are sent to an app; the studio preview gets all.
+   */
+  report?: unknown;
+}>;
 
 /**
  * The loader for a page with no data of its own, such as a help or about page: everything it

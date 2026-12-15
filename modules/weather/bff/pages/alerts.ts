@@ -74,5 +74,5 @@ export const alertsPage: ScreenData = async (params, ctx) => {
   const slots = empty().map((slot, index) => (alerts[index] ? { show: true, ...alerts[index]! } : slot));
   const summary = alerts.length === 0 ? 'No weather alerts for the next three days.' : `${alerts.length} ${alerts.length === 1 ? 'alert' : 'alerts'} for the next three days.`;
   const state: AlertsPageState = { status: 'ok', place: found.feature.heading(report, found.value).place, summary, alerts: slots };
-  return { params: found.out, state, maxAgeSec: 300 };
+  return { params: found.out, state, report, maxAgeSec: 300 };
 };

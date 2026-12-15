@@ -151,6 +151,7 @@ export const weatherHome: ScreenData = async (params, ctx, layout) => {
   return {
     params: out,
     state: { ...state, status: 'ok', notice: { title: '', message: '' }, weather: weatherState(report!, units, feature.heading(report!, value)) },
+    report,
   };
 };
 
@@ -195,6 +196,7 @@ export const weatherStation: ScreenData = async (params, ctx) => {
   return {
     params: out,
     state: { status: 'ok', notice: { title: '', message: '' }, links, readings: readingsState(report!, units, feature.heading(report!, value).place) },
+    report,
     maxAgeSec: 0,
   };
 };

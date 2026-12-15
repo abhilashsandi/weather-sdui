@@ -3,10 +3,8 @@
 import { useMemo, useState } from 'react';
 
 interface Props {
-  /** The screen's state, filled with live data: what the layout can bind to. */
+  /** The screen's state, filled with live data and the whole raw report: what the layout can bind to. */
   state: unknown;
-  /** What the module's backend gives for the same params, whole: what a loader could add. */
-  backend: unknown;
 }
 
 interface Row {
@@ -35,22 +33,21 @@ function rowsOf(value: unknown, path = '', out: Row[] = []): Row[] {
 }
 
 /**
- * The data behind the preview, so a person editing the layout knows what to put. "In the screen"
- * lists the screen's state: each path can be bound as { "$state": "/path" }, and Copy puts that
- * on the clipboard. "From the backend" lists everything the module's backend gave for the same
- * place: a field there that the screen lacks needs a change in the loader first.
+ * The data behind the preview, so a person editing the layout knows what to put. Every path can be
+ * bound as { "$state": "/path" }, and Copy puts that on the clipboard. Paths under /report are the
+ * backend's raw answer: the BFF sends an app only the ones its layout binds, so any of them can be
+ * used with no code change.
  */
-export function DataPanel({ state, backend }: Props) {
-  const [tab, setTab] = useState<'screen' | 'backend'>('screen');
+export function DataPanel({ state }: Props) {
   const [filter, setFilter] = useState('');
   const [copied, setCopied] = useState('');
-  const rows = useMemo(() => rowsOf(tab === 'screen' ? state : backend), [tab, state, backend]);
+  const rows = useMemo(() => rowsOf(state), [state]);
   const wanted = filter.trim().toLowerCase();
   const found = wanted ? rows.filter((row) => row.path.toLowerCase().includes(wanted)) : rows;
   const shown = found.slice(0, LIMIT);
 
   async function copy(path: string) {
-    const text = tab === 'screen' ? `{ "$state": "${path}" }` : path;
+    const text = `{ "$state": "${path}" }`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(`Copied ${text}`);
@@ -60,60 +57,55 @@ export function DataPanel({ state, backend }: Props) {
   }
 
   return (
-    <section className="data-panel" aria-labelledby="data-heading">
-      <div className="data-head">
+    // Closed until wanted: the layout and preview stay in view, and the table gets the full width when opened.
+    <details className="studio-section data-panel">
+      <summary>
         <h2 id="data-heading">Data</h2>
-        <div className="data-tabs" role="group" aria-label="Which data">
-          <button type="button" aria-pressed={tab === 'screen'} onClick={() => setTab('screen')}>
-            In the screen
-          </button>
-          <button type="button" aria-pressed={tab === 'backend'} onClick={() => setTab('backend')} disabled={backend == null}>
-            From the backend
-          </button>
-        </div>
-      </div>
-      <p className="studio-muted">
-        {tab === 'screen'
-          ? 'What the layout can show, with live values for the city above. Bind a field with { "$state": "/path" }; Copy gives you that.'
-          : "Everything the backend gave for the same city. A field the screen does not have yet needs adding in the page's loader (bff/screen-data.ts) and its state schema first."}
-      </p>
-      <label className="studio-field data-filter">
-        Find a field
-        <input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={tab === 'screen' ? 'temperature' : 'thunder'} spellCheck={false} />
-      </label>
-      <p className="studio-muted" role="status">
-        {copied || (rows.length === 0 ? 'Nothing yet: the preview fills this in.' : found.length > LIMIT ? `Showing ${LIMIT} of ${found.length} fields: find a field to narrow them.` : `${found.length} ${found.length === 1 ? 'field' : 'fields'}`)}
-      </p>
-      {shown.length > 0 ? (
-        <div className="data-table" tabIndex={0} role="region" aria-label="Fields">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Path</th>
-                <th scope="col">Live value</th>
-                <th scope="col">
-                  <span className="visually-hidden">Copy</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((row) => (
-                <tr key={row.path} className={row.leaf ? undefined : 'data-group'}>
-                  <td>
-                    <code>{row.path}</code>
-                  </td>
-                  <td className="data-value">{row.shown}</td>
-                  <td>
-                    <button type="button" className="link-button" onClick={() => void copy(row.path)} aria-label={`Copy ${tab === 'screen' ? 'the binding for' : ''} ${row.path}`}>
-                      Copy
-                    </button>
-                  </td>
+        <span className="studio-muted">{rows.length > 0 ? `${rows.length} fields the layout can show, with live values` : 'The fields the layout can show, with live values'}</span>
+      </summary>
+      <section className="data-body" aria-labelledby="data-heading">
+        <p className="studio-muted">
+          Bind a field with {'{ "$state": "/path" }'}; Copy gives you that. Most fields are text ready to show, in the units asked for. Fields under /report are the
+          backend&apos;s raw values, such as numbers in both units: an app is sent only the ones its layout binds.
+        </p>
+        <label className="studio-field data-filter">
+          Find a field
+          <input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="temperature" spellCheck={false} />
+        </label>
+        <p className="studio-muted" role="status">
+          {copied || (rows.length === 0 ? 'Nothing yet: the preview fills this in.' : found.length > LIMIT ? `Showing ${LIMIT} of ${found.length} fields: find a field to narrow them.` : `${found.length} ${found.length === 1 ? 'field' : 'fields'}`)}
+        </p>
+        {shown.length > 0 ? (
+          <div className="data-table" tabIndex={0} role="region" aria-label="Fields">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Path</th>
+                  <th scope="col">Live value</th>
+                  <th scope="col">
+                    <span className="visually-hidden">Copy</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-    </section>
+              </thead>
+              <tbody>
+                {shown.map((row) => (
+                  <tr key={row.path} className={row.leaf ? undefined : 'data-group'}>
+                    <td>
+                      <code>{row.path}</code>
+                    </td>
+                    <td className="data-value">{row.shown}</td>
+                    <td>
+                      <button type="button" className="link-button" onClick={() => void copy(row.path)} aria-label={`Copy the binding for ${row.path}`}>
+                        Copy
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </section>
+    </details>
   );
 }

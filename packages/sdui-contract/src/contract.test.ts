@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Action, ActionList } from './actions.js';
 import { COMPONENT_TYPES, validateProps } from './catalog.js';
 import { ModuleManifest } from './modules.js';
+import { keepOnly } from './state.js';
 import { missingState, pruneForEntitlements, registryKey, Screen, ScreenTemplate, screenProblems, SCHEMA_VERSION, statePaths } from './screen.js';
 
 const screen = (elements: object, root = 'root', state?: object) => ({
@@ -129,6 +130,18 @@ describe('templates and state', () => {
     ['repeat items', { $item: 'x' }],
   ])('rejects %s as a visibility condition', (_name, visible) => {
     expect(Screen.safeParse(screen({ root: { ...text('a'), visible } })).success).toBe(false);
+  });
+});
+
+describe('keepOnly', () => {
+  const report = { city: { name: 'Dallas' }, days: [{ sun: 9, uv: 3 }, { sun: 10, uv: 4 }, { sun: 8, uv: 2 }] };
+  it('keeps only the named fields, with list items at their index', () => {
+    expect(keepOnly(report, [['days', '1', 'sun']])).toEqual({ days: [null, { sun: 10 }] });
+    expect(keepOnly(report, [['city'], ['days', '0', 'uv']])).toEqual({ city: { name: 'Dallas' }, days: [{ uv: 3 }] });
+  });
+  it('finds nothing for no paths, or paths that lead nowhere', () => {
+    expect(keepOnly(report, [])).toBeUndefined();
+    expect(keepOnly(report, [['days', '9', 'sun'], ['city', 'name', 'more'], ['nope']])).toBeUndefined();
   });
 });
 

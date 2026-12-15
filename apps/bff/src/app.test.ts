@@ -311,6 +311,30 @@ describe('personas', () => {
     return { status: response.status, body, cookie: cookie?.split(';')[0] };
   }
 
+  it('sends of the raw report only what the layout binds, and nothing for an element the person may not have', async () => {
+    const { gql, admin } = await setup();
+    const template = (await admin('{ version(screenId: "weather.home", version: 1) { template } }')).body.data?.version.template;
+    const elements = structuredClone(template.spec.elements);
+    elements['sun-hours'] = { type: 'Text', props: { text: { $state: '/report/days/1/sunHours' } } };
+    elements['pressure'] = { type: 'Text', props: { text: { $state: '/report/current/pressureMb' } }, requires: 'weather.station' };
+    elements[template.spec.root] = { ...elements[template.spec.root], children: [...elements[template.spec.root].children, 'sun-hours', 'pressure'] };
+    const withReport = { ...template, spec: { ...template.spec, elements } };
+    await admin('mutation($t: JSON!) { saveDraft(screenId: "weather.home", template: $t, baseVersion: 1) { version { version } } }', { t: withReport });
+    await admin('mutation { publish(screenId: "weather.home", version: 2) { liveVersion } }');
+    const state = (await gql(HOME)).body.data?.screen.spec.state;
+    // Tomorrow's hours of sun, at its index; nothing else of the report, and not the expert-only pressure.
+    expect(state.report).toEqual({ days: [null, { sunHours: expect.any(Number) }] });
+    // The studio preview gets the whole report, so its Data panel can list every field.
+    const preview = await admin('query($t: JSON!) { preview(template: $t, params: { city: "Dallas" }) { screen } }', { t: withReport });
+    expect(preview.body.data?.preview.screen.spec.state.report.current.pressureMb).toEqual(expect.any(Number));
+    expect(preview.body.data?.preview.screen.spec.state.report.days).toHaveLength(3);
+  });
+
+  it('sends no report at all to a layout that binds none of it', async () => {
+    const { gql } = await setup();
+    expect((await gql(HOME)).body.data?.screen.spec.state.report).toBeUndefined();
+  });
+
   it('treats everyone as a guest until they sign in', async () => {
     const { gql } = await setup();
     expect((await gql(ME)).body.data?.me).toMatchObject({ persona: 'everyday', entitlements: [], personas: [{ id: 'everyday' }, { id: 'expert' }] });

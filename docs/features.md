@@ -92,6 +92,19 @@ Station readings) show the place it found:
   shared link opens the same place. Nothing is stored on the server.
 - With no place in the address, a page shows the first search's default (Dallas).
 
+## Every backend field, bindable from the studio
+
+Each weather loader also hands the BFF the backend's whole answer, raw, as `report`. The BFF puts
+it in the screen's state at `/report`, so a layout can bind any field, such as
+`{ "$state": "/report/days/1/sunHours" }`, with no code change.
+
+- An app gets only the `/report` fields its layout binds (`keepOnly` in the contract). The check
+  runs after elements the person may not have are removed, so an expert-only element's data never
+  reaches anyone else. A layout that binds none gets no `/report`.
+- The studio preview gets the whole report, so the Data panel lists every field.
+- `/report` values are raw: numbers as the backend sends them, in both units (`tempF`, `tempC`).
+  For text ready to show in the chosen units, use the other fields, such as `/weather/temperature`.
+
 ## Older published layouts
 
 A new feature reaches the layout file first; the registry keeps the version that is live until

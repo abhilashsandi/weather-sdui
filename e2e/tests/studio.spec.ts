@@ -43,6 +43,8 @@ test('a layout edited in the studio reaches the app only when published, and rol
   await page.goto(`${STUDIO}/screens/weather.home`);
   await page.getByRole('button', { name: 'Roll back to v1' }).click();
   await expect(page.getByText('Rolled back. The app now shows version 1.')).toBeVisible();
+  // The change log is closed until asked for.
+  await page.locator('summary', { hasText: 'change log' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: 'published version 1' })).toBeVisible();
   expect(await forecastFirst(page)).toBe(false);
 
@@ -98,8 +100,10 @@ test('Gemini proposes a change into the editor; a person reviews and saves it', 
   await expect(page.getByLabel('What changed (optional)')).toHaveValue('');
 });
 
-test('the editor lists the data a layout can bind to, and everything the backend gave', async ({ page }) => {
+test('the editor lists the data a layout can bind to, including the raw report', async ({ page }) => {
   await page.goto(`${STUDIO}/screens/weather.home`);
+  // Closed at first, so the layout and preview stay in view.
+  await page.getByText('Data', { exact: true }).click();
   const data = page.getByRole('region', { name: 'Data' });
   const fields = data.getByRole('region', { name: 'Fields' });
   // The screen's state, with live values and a binding to copy.
@@ -107,8 +111,7 @@ test('the editor lists the data a layout can bind to, and everything the backend
   await data.getByLabel('Find a field').fill('weather/place');
   await expect(fields.getByRole('row')).toHaveCount(2);
   await expect(fields.getByRole('cell', { name: '"Dallas, Texas"' })).toBeVisible();
-  // The backend's whole answer: more than the screen shows, such as tomorrow's chance of thunder.
-  await data.getByRole('button', { name: 'From the backend' }).click();
-  await data.getByLabel('Find a field').fill('days/1/hours/5/thunderChance');
-  await expect(fields.getByRole('cell', { name: '/days/1/hours/5/thunderChance', exact: true })).toBeVisible();
+  // The backend's whole answer is there too, under /report, such as tomorrow's chance of thunder.
+  await data.getByLabel('Find a field').fill('report/days/1/hours/5/thunderChance');
+  await expect(fields.getByRole('cell', { name: '/report/days/1/hours/5/thunderChance', exact: true })).toBeVisible();
 });

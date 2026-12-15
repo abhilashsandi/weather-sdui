@@ -1,5 +1,5 @@
 import type { ScreenVersion } from '@weather-sdui/screen-registry';
-import { isSemver, missingState, pruneForEntitlements, RENDERER_VERSION, Screen, SCHEMA_VERSION, specFor, type BffContext, type BffModule, type ScreenTemplate } from '@weather-sdui/sdui-contract';
+import { isSemver, keepOnly, missingState, pruneForEntitlements, statePaths, RENDERER_VERSION, Screen, SCHEMA_VERSION, specFor, type BffContext, type BffModule, type ScreenTemplate } from '@weather-sdui/sdui-contract';
 import { personaById } from '../auth/personas.js';
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
@@ -25,8 +25,12 @@ export function createScreenBuilder(store: ScreenStore, modules: readonly BffMod
     return (await pages.studio(template.screenId))?.dataFrom ?? template.screenId;
   }
 
-  /** The merge: layout elements unchanged, module data over the layout's starting state. */
-  async function fill(template: ScreenTemplate, params: Record<string, string>, ctx: BffContext, saved?: ScreenVersion): Promise<Filled> {
+  /**
+   * The merge: layout elements unchanged, module data over the layout's starting state. The
+   * loader's raw `report` goes in at /report: whole for the studio preview (`wholeReport`), and
+   * otherwise only the fields the layout, as sent to this app, binds.
+   */
+  async function fill(template: ScreenTemplate, params: Record<string, string>, ctx: BffContext, saved?: ScreenVersion, wholeReport = false): Promise<Filled> {
     const loader = await loaderFor(template);
     const owner = ownerOf(loader);
     if (!owner) return { screen: undefined, problems: [`screenId: no module owns "${loader}"`] };
@@ -41,7 +45,7 @@ export function createScreenBuilder(store: ScreenStore, modules: readonly BffMod
       maxAgeSec: data.maxAgeSec ?? template.maxAgeSec,
       params: data.params,
       source: 'template' as const,
-      spec: { ...template.spec, state: { ...template.spec.state, ...data.state } },
+      spec: { ...template.spec, state: { ...template.spec.state, ...data.state, ...(data.report !== undefined && { report: data.report }) } },
     };
     const checked = Screen.safeParse(screen);
     if (!checked.success) {
@@ -57,7 +61,19 @@ export function createScreenBuilder(store: ScreenStore, modules: readonly BffMod
     const renderer = asked && isSemver(asked) ? asked : RENDERER_VERSION;
     // What this person may not have is removed here, so it never reaches their app.
     const allowed = pruneForEntitlements(checked.data.spec, ctx.session.entitlements);
-    return { screen: { ...checked.data, spec: specFor(allowed, renderer) }, problems: [] };
+    const sent = specFor(allowed, renderer);
+    // Of the raw report, only what the elements this app gets bind: never data for an element this
+    // person may not have, and not the whole backend answer on every visit.
+    if (data.report !== undefined && !wholeReport) {
+      const wanted = statePaths(sent)
+        .filter((path) => path === '/report' || path.startsWith('/report/'))
+        .map((path) => path.split('/').slice(2));
+      const { report: _all, ...rest } = sent.state ?? {};
+      void _all;
+      const report = keepOnly(data.report, wanted);
+      sent.state = report === undefined ? rest : { ...rest, report };
+    }
+    return { screen: { ...checked.data, spec: sent }, problems: [] };
   }
 
   async function build(asked: string, params: Record<string, string>, ctx: BffContext): Promise<Screen> {

@@ -100,7 +100,8 @@ export function adminResolvers({ registry, store, pages, modules, fill, assistan
         const as: BffContext = { ...ctx.bff, session: { ...ctx.bff.session, persona: persona.id, entitlements: persona.entitlements } };
         try {
           const template = ScreenTemplate.parse(args.template);
-          const filled = await fill(template, params.data, as);
+          // The whole report, so the studio's Data panel lists every field a layout could bind.
+          const filled = await fill(template, params.data, as, undefined, true);
           // The backend's whole answer, so the studio can show what else the page could use.
           const loader = template.page?.dataFrom ?? (pages.ownerOf(template.screenId) ? template.screenId : (await pages.studio(template.screenId))?.dataFrom);
           const owner = loader ? modules.find((module) => Object.hasOwn(module.screens, loader)) : undefined;

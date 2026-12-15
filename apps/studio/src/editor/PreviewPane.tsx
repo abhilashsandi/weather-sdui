@@ -4,7 +4,6 @@ import type { AppActions } from '@weather-sdui/sdui-renderer-core';
 import { ScreenRenderer } from '@weather-sdui/ui-web';
 import { useEffect, useState } from 'react';
 import { adminFromBrowser } from '../admin';
-import { DataPanel } from './DataPanel';
 import type { PreviewState } from './usePreview';
 
 interface Props {
@@ -65,7 +64,6 @@ export function PreviewPane({ preview, city, onCity, persona, onPersona, editor,
           <p className="studio-muted">{preview.checking ? 'Checking the layout…' : 'The preview shows once the layout has no problems.'}</p>
         )}
       </div>
-      <DataPanel state={preview.screen?.spec.state} backend={preview.backend} />
     </section>
   );
 }

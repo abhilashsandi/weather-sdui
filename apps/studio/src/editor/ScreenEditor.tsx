@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { adminFromBrowser, DELETE_PAGE, pretty, PROPOSE, PUBLISH, RETIRE, SAVE_DRAFT, SCREEN_PAGE, SET_PAGE_HIDDEN, TAKE_DOWN_PAGE, type PageInfo, type AssistantStatus, type RendererInfo, type AuditEntry, type Proposal, type ScreenSummary, type ScreenVersion } from '../admin';
 import { AssistantBox } from './AssistantBox';
 import { ChangeLog } from './ChangeLog';
+import { DataPanel } from './DataPanel';
 import { DiffView } from './DiffView';
 import { LayoutPane } from './LayoutPane';
 import { PagePanel } from './PagePanel';
@@ -287,6 +288,8 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
         />
         <PreviewPane preview={preview} city={city} onCity={setCity} persona={persona} onPersona={setPersona} editor={editor} onNotice={(message) => setStatus({ tone: 'info', text: message })} />
       </div>
+
+      <DataPanel state={preview.screen?.spec.state} />
 
       {compare && (
         <section aria-labelledby="compare-heading" className="studio-section">

@@ -48,6 +48,33 @@ export function statePathsIn(spec: { elements: Record<string, unknown> }): strin
   return [...found].sort();
 }
 
+/**
+ * A copy of `value` with only what the paths name: each path is the steps below `value`, such as
+ * ['days', '1', 'sunHours']. An empty path keeps everything below it. List items no path names
+ * become null, so the named ones keep their index; trailing ones are dropped. Undefined when no
+ * path finds anything.
+ */
+export function keepOnly(value: unknown, paths: readonly (readonly string[])[]): unknown {
+  if (paths.length === 0) return undefined;
+  if (paths.some((path) => path.length === 0)) return value;
+  const below = (step: string) => paths.filter((path) => path[0] === step).map((path) => path.slice(1));
+  if (Array.isArray(value)) {
+    const kept = value.map((item, index) => keepOnly(item, below(String(index))) ?? null);
+    while (kept.length > 0 && kept[kept.length - 1] === null) kept.pop();
+    return kept.length > 0 ? kept : undefined;
+  }
+  if (value && typeof value === 'object') {
+    const kept = Object.fromEntries(
+      Object.entries(value)
+        .map(([key, inner]) => [key, keepOnly(inner, below(key))] as const)
+        .filter(([, inner]) => inner !== undefined),
+    );
+    return Object.keys(kept).length > 0 ? kept : undefined;
+  }
+  // A path goes below a plain value: there is nothing there.
+  return undefined;
+}
+
 type JsonSchema = { type?: unknown; properties?: Record<string, JsonSchema>; items?: JsonSchema; additionalProperties?: unknown; anyOf?: JsonSchema[]; oneOf?: JsonSchema[] };
 
 /**
