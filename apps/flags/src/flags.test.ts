@@ -86,7 +86,7 @@ describe('flag service', () => {
 
     const page = await (await app.request('/', { headers: signIn })).text();
     expect(page).toContain('Signed in as Ana');
-    for (const key of ['weather-by-city', 'weather-by-zip', 'weather-by-airport', 'weather-by-coords']) expect(page).toContain(`<code>${key}</code>`);
+    for (const key of ['weather-by-city', 'weather-by-zip', 'weather-by-airport', 'weather-by-coords']) expect(page).toContain(`<code class="key">${key}</code>`);
     expect(page.match(/class="state state-default"/g)).toHaveLength(definitions.length);
 
     const form = (key: string, to: string, origin = 'http://localhost') =>

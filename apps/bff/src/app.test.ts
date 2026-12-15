@@ -613,6 +613,22 @@ describe('feature flags', () => {
     expect((await screen('weather.alerts')).body.errors?.[0]?.extensions?.code).toBe('NOT_FOUND');
   });
 
+  it('offers an older published layout only the searches it has a box for', async () => {
+    const { gql, admin } = await setup();
+    const template = (await admin('{ version(screenId: "weather.home", version: 1) { template } }')).body.data?.version.template;
+    const elements = structuredClone(template.spec.elements);
+    delete elements.airport;
+    delete elements.coords;
+    elements.controls = { ...elements.controls, children: elements.controls.children.filter((id: string) => id !== 'airport' && id !== 'coords') };
+    const older = { ...template, spec: { ...template.spec, elements } };
+    await admin('mutation($t: JSON!) { saveDraft(screenId: "weather.home", template: $t, baseVersion: 1) { version { version } } }', { t: older });
+    await admin('mutation { publish(screenId: "weather.home", version: 2) { liveVersion } }');
+    expect(await choices(gql)).toEqual(['city', 'zip']);
+    // A button press asking for airport on that layout gets the city search instead of a choice with no box.
+    const reply = await gql(`mutation { findWeather(by: "airport", airport: "DFW") { ${REPLY} } }`);
+    expect(reply.body.data?.findWeather.screen.params).toMatchObject({ by: 'city' });
+  });
+
   it('without a flag service, each feature is what its feature.json says', async () => {
     const { gql } = await setup();
     expect(await choices(gql)).toEqual(['city', 'zip', 'airport', 'coords']);

@@ -30,7 +30,8 @@ export function createScreenBuilder(store: ScreenStore, modules: readonly BffMod
     const loader = await loaderFor(template);
     const owner = ownerOf(loader);
     if (!owner) return { screen: undefined, problems: [`screenId: no module owns "${loader}"`] };
-    const data = await owner.screens[loader]!(params, ctx);
+    // The loader sees the layout it fills, so it can offer only what this version can show.
+    const data = await owner.screens[loader]!(params, ctx, template.spec);
     const screen = {
       schemaVersion: SCHEMA_VERSION,
       screenId: template.screenId,

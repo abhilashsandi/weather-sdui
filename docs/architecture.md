@@ -246,11 +246,11 @@ apps/bff/src/
 ```
 apps/flags/src/
 ├─ app.ts          POST /ofrep/v1/evaluate/flags/{key} (OFREP, for OpenFeature); its page at /, and /admin, behind FLAGS_ADMIN_TOKEN
-├─ page.ts         The page: each flag with On, Off and App default, and the recent changes. Plain HTML
+├─ page.ts         The page: flags in groups, each with On, App default and Off, and the recent changes. Plain HTML
 ├─ store.ts        The flags and their change log, in memory and a JSON file
 ├─ server.ts       Starts it on port 4400
 └─ flags.test.ts   OpenFeature's own SDK and OFREP provider against the service; the page
-apps/flags/flags.json  The flags it knows, with titles, for its page
+apps/flags/flags.json  The flags it knows, with titles and groups, for its page
 ```
 
 ### apps/core-stub: the weather backend stand-in

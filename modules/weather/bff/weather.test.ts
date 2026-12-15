@@ -180,6 +180,41 @@ describe('weather.home', () => {
   });
 });
 
+describe('an older published layout', () => {
+  beforeEach(() => turnOn('city', 'zip', 'airport', 'coords'));
+  afterEach(() => FEATURES.forEach((feature, index) => (feature.manifest.enabled = switches[index]!)));
+
+  /** The layout as it was before airport and lat/lon: no boxes for them. */
+  function before() {
+    const elements = structuredClone(template.spec.elements) as Record<string, { children?: string[] }>;
+    delete elements.airport;
+    delete elements.coords;
+    elements.controls!.children = elements.controls!.children!.filter((id) => id !== 'airport' && id !== 'coords');
+    return { ...template.spec, elements } as typeof template.spec;
+  }
+  const options = (state: unknown) => (state as { search: { options: { value: string }[] } }).search.options.map((option) => option.value);
+
+  it('is offered only the searches it has a box for, though every flag is on', async () => {
+    expect(options((await weatherHome({}, context(fromFixture), before())).state)).toEqual(['city', 'zip']);
+    expect(options((await weatherHome({}, context(fromFixture), template.spec)).state)).toEqual(['city', 'zip', 'airport', 'coords']);
+  });
+
+  it('answers a link to a search it cannot show with the first one it can', async () => {
+    const data = await weatherHome({ by: 'airport', airport: 'DFW' }, context(fromFixture), before());
+    expect(data.params).toMatchObject({ by: 'city' });
+  });
+
+  it('is not judged when it is from before features, with no feature boxes at all', async () => {
+    expect(options((await weatherHome({}, context(fromFixture), { root: 'page', elements: { page: { type: 'Text', props: { text: 'Hi' } } } })).state)).toHaveLength(4);
+  });
+
+  it('does not count a box the layout still defines but no longer shows', async () => {
+    const hidden = before();
+    hidden.elements.airport = template.spec.elements.airport!;
+    expect(options((await weatherHome({}, context(fromFixture), hidden)).state)).toEqual(['city', 'zip']);
+  });
+});
+
 describe('searching by airport and by latitude and longitude', () => {
   beforeEach(() => turnOn('city', 'zip', 'airport', 'coords'));
   afterEach(() => FEATURES.forEach((feature, index) => (feature.manifest.enabled = switches[index]!)));

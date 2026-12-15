@@ -78,6 +78,19 @@ modules/weather/
    address becomes `/weather?by=zip&zip=75201&units=F`, so a reload or a shared link opens the same
    search. Links from before features (`?city=Austin`) still open the city search.
 
+## Older published layouts
+
+A new feature reaches the layout file first; the registry keeps the version that is live until
+someone publishes the new one, and an app may be served an even older one. So the BFF offers a
+search only when **the layout it is filling has an input box for it** (bound to `/form/<param>`),
+as well as its flag being on. The loader is given the layout it fills (`ScreenData`'s third
+argument) to check this.
+
+On a layout from before airport and lat/lon, the page offers City and Zip code only, and a link or
+button asking for airport gets the city search, rather than a choice with nowhere to type. Publish
+the new version in the studio and the other two appear. A layout with no feature boxes at all,
+from before features, is not judged by this.
+
 ## Checks in CI
 
 `modules/weather/bff/features.test.ts` fails when:
@@ -123,7 +136,7 @@ website / phone ─▶ BFF: offeredFor(ctx) ─▶ ctx.flag(key, default) ─▶
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Flag service | `apps/flags`, port 4400 | OFREP: `POST /ofrep/v1/evaluate/flags/{key}` answers a flag's value, or `FLAG_NOT_FOUND` for one never set. Its own page at `/` lists the flags in `apps/flags/flags.json` and any other that was set, with **On**, **Off** and **App default** for each, and the recent changes. Plain HTML forms, behind the browser's sign-in box: any name (kept in the change log) and `FLAGS_ADMIN_TOKEN`. The same as JSON at `/admin`, for scripts. Flags are kept in a JSON file (`FLAGS_FILE`; a volume in Docker) |
+| Flag service | `apps/flags`, port 4400 | OFREP: `POST /ofrep/v1/evaluate/flags/{key}` answers a flag's value, or `FLAG_NOT_FOUND` for one never set. Its own page at `/` lists the flags in `apps/flags/flags.json`, grouped by their `group` (searches, pages), and any other flag that was set, with a three-way switch for each (**On**, **App default**, **Off**) and the recent changes. Plain HTML forms, behind the browser's sign-in box: any name (kept in the change log) and `FLAGS_ADMIN_TOKEN`. The same as JSON at `/admin`, for scripts. Flags are kept in a JSON file (`FLAGS_FILE`; a volume in Docker) |
 | OpenFeature in the BFF | `apps/bff/src/flags.ts` | The OpenFeature server SDK with the OFREP provider, pointed at `FLAGS_URL`. Each request gets `ctx.flag(key, fallback)`: each key is asked once per request, so a screen and its button presses agree |
 | The features | `modules/weather/features/index.ts` | `offeredFor(ctx)` asks each feature's flag, keyed by the feature's id (`weather-by-zip`), with its `feature.json` `enabled` as the fallback |
 

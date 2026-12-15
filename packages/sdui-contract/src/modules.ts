@@ -1,6 +1,6 @@
 import type { DocumentNode } from 'graphql';
 import { z } from 'zod';
-import type { Screen } from './screen.js';
+import type { Screen, ScreenSpec } from './screen.js';
 
 /** A module's `module.json`: what it adds to the apps. */
 export const ModuleManifest = z.strictObject({
@@ -109,6 +109,12 @@ export interface BffContext {
 export type ScreenData = (
   params: Record<string, string>,
   ctx: BffContext,
+  /**
+   * The layout being filled: the published version this app gets, which may be older than the
+   * file. A loader may use it to offer only what the layout can show, such as only the searches
+   * it has an input box for. Left out in some tests.
+   */
+  layout?: ScreenSpec,
 ) => Promise<{ params: Record<string, string>; state: Record<string, unknown>; maxAgeSec?: number }>;
 
 /**

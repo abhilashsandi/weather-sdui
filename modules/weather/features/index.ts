@@ -3,6 +3,7 @@ import { byAirport } from './by-airport/input.js';
 import { byCity } from './by-city/input.js';
 import { byCoords } from './by-coords/input.js';
 import { byZip } from './by-zip/input.js';
+import type { ScreenSpec } from '@weather-sdui/sdui-contract';
 import type { WeatherFeature } from './feature.js';
 
 /**
@@ -30,6 +31,35 @@ export async function offeredFor(ctx: { flag?(key: string, fallback: boolean): P
   if (!ctx.flag) return enabledFeatures();
   const on = await Promise.all(FEATURES.map((feature) => ctx.flag!(feature.manifest.id, feature.manifest.enabled)));
   return FEATURES.filter((_, index) => on[index]);
+}
+
+/** The state paths a layout's shown input boxes write to, such as /form/airport: only elements reachable from its root count. */
+function inputBoxPaths(layout: ScreenSpec): Set<string> {
+  const paths = new Set<string>();
+  const seen = new Set<string>();
+  const visit = (id: string) => {
+    const element = layout.elements[id];
+    if (!element || seen.has(id)) return;
+    seen.add(id);
+    const value = (element.props as { value?: unknown }).value;
+    if (value && typeof value === 'object' && '$bindState' in value && typeof value.$bindState === 'string') paths.add(value.$bindState);
+    for (const child of element.children ?? []) visit(child);
+  };
+  visit(layout.root);
+  return paths;
+}
+
+/**
+ * The offered features that a layout has an input box for, bound to `/form/<param>`. An older
+ * published layout may lack a newer feature's box; offering that feature would show a choice with
+ * nowhere to type, so it is left out for that layout. A layout with no feature boxes at all (from
+ * before features) is not judged by this. Without a layout (some tests), every feature counts.
+ */
+export function withInputBoxIn(layout: ScreenSpec | undefined, offered: readonly WeatherFeature[]): WeatherFeature[] {
+  if (!layout) return [...offered];
+  const boxes = inputBoxPaths(layout);
+  const has = (feature: WeatherFeature) => boxes.has(`/form/${feature.manifest.input.param}`);
+  return FEATURES.some(has) ? offered.filter(has) : [...offered];
 }
 
 /** The feature behind a choice value, such as "zip", if it is offered. */

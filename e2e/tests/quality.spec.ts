@@ -69,6 +69,20 @@ test.describe('accessibility, WCAG 2.2 AA with axe', () => {
     await expect(page.locator('.preview-frame').getByRole('heading', { name: 'Dallas, Texas' })).toBeVisible();
     await expectAccessible(page);
   });
+
+  test('the flag service\'s page, and the new pages behind flags', async ({ browser, page }) => {
+    const context = await browser.newContext({ httpCredentials: { username: 'Axe', password: 'e2e-flags-admin-token-0123' } });
+    const flags = await context.newPage();
+    await flags.goto('http://localhost:4294/');
+    await expect(flags.getByRole('heading', { name: 'Feature flags' })).toBeVisible();
+    await expectAccessible(flags);
+    await context.close();
+    for (const path of ['/weather/alerts', '/weather/outlook']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
+      await expectAccessible(page);
+    }
+  });
 });
 
 test.describe('what each screen looks like', () => {

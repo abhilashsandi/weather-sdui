@@ -1,6 +1,6 @@
 import type { ScreenData } from '@weather-sdui/sdui-contract';
 import { GraphQLError } from 'graphql';
-import { FEATURES, featureFor, offeredFor, type WeatherFeature } from '../features/index.js';
+import { FEATURES, featureFor, offeredFor, withInputBoxIn, type WeatherFeature } from '../features/index.js';
 import { Units } from './input.js';
 import type { WeatherReport, WeatherSource } from './source.js';
 import type { ReadingsState, ReportState, WeatherHomeState } from './state.js';
@@ -92,11 +92,11 @@ export async function inspectWeather(params: Record<string, string>, ctx: Parame
   return result.ok ? result.report : { problem: result.detail, reason: result.reason };
 }
 
-async function lookUp(params: Record<string, string>, ctx: Parameters<ScreenData>[1]) {
+async function lookUp(params: Record<string, string>, ctx: Parameters<ScreenData>[1], layout?: Parameters<ScreenData>[2]) {
   const { source, fresh } = ctx.modules.weather as WeatherContext;
   const units = Units.catch('F').parse(params.units);
-  // The features the flags turn on for this request; a choice that is off is not offered.
-  const offered = await offeredFor(ctx);
+  // The features the flags turn on for this request, and that this layout has a box for.
+  const offered = withInputBoxIn(layout, await offeredFor(ctx));
   const feature = featureFor(params, offered);
   if (!feature) return { off: true as const, units, out: { units } };
   const { param } = feature.manifest.input;
@@ -127,8 +127,8 @@ async function lookUp(params: Record<string, string>, ctx: Parameters<ScreenData
  * and their state is defined in `state.ts`; the BFF puts this into whichever layout it picked.
  * Only the chosen feature's rule, backend question and wording are used.
  */
-export const weatherHome: ScreenData = async (params, ctx) => {
-  const found = await lookUp(params, ctx);
+export const weatherHome: ScreenData = async (params, ctx, layout) => {
+  const found = await lookUp(params, ctx, layout);
   if ('off' in found) {
     const query = { ...fields(), by: '', units: found.units };
     const state = { status: 'unavailable', notice: OFF, search: { by: '', many: false, options: [] }, form: fields(), query, links: { station: linkTo('/weather/station', found.out) } };

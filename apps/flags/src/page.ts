@@ -5,34 +5,70 @@ export interface FlagDefinition {
   key: string;
   title: string;
   description: string;
+  /** What it controls, such as "Pages": flags are listed under it. */
+  group?: string;
 }
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const when = (iso: string) =>
   `${new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })} UTC`;
 
+type State = 'on' | 'off' | 'default';
+const STATE_WORDS: Record<State, string> = { on: 'On', off: 'Off', default: 'Not set' };
+
 /**
- * The flag service's own page: every flag, on, off or not set, with a button for each, and the
- * recent changes. Plain HTML and forms: it needs no JavaScript.
+ * The flag service's own page: a switchboard. Each flag is a row with a three-position switch
+ * (On, App default, Off), grouped by what it controls, and the recent changes below. Plain HTML
+ * and forms: it needs no JavaScript.
  */
 export function flagsPage({ definitions, flags, log, editor, notice }: { definitions: FlagDefinition[]; flags: Flag[]; log: FlagChange[]; editor: string; notice?: string }) {
-  // Known flags in their file's order, then any other flag that was set.
-  const rows = [...definitions, ...flags.filter((flag) => !definitions.some((item) => item.key === flag.key)).map((flag) => ({ key: flag.key, title: flag.key, description: '' }))];
+  // Known flags in their file's order and groups, then any other flag that was set, in a group of its own.
+  const groupOf = (item: FlagDefinition) => item.group ?? 'Flags';
+  const unlisted = flags.filter((flag) => !definitions.some((item) => item.key === flag.key)).map((flag) => ({ key: flag.key, title: flag.key, description: '' }));
+  const groups: { name: string; items: FlagDefinition[] }[] = [
+    ...[...new Set(definitions.map(groupOf))].map((name) => ({ name, items: definitions.filter((item) => groupOf(item) === name) })),
+    ...(unlisted.length ? [{ name: 'Set, but not in flags.json', items: unlisted }] : []),
+  ];
+  const setCount = flags.length;
+
   const row = (item: FlagDefinition) => {
     const flag = flags.find((set) => set.key === item.key);
-    const state = !flag ? 'default' : flag.enabled ? 'on' : 'off';
-    const button = (to: 'on' | 'off' | 'default', label: string) =>
-      `<button name="to" value="${to}"${state === to ? ' aria-pressed="true" disabled' : ' aria-pressed="false"'} aria-label="${escape(`${item.title}: ${label}`)}">${label}</button>`;
-    return `<tr>
-      <th scope="row"><span class="title">${escape(item.title)}</span><code>${escape(item.key)}</code>${item.description ? `<span class="muted">${escape(item.description)}</span>` : ''}</th>
-      <td><span class="state state-${state}">${state === 'on' ? 'On' : state === 'off' ? 'Off' : 'Not set'}</span>${
-        flag ? `<span class="muted">${escape(flag.updatedBy)}, ${when(flag.updatedAt)}</span>` : '<span class="muted">Each app uses its own default</span>'
-      }</td>
-      <td><form method="post" action="/flags/${encodeURIComponent(item.key)}" class="switch">${button('on', 'On')}${button('off', 'Off')}${button('default', 'App default')}</form></td>
+    const state: State = !flag ? 'default' : flag.enabled ? 'on' : 'off';
+    const position = (to: State, label: string) =>
+      `<button name="to" value="${to}" class="pos pos-${to}"${state === to ? ' aria-pressed="true" disabled' : ' aria-pressed="false"'} aria-label="${escape(`${item.title}: ${label}`)}">${label}</button>`;
+    return `<tr class="flag flag-${state}">
+      <th scope="row">
+        <span class="title">${escape(item.title)}</span>
+        ${item.description ? `<span class="description">${escape(item.description)}</span>` : ''}
+        <code class="key">${escape(item.key)}</code>
+      </th>
+      <td class="now">
+        <span class="state state-${state}">${STATE_WORDS[state]}</span>
+        <span class="who">${flag ? `${escape(flag.updatedBy)}, ${when(flag.updatedAt)}` : 'The app decides'}</span>
+      </td>
+      <td class="control">
+        <form method="post" action="/flags/${encodeURIComponent(item.key)}" class="lever">${position('on', 'On')}${position('default', 'App default')}${position('off', 'Off')}</form>
+      </td>
     </tr>`;
   };
+
+  const group = ({ name, items }: { name: string; items: FlagDefinition[] }, index: number) => {
+    const id = `group-${index + 1}`;
+    return `<section class="group" aria-labelledby="${id}">
+  <h2 id="${id}">${escape(name)}</h2>
+  <table>
+    <thead class="visually-hidden"><tr><th scope="col">Flag</th><th scope="col">Now</th><th scope="col">Set it to</th></tr></thead>
+    <tbody>
+${items.map(row).join('\n')}
+    </tbody>
+  </table>
+</section>`;
+  };
+
   const change = (item: FlagChange) =>
-    `<li><time>${when(item.at)}</time> ${escape(item.by)} ${item.action === 'default' ? 'set back to the app default' : `turned ${item.action}`} <code>${escape(item.key)}</code>${item.note ? `: ${escape(item.note)}` : ''}</li>`;
+    `<li class="change change-${item.action}"><span>${escape(item.by)} ${item.action === 'default' ? 'set back to the app default' : `turned ${item.action}`} <code>${escape(item.key)}</code>${
+      item.note ? `: ${escape(item.note)}` : ''
+    }</span> <time datetime="${escape(item.at)}">${when(item.at)}</time></li>`;
 
   return `<!doctype html>
 <html lang="en">
@@ -41,55 +77,100 @@ export function flagsPage({ definitions, flags, log, editor, notice }: { definit
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Feature flags</title>
 <style>
-  :root { color-scheme: light; --ink: #2a1a20; --muted: #6b5960; --line: #e5d9dc; --paper: #fbf8f8; --on: #1d7a46; --off: #a3263b; --focus: #7a1530; }
+  :root {
+    color-scheme: light;
+    --page: #eef0f3;
+    --panel: #ffffff;
+    --ink: #1c2230;
+    --muted: #5d6676;
+    --line: #d9dde4;
+    --on: #17734a;
+    --off: #9b1c38;
+    --default: #4f5a6d;
+    --serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+    --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
-  header { border-bottom: 1px solid var(--line); background: #fff; }
-  .bar, main { max-width: 64rem; margin: 0 auto; padding-inline: clamp(1rem, 4vw, 3rem); }
-  .bar { padding-block: 1rem; }
-  .note { margin-top: 0.6rem; }
-  header h1 { margin: 0; font-size: 1.35rem; }
-  header p { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.9rem; }
-  main { padding-block: 1.5rem 3rem; }
-  .notice { margin: 0 0 1rem; padding: 0.6rem 0.9rem; border-left: 4px solid var(--on); background: #fff; }
-  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); }
-  th, td { padding: 0.75rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-  thead th { font-size: 0.85rem; color: var(--muted); }
-  .title { display: block; font-weight: 600; }
-  code { font-size: 0.85rem; }
-  .muted { display: block; color: var(--muted); font-size: 0.85rem; font-weight: 400; }
-  .state { font-weight: 700; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 var(--sans); }
+  :focus-visible { outline: 3px solid var(--off); outline-offset: 2px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  header { background: var(--panel); border-bottom: 1px solid var(--line); }
+  .bar, main { max-width: 60rem; margin: 0 auto; padding-inline: clamp(1rem, 4vw, 2.5rem); }
+  .bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1.5rem; padding-block: 1.1rem; }
+  h1 { margin: 0; font: 400 1.75rem/1.2 var(--serif); letter-spacing: -0.01em; }
+  .signed { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+  main { padding-block: 1.75rem 4rem; }
+  .lead { max-width: 40rem; margin: 0 0 1.5rem; color: var(--muted); }
+  .lead strong { color: var(--ink); font-weight: 600; }
+  .notice { margin: 0 0 1.5rem; padding: 0.75rem 1rem; border-radius: 0.6rem; background: var(--panel); box-shadow: inset 4px 0 0 var(--on); }
+
+  .group { margin-bottom: 2.25rem; }
+  h2 { margin: 0 0 0.6rem; font: 400 1.25rem/1.3 var(--serif); }
+  table { width: 100%; border-collapse: separate; border-spacing: 0 0.6rem; margin-top: -0.6rem; }
+  th, td { padding: 1rem 1.1rem; text-align: left; vertical-align: middle; background: var(--panel); }
+  .flag th { border-radius: 0.75rem 0 0 0.75rem; box-shadow: inset 5px 0 0 var(--edge); }
+  .flag td:last-child { border-radius: 0 0.75rem 0.75rem 0; }
+  .flag-on { --edge: var(--on); }
+  .flag-off { --edge: var(--off); }
+  .flag-default { --edge: var(--line); }
+  .title { display: block; font-weight: 600; font-size: 1.02rem; }
+  .description { display: block; max-width: 34rem; margin-top: 0.15rem; color: var(--muted); font-size: 0.9rem; font-weight: 400; }
+  .key { display: inline-block; margin-top: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 0.3rem; background: var(--page); color: var(--muted); font-size: 0.8rem; }
+
+  .now { width: 11rem; }
+  .state { display: block; font-weight: 700; }
   .state-on { color: var(--on); }
   .state-off { color: var(--off); }
-  .switch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
-  .switch button { min-height: 2.75rem; padding: 0 0.9rem; border: 0; border-right: 1px solid var(--line); background: #fff; color: var(--ink); font: 600 0.85rem system-ui, sans-serif; cursor: pointer; }
-  .switch button:last-child { border-right: 0; }
-  .switch button[aria-pressed="true"] { background: var(--ink); color: #fff; cursor: default; }
-  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-  h2 { font-size: 1.05rem; margin: 2rem 0 0.5rem; }
-  ul { padding-left: 1.2rem; }
-  time { color: var(--muted); }
-  @media (max-width: 40rem) { thead { display: none; } tr, th, td { display: block; } td { border-bottom: 0; padding-top: 0; } tr { border-bottom: 1px solid var(--line); } }
+  .state-default { color: var(--default); }
+  .who { display: block; color: var(--muted); font-size: 0.82rem; }
+
+  .control { width: 1%; white-space: nowrap; }
+  .lever { display: inline-grid; grid-template-columns: repeat(3, auto); padding: 0.25rem; border-radius: 999px; background: var(--page); }
+  .pos { min-height: 2.5rem; padding: 0 1rem; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: 600 0.88rem var(--sans); cursor: pointer; transition: background 120ms ease, color 120ms ease; }
+  .pos:hover:not(:disabled) { color: var(--ink); background: var(--panel); }
+  .pos[aria-pressed="true"] { cursor: default; color: #fff; }
+  .pos-on[aria-pressed="true"] { background: var(--on); }
+  .pos-off[aria-pressed="true"] { background: var(--off); }
+  .pos-default[aria-pressed="true"] { background: var(--default); }
+
+  .log { margin: 0; padding: 0; list-style: none; border-left: 2px solid var(--line); }
+  .change { position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: 0.35rem 0 0.35rem 1.1rem; font-size: 0.92rem; }
+  .change::before { content: ''; position: absolute; left: -0.36rem; top: 0.8rem; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--default); }
+  .change-on::before { background: var(--on); }
+  .change-off::before { background: var(--off); }
+  .change code { font-size: 0.82rem; }
+  time { color: var(--muted); font-size: 0.85rem; }
+  .empty { color: var(--muted); }
+
+  @media (max-width: 44rem) {
+    table, tbody, tr { display: block; }
+    table { margin-top: 0; }
+    tr { margin-bottom: 0.6rem; border-radius: 0.75rem; background: var(--panel); box-shadow: inset 5px 0 0 var(--edge); }
+    th, td { display: block; background: transparent; padding: 0.75rem 1rem 0 1.25rem; }
+    .flag th { border-radius: 0; box-shadow: none; }
+    .flag td:last-child { padding-bottom: 1rem; }
+    .now, .control { width: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { .pos { transition: none; } }
 </style>
 </head>
 <body>
 <header>
   <div class="bar">
     <h1>Feature flags</h1>
-    <p>Signed in as ${escape(editor)}. Apps read these through OpenFeature (OFREP) on every request: a change takes effect on their next one.</p>
+    <p class="signed">Signed in as ${escape(editor)}</p>
   </div>
 </header>
 <main>
+<p class="lead">The apps read these through OpenFeature (OFREP) on every request, so a change shows on their next one. <strong>${setCount} ${setCount === 1 ? 'flag is' : 'flags are'} set</strong>. Not set means each app uses its own default: for the weather searches, <code>enabled</code> in the feature's feature.json; for the pages, the <code>flag</code> default on their route in module.json.</p>
 ${notice ? `<p class="notice" role="status">${escape(notice)}</p>` : ''}
-<table>
-  <thead><tr><th scope="col">Flag</th><th scope="col">Now</th><th scope="col">Set it to</th></tr></thead>
-  <tbody>
-${rows.map(row).join('\n')}
-  </tbody>
-</table>
-<p class="muted note">Not set means the flag service has no value, so each app uses its own default: for the weather searches, enabled in the feature's feature.json.</p>
-<h2>Recent changes</h2>
-${log.length ? `<ul>${log.map(change).join('')}</ul>` : '<p class="muted">No changes yet.</p>'}
+${groups.map(group).join('\n')}
+<section aria-labelledby="changes">
+  <h2 id="changes">Recent changes</h2>
+  ${log.length ? `<ul class="log">${log.map(change).join('')}</ul>` : '<p class="empty">No changes yet. Set a flag above and it shows here, with your name.</p>'}
+</section>
 </main>
 </body>
 </html>`;
