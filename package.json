@@ -6,6 +6,17 @@
   "engines": {
     "node": ">=24 <27"
   },
+  "//": {
+    "about": "Notes on the scripts below: JSON has no comments, and npm leaves this key alone. The mobile scripts need the BFF running (npm start, or npm run docker:up).",
+    "start:mobile": "Serves the app on this computer's network address, for a real phone. A VPN often blocks that address: use one of the scripts below instead.",
+    "mobile:web:local": "VPN-safe, needs nothing installed: the app in the browser, on localhost only.",
+    "mobile:ios": "VPN-safe: the app in the iOS simulator, in Expo Go, on localhost only. Needs a Mac with Xcode and an iOS simulator. No JDK.",
+    "mobile:android": "VPN-safe: the app in the Android emulator, in Expo Go, on localhost only. Needs Android Studio with a virtual device.",
+    "mobile:ios:offline": "When Expo hangs reaching its own servers: makes no network requests. Expo Go must already be in the simulator (mobile:ios installs it).",
+    "mobile:android:offline": "The same, for the Android emulator.",
+    "mobile:ios:native": "When the VPN blocks Expo Go: builds the app with Xcode and runs it in the simulator. The first build is slow and downloads native packages.",
+    "mobile:android:native": "When the VPN blocks Expo Go: builds the app with Gradle and runs it in the emulator. Needs Android Studio, JDK 17 and JAVA_HOME."
+  },
   "scripts": {
     "setup": "npx -y pnpm@12.26.0 install && nx run-many -t build",
     "build": "nx run-many -t build",
@@ -26,6 +37,13 @@
     "start:studio": "nx run @weather-sdui/studio:start",
     "start:mobile": "nx run @weather-sdui/mobile:start",
     "mobile:web": "nx run @weather-sdui/mobile:web",
+    "mobile:web:local": "nx run @weather-sdui/mobile:web:local",
+    "mobile:ios": "nx run @weather-sdui/mobile:ios:local",
+    "mobile:android": "nx run @weather-sdui/mobile:android:local",
+    "mobile:ios:offline": "nx run @weather-sdui/mobile:ios:offline",
+    "mobile:android:offline": "nx run @weather-sdui/mobile:android:offline",
+    "mobile:ios:native": "nx run @weather-sdui/mobile:ios:native",
+    "mobile:android:native": "nx run @weather-sdui/mobile:android:native",
     "mobile:web:build": "nx run @weather-sdui/mobile:export:web",
     "dev": "nx run-many -t dev --exclude=@weather-sdui/mobile --parallel=10 --outputStyle=stream",
     "reset:local": "node -e \"require('node:fs').rmSync('.data',{recursive:true,force:true});console.log('Removed .data: the next start loads the starting layouts')\"",

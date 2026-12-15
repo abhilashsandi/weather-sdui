@@ -10,6 +10,13 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
+    "web:local": "expo start --localhost --web",
+    "ios:local": "expo start --localhost --ios",
+    "android:local": "expo start --localhost --android",
+    "ios:offline": "expo start --offline --ios",
+    "android:offline": "expo start --offline --android",
+    "ios:native": "expo run:ios",
+    "android:native": "expo run:android",
     "export:web": "node scripts/export-web.mjs dist-web",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "export:e2e": "node scripts/export-web.mjs dist-e2e http://localhost:4290"
@@ -37,6 +44,43 @@
   "nx": {
     "tags": [
       "type:app"
-    ]
+    ],
+    "targets": {
+      "web:local": {
+        "dependsOn": [
+          "^build"
+        ]
+      },
+      "ios:local": {
+        "dependsOn": [
+          "^build"
+        ]
+      },
+      "android:local": {
+        "dependsOn": [
+          "^build"
+        ]
+      },
+      "ios:offline": {
+        "dependsOn": [
+          "^build"
+        ]
+      },
+      "android:offline": {
+        "dependsOn": [
+          "^build"
+        ]
+      },
+      "ios:native": {
+        "dependsOn": [
+          "^build"
+        ]
+      },
+      "android:native": {
+        "dependsOn": [
+          "^build"
+        ]
+      }
+    }
   }
 }

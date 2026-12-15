@@ -76,6 +76,30 @@ Expo prints a QR code and a menu:
   `EXPO_PUBLIC_BFF_URL`. To see studio edits on the phone, that BFF needs the studio's database: set
   `DYNAMODB_TABLE` and `DYNAMODB_ENDPOINT` ([registry-and-studio.md](registry-and-studio.md)).
 
+### Behind a VPN, or with no phone
+
+`start:mobile` serves the app on this computer's network address. A VPN that takes over the
+network often blocks it, and the phone never connects. The browser, a simulator and an emulator
+run on this computer, so everything can stay on `localhost`:
+
+| Command | Runs the app in | Needs |
+| --- | --- | --- |
+| `npm run mobile:web:local` | The browser | Nothing more |
+| `npm run mobile:ios` | The iOS simulator, in Expo Go | A Mac with Xcode and an iOS simulator |
+| `npm run mobile:android` | The Android emulator, in Expo Go | Android Studio with a virtual device |
+| `npm run mobile:ios:offline`, `npm run mobile:android:offline` | The same, with no calls to Expo's servers | Expo Go already installed there |
+| `npm run mobile:ios:native` | The iOS simulator, as an app of its own | Xcode. The first build downloads native packages |
+| `npm run mobile:android:native` | The Android emulator, as an app of its own | Android Studio, JDK 17 and `JAVA_HOME` |
+
+The native builds write `apps/mobile/ios` and `apps/mobile/android`, which git ignores. Each
+script builds the shared packages first. If it still fails:
+
+- **A certificate error** means the network inspects HTTPS. Point Node at its root certificate:
+  `NODE_EXTRA_CA_CERTS=/path/to/root.pem npm run mobile:ios`.
+- **A proxy answers for localhost:** `NO_PROXY=localhost,127.0.0.1 npm run mobile:ios`.
+- **Expo's `--tunnel`** also gets past a VPN, but it makes this computer's dev server reachable
+  from the internet. Ask whoever runs the network first.
+
 `npm run mobile:web:build` builds the browser version into `apps/mobile/dist-web`.
 
 ## How a screen gets to the phone
