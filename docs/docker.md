@@ -6,7 +6,7 @@ Six containers, plus an optional database UI:
 | --- | --- | --- |
 | `dynamodb` | 8000 | DynamoDB Local: the screen registry, its data in a volume |
 | `core` | 4300 | The weather backend stand-in; calls wttr.in |
-| `flags` | 4400 | The feature flag service: which searches are on. Its own page at http://localhost:4400: sign in with your name and `FLAGS_ADMIN_TOKEN` (`local-only-flags-admin-token` unless `.env` sets one). Flags in a volume ([features.md](features.md#feature-flags)) |
+| `flags` | 4400 | The feature flag service: which searches are on. Its own page at http://localhost:4400: sign in, on its own form, with your name and `FLAGS_ADMIN_TOKEN` (`local-only-flags-admin-token` unless `.env` sets one). Flags in a volume ([features.md](features.md#feature-flags)) |
 | `bff` | 4200 | Hono + Apollo; reads layouts from DynamoDB, calls the weather backend and Gemini |
 | `web` | 3200 | The app: http://localhost:3200/weather |
 | `studio` | 3300 | The studio: http://localhost:3300 |

@@ -143,7 +143,8 @@ studio would have its own sign-in, and a second person could be required to appr
 ## The studio
 
 `apps/studio` is a Next.js app on port 3300, listening on 127.0.0.1 only. Open it at
-http://localhost:3300: its admin calls are refused from any other origin.
+http://localhost:3300 (or http://127.0.0.1:3300, if something on the network takes over
+`localhost`): its admin calls are refused from any other site.
 
 | Page | Shows |
 | --- | --- |

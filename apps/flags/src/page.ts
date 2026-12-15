@@ -16,61 +16,8 @@ const when = (iso: string) =>
 type State = 'on' | 'off' | 'default';
 const STATE_WORDS: Record<State, string> = { on: 'On', off: 'Off', default: 'Not set' };
 
-/**
- * The flag service's own page: a switchboard. Each flag is a row with a three-position switch
- * (On, App default, Off), grouped by what it controls, and the recent changes below. Plain HTML
- * and forms: it needs no JavaScript.
- */
-export function flagsPage({ definitions, flags, log, editor, notice }: { definitions: FlagDefinition[]; flags: Flag[]; log: FlagChange[]; editor: string; notice?: string }) {
-  // Known flags in their file's order and groups, then any other flag that was set, in a group of its own.
-  const groupOf = (item: FlagDefinition) => item.group ?? 'Flags';
-  const unlisted = flags.filter((flag) => !definitions.some((item) => item.key === flag.key)).map((flag) => ({ key: flag.key, title: flag.key, description: '' }));
-  const groups: { name: string; items: FlagDefinition[] }[] = [
-    ...[...new Set(definitions.map(groupOf))].map((name) => ({ name, items: definitions.filter((item) => groupOf(item) === name) })),
-    ...(unlisted.length ? [{ name: 'Set, but not in flags.json', items: unlisted }] : []),
-  ];
-  const setCount = flags.length;
-
-  const row = (item: FlagDefinition) => {
-    const flag = flags.find((set) => set.key === item.key);
-    const state: State = !flag ? 'default' : flag.enabled ? 'on' : 'off';
-    const position = (to: State, label: string) =>
-      `<button name="to" value="${to}" class="pos pos-${to}"${state === to ? ' aria-pressed="true" disabled' : ' aria-pressed="false"'} aria-label="${escape(`${item.title}: ${label}`)}">${label}</button>`;
-    return `<tr id="flag-${escape(item.key)}" class="flag flag-${state}">
-      <th scope="row">
-        <span class="title">${escape(item.title)}</span>
-        ${item.description ? `<span class="description">${escape(item.description)}</span>` : ''}
-        <code class="key">${escape(item.key)}</code>
-      </th>
-      <td class="now">
-        <span class="state state-${state}">${STATE_WORDS[state]}</span>
-        <span class="who">${flag ? `${escape(flag.updatedBy)}, ${when(flag.updatedAt)}` : 'The app decides'}</span>
-      </td>
-      <td class="control">
-        <form method="post" action="/flags/${encodeURIComponent(item.key)}" class="lever">${position('on', 'On')}${position('default', 'App default')}${position('off', 'Off')}</form>
-      </td>
-    </tr>`;
-  };
-
-  const group = ({ name, items }: { name: string; items: FlagDefinition[] }, index: number) => {
-    const id = `group-${index + 1}`;
-    return `<section class="group" aria-labelledby="${id}">
-  <h2 id="${id}">${escape(name)}</h2>
-  <table>
-    <thead class="visually-hidden"><tr><th scope="col">Flag</th><th scope="col">Now</th><th scope="col">Set it to</th></tr></thead>
-    <tbody>
-${items.map(row).join('\n')}
-    </tbody>
-  </table>
-</section>`;
-  };
-
-  const change = (item: FlagChange) =>
-    `<li class="change change-${item.action}"><span>${escape(item.by)} ${item.action === 'default' ? 'set back to the app default' : `turned ${item.action}`} <code>${escape(item.key)}</code>${
-      item.note ? `: ${escape(item.note)}` : ''
-    }</span> <time datetime="${escape(item.at)}">${when(item.at)}</time></li>`;
-
-  return `<!doctype html>
+/** The frame of both pages: the styles, the header with `aside` beside the title, and `main`. */
+const page = (aside: string, main: string) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -99,7 +46,15 @@ ${items.map(row).join('\n')}
   .bar, main { max-width: 60rem; margin: 0 auto; padding-inline: clamp(1rem, 4vw, 2.5rem); }
   .bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1.5rem; padding-block: 1.1rem; }
   h1 { margin: 0; font: 400 1.75rem/1.2 var(--serif); letter-spacing: -0.01em; }
-  .signed { margin: 0; color: var(--muted); font-size: 0.9rem; }
+  .signed { display: flex; align-items: baseline; gap: 0.75rem; color: var(--muted); font-size: 0.9rem; }
+  .quiet { min-height: 1.75rem; padding: 0; border: 0; background: none; color: var(--off); font: inherit; text-decoration: underline; cursor: pointer; }
+  .sign-in { display: grid; gap: 1.1rem; max-width: 26rem; padding: 1.5rem; border-radius: 0.75rem; background: var(--panel); }
+  .sign-in h2 { margin: 0; }
+  .sign-in label { display: grid; gap: 0.3rem; font-weight: 600; }
+  .sign-in label span { color: var(--muted); font-size: 0.85rem; font-weight: 400; }
+  .sign-in input { width: 100%; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--muted); border-radius: 0.5rem; font: inherit; }
+  .sign-in button { justify-self: start; min-height: 2.75rem; padding: 0 1.25rem; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 600 0.95rem var(--sans); cursor: pointer; }
+  .problem { margin: 0; color: var(--off); font-weight: 600; }
 
   main { padding-block: 1.75rem 4rem; }
   .lead { max-width: 40rem; margin: 0 0 1.5rem; color: var(--muted); }
@@ -164,18 +119,91 @@ ${items.map(row).join('\n')}
 <header>
   <div class="bar">
     <h1>Feature flags</h1>
-    <p class="signed">Signed in as ${escape(editor)}</p>
+    ${aside}
   </div>
 </header>
 <main>
-<p class="lead">The apps read these through OpenFeature (OFREP) on every request, so a change shows on their next one. <strong>${setCount} ${setCount === 1 ? 'flag is' : 'flags are'} set</strong>. Not set means each app uses its own default: for the weather searches, <code>enabled</code> in the feature's feature.json; for the pages, the <code>flag</code> default on their route in module.json.</p>
+${main}
+</main>
+</body>
+</html>`;
+
+/**
+ * The flag service's own page: a switchboard. Each flag is a row with a three-position switch
+ * (On, App default, Off), grouped by what it controls, and the recent changes below. Plain HTML
+ * and forms: it needs no JavaScript.
+ */
+export function flagsPage({ definitions, flags, log, editor, notice }: { definitions: FlagDefinition[]; flags: Flag[]; log: FlagChange[]; editor: string; notice?: string }) {
+  // Known flags in their file's order and groups, then any other flag that was set, in a group of its own.
+  const groupOf = (item: FlagDefinition) => item.group ?? 'Flags';
+  const unlisted = flags.filter((flag) => !definitions.some((item) => item.key === flag.key)).map((flag) => ({ key: flag.key, title: flag.key, description: '' }));
+  const groups: { name: string; items: FlagDefinition[] }[] = [
+    ...[...new Set(definitions.map(groupOf))].map((name) => ({ name, items: definitions.filter((item) => groupOf(item) === name) })),
+    ...(unlisted.length ? [{ name: 'Set, but not in flags.json', items: unlisted }] : []),
+  ];
+  const setCount = flags.length;
+
+  const row = (item: FlagDefinition) => {
+    const flag = flags.find((set) => set.key === item.key);
+    const state: State = !flag ? 'default' : flag.enabled ? 'on' : 'off';
+    const position = (to: State, label: string) =>
+      `<button name="to" value="${to}" class="pos pos-${to}"${state === to ? ' aria-pressed="true" disabled' : ' aria-pressed="false"'} aria-label="${escape(`${item.title}: ${label}`)}">${label}</button>`;
+    return `<tr id="flag-${escape(item.key)}" class="flag flag-${state}">
+      <th scope="row">
+        <span class="title">${escape(item.title)}</span>
+        ${item.description ? `<span class="description">${escape(item.description)}</span>` : ''}
+        <code class="key">${escape(item.key)}</code>
+      </th>
+      <td class="now">
+        <span class="state state-${state}">${STATE_WORDS[state]}</span>
+        <span class="who">${flag ? `${escape(flag.updatedBy)}, ${when(flag.updatedAt)}` : 'The app decides'}</span>
+      </td>
+      <td class="control">
+        <form method="post" action="/flags/${encodeURIComponent(item.key)}" class="lever">${position('on', 'On')}${position('default', 'App default')}${position('off', 'Off')}</form>
+      </td>
+    </tr>`;
+  };
+
+  const group = ({ name, items }: { name: string; items: FlagDefinition[] }, index: number) => {
+    const id = `group-${index + 1}`;
+    return `<section class="group" aria-labelledby="${id}">
+  <h2 id="${id}">${escape(name)}</h2>
+  <table>
+    <thead class="visually-hidden"><tr><th scope="col">Flag</th><th scope="col">Now</th><th scope="col">Set it to</th></tr></thead>
+    <tbody>
+${items.map(row).join('\n')}
+    </tbody>
+  </table>
+</section>`;
+  };
+
+  const change = (item: FlagChange) =>
+    `<li class="change change-${item.action}"><span>${escape(item.by)} ${item.action === 'default' ? 'set back to the app default' : `turned ${item.action}`} <code>${escape(item.key)}</code>${
+      item.note ? `: ${escape(item.note)}` : ''
+    }</span> <time datetime="${escape(item.at)}">${when(item.at)}</time></li>`;
+
+  return page(
+    `<div class="signed">Signed in as ${escape(editor)} <form method="post" action="/sign-out"><button class="quiet">Sign out</button></form></div>`,
+    `<p class="lead">The apps read these through OpenFeature (OFREP) on every request, so a change shows on their next one. <strong>${setCount} ${setCount === 1 ? 'flag is' : 'flags are'} set</strong>. Not set means each app uses its own default: for the weather searches, <code>enabled</code> in the feature's feature.json; for the pages, the <code>flag</code> default on their route in module.json.</p>
 ${notice ? `<p class="notice" role="status">${escape(notice)}</p>` : ''}
 ${groups.map(group).join('\n')}
 <section aria-labelledby="changes">
   <h2 id="changes">Recent changes</h2>
   ${log.length ? `<ul class="log">${log.map(change).join('')}</ul>` : '<p class="empty">No changes yet. Set a flag above and it shows here, with your name.</p>'}
-</section>
-</main>
-</body>
-</html>`;
+</section>`,
+  );
+}
+
+/** Asks for a name and the admin token. `problem` says why it is asking again. */
+export function signInPage({ name = '', problem }: { name?: string; problem?: string }) {
+  return page(
+    '',
+    `<form method="post" action="/sign-in" class="sign-in">
+  <h2>Sign in</h2>
+  ${problem ? `<p class="problem" role="alert">${escape(problem)}</p>` : ''}
+  <label>Your name <span>Shown in the change log</span><input name="name" value="${escape(name)}" required maxlength="60" autocomplete="username"></label>
+  <label>Admin token <span>FLAGS_ADMIN_TOKEN. docs/docker.md has the one for a local run</span><input name="token" type="password" required autocomplete="current-password"></label>
+  <button>Sign in</button>
+</form>`,
+  );
 }

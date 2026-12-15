@@ -1,3 +1,5 @@
+import { ownOrigin } from '../../../../src/origin';
+
 /**
  * Passes the demo sign-in and sign-out on to the BFF, with the session cookie, and sends its
  * signed-in cookie back to the browser. The token stays in an httpOnly cookie: page scripts never see it.
@@ -13,8 +15,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ act
   const { action } = await params;
   if (!ACTIONS.has(action)) return Response.json({ error: 'Not found.' }, { status: 404 });
   const form = request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded') ?? false;
-  const here = new URL(request.url);
-  if (form && request.headers.get('origin') !== here.origin) return Response.json({ error: 'Wrong origin.' }, { status: 403 });
+  const here = ownOrigin(request);
+  if (form && !here) return Response.json({ error: 'Wrong origin.' }, { status: 403 });
   // The BFF takes JSON only: a form's persona is passed on as JSON.
   const sent = form ? JSON.stringify({ persona: new URLSearchParams(await request.text()).get('persona') ?? '' }) : await request.text();
   const headers = new Headers({ 'content-type': form ? 'application/json' : (request.headers.get('content-type') ?? 'application/json') });
@@ -25,8 +27,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ act
     if (form) {
       // Back to the page the form was on, if it is on this site; else the start page.
       const from = request.headers.get('referer');
-      const back = from && new URL(from).origin === here.origin ? new URL(from) : new URL('/', here);
-      const out = new Headers({ location: `${back.pathname}${back.search}` });
+      const back = from && new URL(from).origin === here ? new URL(from) : undefined;
+      const out = new Headers({ location: back ? `${back.pathname}${back.search}` : '/' });
       for (const set of answer.headers.getSetCookie()) out.append('set-cookie', set);
       return new Response(null, { status: 303, headers: out });
     }

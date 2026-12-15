@@ -1,3 +1,5 @@
+import { ownOrigin } from '../../../src/origin';
+
 /**
  * Passes the studio's admin calls on to the BFF's /admin/graphql with the admin token. The
  * token stays on this server; the browser never sees it. Read at run time, so one build works
@@ -7,9 +9,8 @@ const bff = () => `${process.env.BFF_URL ?? 'http://localhost:4200'}/admin/graph
 
 export async function POST(request: Request): Promise<Response> {
   // Only this site's own pages may call it, not another site through the visitor's browser, and
-  // not a script without a browser: browsers always send Origin with a POST from a page.
-  const origin = request.headers.get('origin');
-  if (!origin || origin !== new URL(request.url).origin) return Response.json({ errors: [{ message: 'Wrong origin.' }] }, { status: 403 });
+  // not a script without a browser.
+  if (!ownOrigin(request)) return Response.json({ errors: [{ message: 'Wrong origin.' }] }, { status: 403 });
   if (!request.headers.get('content-type')?.includes('application/json')) {
     return Response.json({ errors: [{ message: 'Send JSON.' }] }, { status: 415 });
   }

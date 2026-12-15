@@ -1,9 +1,10 @@
 import { timingSafeEqual } from 'node:crypto';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
+import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
 import { requestId } from 'hono/request-id';
 import pino, { type Logger } from 'pino';
 import { z } from 'zod';
-import { flagsPage, type FlagDefinition } from './page.js';
+import { flagsPage, signInPage, type FlagDefinition } from './page.js';
 import { FlagKey, type Flag, type FlagStore } from './store.js';
 
 export interface FlagsOptions {
@@ -33,6 +34,11 @@ const sameToken = (given: string, expected: string) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 
+/** Who is signed in to the page, in a cookie signed with the admin token. */
+const SESSION = 'flags_session';
+const SESSION_HOURS = 12;
+const Session = z.object({ name: z.string(), until: z.number() });
+
 const Change = z.strictObject({ enabled: z.boolean(), note: z.string().max(200).optional() });
 
 /**
@@ -43,7 +49,8 @@ const Change = z.strictObject({ enabled: z.boolean(), note: z.string().max(200).
  *   A flag that was never set answers FLAG_NOT_FOUND, and OpenFeature then uses the app's default,
  *   so the app's own code says what a feature is until someone sets its flag.
  * - Its own page at /, to switch flags: sign in with your name and the admin token. Plain HTML
- *   forms, so it needs no JavaScript. Apps never change flags; only people here do.
+ *   forms, so it needs no JavaScript. The sign-in is a form too, not the browser's own box: a
+ *   managed browser may never show that one on a plain http address. Apps never change flags; only people here do.
  * - The same as a JSON admin API at /admin, for scripts: list, set, remove, and the change log.
  *
  * Flags are on or off for everyone: the evaluation context the BFF sends (persona, platform) is
@@ -92,21 +99,37 @@ export function createFlagsApp({ store, definitions = [], adminToken, logger = p
       logger.child({ requestId: c.get('requestId') }).info({ key: flag.key, enabled: flag.enabled, by: flag.updatedBy }, 'flag set');
       return c.json(flag, 200);
     });
-    // The page: the browser's own sign-in box asks for a name (kept in the change log) and the token.
-    const signedIn = (c: { req: { header(name: string): string | undefined } }) => {
-      const [scheme, encoded] = (c.req.header('authorization') ?? '').split(' ');
-      if (scheme !== 'Basic' || !encoded) return undefined;
-      const text = Buffer.from(encoded, 'base64').toString('utf8');
-      const at = text.indexOf(':');
-      if (at < 0 || !sameToken(text.slice(at + 1), adminToken)) return undefined;
-      return text.slice(0, at).trim().slice(0, 60) || 'admin';
+    // The page: a form asks for a name (kept in the change log) and the token.
+    const signedIn = async (c: Context) => {
+      const value = await getSignedCookie(c, adminToken, SESSION);
+      if (!value) return undefined;
+      const session = Session.safeParse(JSON.parse(value));
+      return session.success && session.data.until > Date.now() ? session.data.name : undefined;
     };
-    const askToSignIn = () =>
-      new Response('Sign in with your name and the flag service admin token.', { status: 401, headers: { 'www-authenticate': 'Basic realm="Feature flags", charset="UTF-8"' } });
+    // Only this page's own forms: a page on another site cannot use a signed-in browser to switch flags.
+    const ownForm = (c: Context) => c.req.header('origin') === new URL(c.req.url).origin;
 
-    app.get('/', (c) => {
-      const editor = signedIn(c);
-      if (!editor) return askToSignIn();
+    app.post('/sign-in', async (c) => {
+      if (!ownForm(c)) return c.text('Wrong origin.', 403);
+      const { name, token } = await c.req.parseBody();
+      const who = typeof name === 'string' ? name.trim().slice(0, 60) : '';
+      if (typeof token !== 'string' || !sameToken(token.trim(), adminToken)) {
+        return c.html(signInPage({ name: who, problem: 'That is not the admin token. Check it and try again.' }), 401);
+      }
+      const session = { name: who || 'admin', until: Date.now() + SESSION_HOURS * 3_600_000 };
+      await setSignedCookie(c, SESSION, JSON.stringify(session), adminToken, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: SESSION_HOURS * 3600 });
+      return c.redirect('/', 303);
+    });
+
+    app.post('/sign-out', (c) => {
+      if (!ownForm(c)) return c.text('Wrong origin.', 403);
+      deleteCookie(c, SESSION, { path: '/' });
+      return c.redirect('/', 303);
+    });
+
+    app.get('/', async (c) => {
+      const editor = await signedIn(c);
+      if (!editor) return c.html(signInPage({}), 401);
       // The message after a change is made here from the flag and the choice, never taken from the address as text.
       const key = c.req.query('flag');
       const to = c.req.query('to');
@@ -116,10 +139,9 @@ export function createFlagsApp({ store, definitions = [], adminToken, logger = p
     });
 
     app.post('/flags/:key', async (c) => {
-      const editor = signedIn(c);
-      if (!editor) return askToSignIn();
-      // Only this page's own forms: a page on another site cannot use a signed-in browser to switch flags.
-      if (c.req.header('origin') !== new URL(c.req.url).origin) return c.text('Wrong origin.', 403);
+      const editor = await signedIn(c);
+      if (!editor) return c.html(signInPage({ problem: 'Your sign-in has ended. Sign in again, then change the flag.' }), 401);
+      if (!ownForm(c)) return c.text('Wrong origin.', 403);
       const key = FlagKey.safeParse(c.req.param('key'));
       const to = (await c.req.parseBody())['to'];
       if (!key.success || (to !== 'on' && to !== 'off' && to !== 'default')) return c.text('Choose on, off or the app default for a known flag.', 400);

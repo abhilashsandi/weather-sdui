@@ -8,7 +8,8 @@ import { createFlagStore } from './store.js';
 
 const logger = pino({ level: process.env.LOG_LEVEL ?? 'info' });
 const port = Number(process.env.PORT ?? 4400);
-const hostname = process.env.HOST ?? 'localhost';
+// Not 'localhost', which can mean ::1 alone: people open the page at 127.0.0.1 too, and localhost finds this one as well.
+const hostname = process.env.HOST ?? '127.0.0.1';
 // FLAGS_STORE=memory keeps flags in memory only, for tests. Otherwise a JSON file, so they survive a restart.
 const file = process.env.FLAGS_STORE === 'memory' ? undefined : (process.env.FLAGS_FILE ?? fileURLToPath(new URL('../../../.data/flags.json', import.meta.url)));
 const store = await createFlagStore(file ? { file } : {});

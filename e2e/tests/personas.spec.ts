@@ -12,9 +12,20 @@ const persona = (page: Page) => page.getByRole('button', { name: /^Signed in as/
 /** The open account menu: the list of personas, a form of buttons in a popover. */
 const list = (page: Page) => page.locator('#persona-menu');
 
+/**
+ * Opens the account menu, and waits for it to finish sliding in. A click while it still moves can
+ * land beside it, which closes it, as any click outside does.
+ */
+async function openMenu(page: Page) {
+  await page.getByRole('button', { name: /^Signed in as/ }).click();
+  const menu = page.locator('#persona-menu');
+  await expect(menu).toBeVisible();
+  await menu.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+}
+
 /** Opens the account menu and chooses a persona, as a person would. */
 async function signInAs(page: Page, label: string) {
-  await persona(page).click();
+  await openMenu(page);
   await list(page).getByRole('button', { name: new RegExp(`^${label}`) }).click();
   await expect(persona(page)).toHaveAccessibleName(`Signed in as ${label}`);
 }
@@ -85,7 +96,7 @@ test('the account menu: a popover of personas that works by keyboard, and withou
   const context = await browser.newContext({ javaScriptEnabled: false });
   const plain = await context.newPage();
   await plain.goto('/weather?city=Austin');
-  await plain.getByRole('button', { name: /^Signed in as/ }).click();
+  await openMenu(plain);
   await plain.locator('#persona-menu').getByRole('button', { name: /^Expert/ }).click();
   await expect(plain).toHaveURL(/\/weather\?city=Austin$/);
   await expect(plain.getByRole('button', { name: 'Signed in as Expert' })).toBeVisible();

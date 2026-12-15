@@ -18,7 +18,6 @@ export const weatherModule: BffModule = {
   resolvers,
   screens: { 'weather.home': weatherHome, 'weather.station': weatherStation, 'weather.alerts': alertsPage, 'weather.outlook': outlookPage, 'weather.about': noData },
   context: (): WeatherContext => ({ source }),
-  // Every weather screen reads the same report, so the studio is shown the same for each.
 };
 
 /** Where this module's stored screen layouts are, for the file-based screen store. */

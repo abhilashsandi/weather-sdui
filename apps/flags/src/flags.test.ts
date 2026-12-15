@@ -77,12 +77,28 @@ describe('flag service', () => {
 
   it('has its own page: sign in with a name and the token, switch a flag, and the apps read the change', async () => {
     const { app } = await setup();
-    const signIn = { authorization: `Basic ${Buffer.from(`Ana:${TOKEN}`).toString('base64')}` };
-    // The browser's own sign-in box: no token, no page.
+    const send = (path: string, body: string, headers: Record<string, string> = {}) =>
+      app.request(`http://localhost${path}`, { method: 'POST', headers: { origin: 'http://localhost', 'content-type': 'application/x-www-form-urlencoded', ...headers }, body });
+    // A form asks, not the browser's own box, which a managed browser may never show on plain http.
     const asked = await app.request('/');
     expect(asked.status).toBe(401);
-    expect(asked.headers.get('www-authenticate')).toMatch(/^Basic realm="Feature flags"/);
-    expect((await app.request('/', { headers: { authorization: `Basic ${Buffer.from('Ana:wrong-token').toString('base64')}` } })).status).toBe(401);
+    expect(asked.headers.get('www-authenticate')).toBeNull();
+    expect(await asked.text()).toContain('action="/sign-in"');
+    const wrong = await send('/sign-in', 'name=%3Cb%3EAna&token=wrong-token');
+    expect(wrong.status).toBe(401);
+    expect(wrong.headers.get('set-cookie')).toBeNull();
+    expect(await wrong.text()).toContain('value="&lt;b&gt;Ana"');
+    expect((await send('/sign-in', `name=Ana&token=${TOKEN}`, { origin: 'http://evil.test' })).status).toBe(403);
+
+    const entered = await send('/sign-in', `name=Ana&token=${TOKEN}`);
+    expect(entered.status).toBe(303);
+    const cookie = entered.headers.get('set-cookie')!;
+    expect(cookie).toMatch(/HttpOnly/);
+    expect(cookie).not.toContain(TOKEN);
+    const signIn = { cookie: cookie.split(';')[0]! };
+    // A cookie that was changed, such as to another name, is not a sign-in.
+    expect((await app.request('/', { headers: { cookie: signIn.cookie.replace('Ana', 'Eve') } })).status).toBe(401);
+    expect((await send('/flags/weather-by-zip', 'to=off')).status).toBe(401);
 
     const page = await (await app.request('/', { headers: signIn })).text();
     expect(page).toContain('Signed in as Ana');
@@ -109,6 +125,7 @@ describe('flag service', () => {
     // A form from another site, or an unknown choice, is refused.
     expect((await form('weather-by-zip', 'off', 'http://evil.test')).status).toBe(403);
     expect((await form('weather-by-zip', 'maybe')).status).toBe(400);
+    expect((await send('/sign-out', '', signIn)).headers.get('set-cookie')).toMatch(/^flags_session=; Max-Age=0/);
   });
 
   it('without an admin token, only answers flags: no page and no admin API', async () => {

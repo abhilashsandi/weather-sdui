@@ -619,15 +619,17 @@ describe('feature flags', () => {
   it('shows or hides whole pages by their flag: in the pages list, and at their address', async () => {
     const service = flagService();
     const { gql } = await setup({ flags: { url: 'http://flags.test', fetch: service.send } });
-    const paths = async () => ((await gql('{ pages { path } }')).body.data?.pages as { path: string }[]).map((page) => page.path);
+    // Only the pages this test is about, so a page added later does not change it.
+    const flagged = ['/weather/alerts', '/weather/outlook', '/weather/about'];
+    const paths = async () => ((await gql('{ pages { path } }')).body.data?.pages as { path: string }[]).map((page) => page.path).filter((path) => flagged.includes(path));
     const screen = async (id: string) => gql(`{ screen(id: "${id}", ctx: { platform: "test" }) { screenId } }`);
     // Alerts and outlook are on unless turned off; About is off unless turned on.
-    expect(await paths()).toEqual(['/weather', '/weather/station', '/weather/alerts', '/weather/outlook']);
+    expect(await paths()).toEqual(['/weather/alerts', '/weather/outlook']);
     expect((await screen('weather.about')).body.errors?.[0]?.extensions?.code).toBe('NOT_FOUND');
 
     service.on.set('weather-page-about', true);
     service.on.set('weather-page-alerts', false);
-    expect(await paths()).toEqual(['/weather', '/weather/station', '/weather/outlook', '/weather/about']);
+    expect(await paths()).toEqual(['/weather/outlook', '/weather/about']);
     expect((await screen('weather.about')).body.data?.screen.screenId).toBe('weather.about');
     expect((await screen('weather.alerts')).body.errors?.[0]?.extensions?.code).toBe('NOT_FOUND');
   });

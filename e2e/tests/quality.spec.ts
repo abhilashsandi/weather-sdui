@@ -76,10 +76,17 @@ test.describe('accessibility, WCAG 2.2 AA with axe', () => {
   });
 
   test('the flag service\'s page, and the new pages behind flags', async ({ browser, page }) => {
-    const context = await browser.newContext({ httpCredentials: { username: 'Axe', password: 'e2e-flags-admin-token-0123' } });
+    const context = await browser.newContext();
     const flags = await context.newPage();
     await flags.goto('http://localhost:4294/');
-    await expect(flags.getByRole('heading', { name: 'Feature flags' })).toBeVisible();
+    await flags.getByLabel('Your name').fill('Axe');
+    await flags.getByLabel('Admin token').fill('not the token');
+    await flags.getByRole('button', { name: 'Sign in' }).click();
+    await expect(flags.getByRole('alert')).toContainText('That is not the admin token.');
+    await expectAccessible(flags);
+    await flags.getByLabel('Admin token').fill('e2e-flags-admin-token-0123');
+    await flags.getByRole('button', { name: 'Sign in' }).click();
+    await expect(flags.getByText('Signed in as Axe')).toBeVisible();
     await expectAccessible(flags);
     await context.close();
     for (const path of ['/weather/alerts', '/weather/outlook']) {
