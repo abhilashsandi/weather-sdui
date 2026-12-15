@@ -1,10 +1,17 @@
 'use client';
 
-import { JsonEditor } from './JsonEditor';
+import type { ComponentType } from '@weather-sdui/sdui-contract';
+import { AddComponent } from './AddComponent';
+import { JsonEditor, type Reveal } from './JsonEditor';
 
 interface Props {
   text: string;
   onText(text: string): void;
+  /** The part of the text to bring into view, such as an element just added. */
+  reveal: Reveal | undefined;
+  /** Whether the text is JSON, so a component can be added to it. */
+  canAdd: boolean;
+  onAdd(type: ComponentType): void;
   note: string;
   onNote(note: string): void;
   problems: string[];
@@ -13,12 +20,13 @@ interface Props {
   onCompare(): void;
 }
 
-/** The layout JSON, the note, Save and Compare, and what must be fixed first. */
-export function LayoutPane({ text, onText, note, onNote, problems, canSave, onSave, onCompare }: Props) {
+/** The component list, the layout JSON, the note, Save and Compare, and what must be fixed first. */
+export function LayoutPane({ text, onText, reveal, canAdd, onAdd, note, onNote, problems, canSave, onSave, onCompare }: Props) {
   return (
     <section aria-labelledby="layout-heading" className="editor-pane">
       <h2 id="layout-heading">Layout JSON</h2>
-      <JsonEditor value={text} onChange={onText} />
+      <AddComponent ready={canAdd} onAdd={onAdd} />
+      <JsonEditor value={text} onChange={onText} reveal={reveal} />
       <div className="save-row">
         <label className="studio-field">
           What changed (optional)

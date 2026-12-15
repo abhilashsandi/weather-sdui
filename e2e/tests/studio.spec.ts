@@ -56,6 +56,39 @@ test('a layout edited in the studio reaches the app only when published, and rol
   await expect(page.getByRole('button', { name: 'Roll back to v2' })).toHaveCount(0);
 });
 
+test('a component added from the list lands at the end of the page, ready to save', async ({ page }) => {
+  await page.goto(`${STUDIO}/screens/weather.home`);
+  const preview = page.locator('.preview-frame');
+  const json = page.getByRole('textbox', { name: 'Layout JSON' });
+  const add = page.getByRole('button', { name: 'Add', exact: true });
+  await expect(preview.getByRole('heading', { name: 'Dallas, Texas' })).toBeVisible();
+
+  await page.getByLabel('Add a component').selectOption('Text');
+  await add.click();
+  await expect(page.getByText('Added "text" at the end of the page.')).toBeVisible();
+  // Drawn last, and brought into view in the JSON.
+  await expect(preview.getByText('New text')).toBeVisible();
+  await expect(json.getByText('"New text"')).toBeInViewport();
+
+  // A second component of a kind that changes state works at once.
+  await page.getByLabel('Add a component').selectOption('Choice');
+  await add.click();
+  await expect(preview.getByRole('radio', { name: 'First' })).toBeChecked();
+  await preview.getByRole('radio', { name: 'Second' }).check();
+  await expect(preview.getByRole('radio', { name: 'Second' })).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Save as draft' })).toBeEnabled();
+
+  // Undo in the editor takes the last one out.
+  await json.focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(preview.getByRole('radio', { name: 'First' })).toHaveCount(0);
+  await expect(preview.getByText('New text')).toBeVisible();
+
+  // Nothing can be added to text that is not JSON.
+  await replaceJson(page, '{ "screenId": ');
+  await expect(add).toBeDisabled();
+});
+
 test('the studio will not save a layout that breaks the contract', async ({ page }) => {
   await page.goto(`${STUDIO}/screens/weather.home`);
   const broken = structuredClone(layout);
@@ -91,9 +124,12 @@ test('Gemini proposes a change into the editor; a person reviews and saves it', 
   // The preview shows the proposal: the forecast above Right now.
   const preview = page.locator('.preview-frame');
   await expect(preview.getByRole('heading', { name: 'Right now' })).toBeVisible();
-  const forecast = await preview.getByRole('heading', { name: 'Next three days' }).boundingBox();
-  const now = await preview.getByRole('heading', { name: 'Right now' }).boundingBox();
-  expect(forecast!.y).toBeLessThan(now!.y);
+  // Tried until it holds: the preview is drawn again when the checked layout arrives.
+  await expect(async () => {
+    const forecast = await preview.getByRole('heading', { name: 'Next three days' }).boundingBox();
+    const now = await preview.getByRole('heading', { name: 'Right now' }).boundingBox();
+    expect(forecast!.y).toBeLessThan(now!.y);
+  }).toPass({ timeout: 10_000 });
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText("Gemini's change was undone.")).toBeVisible();

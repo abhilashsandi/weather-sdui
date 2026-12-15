@@ -22,4 +22,15 @@ export const HourlyChart = defineComponent({
     unit: Words.describe('The temperature unit, such as °F.'),
     hours: z.union([HourPoints, StateRef]).describe('The points, or { "$state": "/weather/hourly" }.'),
   }),
+  example: {
+    props: {
+      title: 'Through the day',
+      unit: '°F',
+      hours: [
+        { time: '09:00', temperature: 52, rainChance: 10, description: 'Cloudy' },
+        { time: '12:00', temperature: 61, rainChance: 0, description: 'Sunny' },
+        { time: '15:00', temperature: 64, rainChance: 0, description: 'Sunny' },
+      ],
+    },
+  },
 });

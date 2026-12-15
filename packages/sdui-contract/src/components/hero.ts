@@ -9,4 +9,5 @@ export const Hero = defineComponent({
     summary: Words.optional().describe('One line below the value.'),
     caption: Words.optional().describe('Small print, such as when it was measured.'),
   }),
+  example: { props: { title: 'New banner', value: '62°F', summary: 'One line below the value', caption: 'Small print' } },
 });

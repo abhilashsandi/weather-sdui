@@ -7,4 +7,5 @@ export const Grid = defineComponent({
   props: z.strictObject({
     minWidth: z.enum(['narrow', 'wide']).optional().describe('How narrow a column may get.'),
   }),
+  example: { props: { minWidth: 'narrow' } },
 });

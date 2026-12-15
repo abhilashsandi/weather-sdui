@@ -5,13 +5,20 @@ import { linter, lintGutter } from '@codemirror/lint';
 import { basicSetup, EditorView } from 'codemirror';
 import { useEffect, useRef } from 'react';
 
+/** A range of the text to select and scroll to. A new object each time, so the same range can be shown again. */
+export interface Reveal {
+  from: number;
+  to: number;
+}
+
 interface Props {
   value: string;
   onChange(text: string): void;
+  reveal?: Reveal | undefined;
 }
 
 /** CodeMirror for JSON: highlighting, folding, and broken JSON underlined as you type. */
-export function JsonEditor({ value, onChange }: Props) {
+export function JsonEditor({ value, onChange, reveal }: Props) {
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(undefined);
   const change = useRef(onChange);
@@ -47,6 +54,13 @@ export function JsonEditor({ value, onChange }: Props) {
     if (!editor || editor.state.doc.toString() === value) return;
     editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value }, selection: { anchor: 0 }, scrollIntoView: true });
   }, [value]);
+
+  // After the effect above, so the range is found in the new text. Focus stays where it is.
+  useEffect(() => {
+    const editor = view.current;
+    if (!editor || !reveal || reveal.to > editor.state.doc.length) return;
+    editor.dispatch({ selection: { anchor: reveal.from, head: reveal.to }, effects: EditorView.scrollIntoView(reveal.from, { y: 'start', yMargin: 40 }) });
+  }, [reveal]);
 
   return <div ref={parent} className="json-editor" />;
 }

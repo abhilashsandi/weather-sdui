@@ -15,6 +15,7 @@ For a **new prop** on an existing component, skip to "Adding a prop".
 2. **Write the contract.** Create `packages/sdui-contract/src/components/<kebab-name>.ts` with `defineComponent`:
    - a `description` of one sentence. Gemini reads it in the studio, so make it exact.
    - `props` as a `z.strictObject`. Use `Words` and `Fixed` from `fields.ts` for text, and `StateRef`/`BindStateRef` from `state.ts` for values read from or written to state. Every prop has `.describe()`.
+   - `example`: props that are valid as they are, the optional ones included. The studio's "Add a component" inserts it, and a contract test checks it.
    - `since`: the next renderer version.
 
    Add it to `components` in `components/index.ts`.

@@ -8,4 +8,5 @@ export const Stat = defineComponent({
     value: Words.describe('The measurement, with its unit.'),
     detail: Words.optional().describe('Extra detail below it.'),
   }),
+  example: { props: { label: 'Label', value: '42%', detail: 'Extra detail' } },
 });

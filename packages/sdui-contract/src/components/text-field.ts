@@ -10,4 +10,5 @@ export const TextField = defineComponent({
     placeholder: Fixed.optional(),
     maxLength: z.int().positive().max(200).optional(),
   }),
+  example: { props: { label: 'New field', value: { $bindState: '/added/text-field' }, placeholder: 'Type here', maxLength: 60 } },
 });

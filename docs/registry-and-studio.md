@@ -153,18 +153,20 @@ http://localhost:3300: its admin calls are refused from any other origin.
 
 On a screen's page:
 
-1. **Edit the JSON** in CodeMirror. Broken JSON is underlined as you type.
+1. **Edit the JSON** in CodeMirror. Broken JSON is underlined as you type. **Add a component**
+   lists the whole catalog: **Add** puts the chosen one at the end of the page with example props
+   (its `example` in `packages/sdui-contract/src/components/`) and an id of its own, and selects it
+   in the JSON. Change its props there, and move its name in a `children` list to move it. A text
+   box or a choice also gets its own place in `state`, `/added/<id>`.
 2. **The preview updates** after a short pause: the studio sends the layout to `preview`, which
    checks it and fills it with real weather for the city you choose. The app's own renderer draws
    it. Buttons in the preview do not call the BFF. **Preview as persona** shows it as Everyday or
    Expert would get it: parts marked `requires` disappear for a persona without that permission.
    A variant opens previewed as its own persona.
-3. **Data**, under the preview, lists what the layout can show: every path in the screen's state,
-   such as `/weather/temperature`, with its live value for the city chosen, and **Copy** for the
-   binding `{ "$state": "/weather/temperature" }`. **From the backend** lists everything the
-   module's backend gave for the same city, such as each day's three-hourly readings: a field
-   there that the screen lacks needs adding in the page's loader and state schema first. **Find a
-   field** narrows either list.
+3. **Data**, below the editor and closed until opened, lists what the layout can show: every path
+   in the screen's state, such as `/weather/temperature`, with its live value for the city chosen,
+   and **Copy** for the binding `{ "$state": "/weather/temperature" }`. Paths under `/report` are
+   the backend's raw answer ([features.md](features.md)). **Find a field** narrows the list.
 4. **Problems** from the contract check are listed, and **Save as draft** stays off until there
    are none.
 5. **Save as draft** creates the next version, with an optional note. The app is unchanged.

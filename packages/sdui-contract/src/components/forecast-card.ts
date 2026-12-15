@@ -11,4 +11,5 @@ export const ForecastCard = defineComponent({
     summary: Words.describe('The weather in a few words.'),
     rainChance: Words.optional().describe('Chance of rain, such as 20%.'),
   }),
+  example: { props: { day: 'Today', date: 'January 1', high: '62°F', low: '46°F', summary: 'Sunny', rainChance: '20%' } },
 });

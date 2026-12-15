@@ -396,8 +396,9 @@ not resolve it. `.github/CODEOWNERS` names who reviews each folder.
 
 ### Adding a component
 
-1. `packages/sdui-contract/src/components/<name>.ts`: its Zod props, description, and `since`,
-   the renderer version that first draws it; then add it to `components/index.ts`. Raise
+1. `packages/sdui-contract/src/components/<name>.ts`: its Zod props, description, `example`
+   (what the studio's **Add a component** inserts), and `since`, the renderer version that first
+   draws it; then add it to `components/index.ts`. Raise
    `RENDERER_VERSION` in `src/renderer.ts` and add it to `SUPPORTED_RENDERERS`. Run
    `npm run schemas:update` so `contracts/screen/screen.schema.json` includes it.
 2. `packages/ui-web/src/components/<Name>.tsx`: its React component, then add it to

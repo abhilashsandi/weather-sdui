@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { addElement, type ComponentType } from '@weather-sdui/sdui-contract';
 import { adminFromBrowser, DELETE_PAGE, pretty, PROPOSE, PUBLISH, RETIRE, SAVE_DRAFT, SCREEN_PAGE, SET_PAGE_HIDDEN, TAKE_DOWN_PAGE, type PageInfo, type AssistantStatus, type RendererInfo, type AuditEntry, type Proposal, type ScreenSummary, type ScreenVersion } from '../admin';
 import { AssistantBox } from './AssistantBox';
 import { ChangeLog } from './ChangeLog';
 import { DataPanel } from './DataPanel';
 import { DiffView } from './DiffView';
+import type { Reveal } from './JsonEditor';
 import { LayoutPane } from './LayoutPane';
 import { PagePanel } from './PagePanel';
 import { PreviewPane } from './PreviewPane';
@@ -47,6 +49,7 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
   // What the comparison shows: a version or the editor against live, or the editor before and after a proposal.
   const [compare, setCompare] = useState<{ label: string; text: string; before?: { label: string; text: string } } | undefined>();
   const [asking, setAsking] = useState(false);
+  const [reveal, setReveal] = useState<Reveal>();
   // The editor's text right now, for code that resumes after a call and must not overwrite newer typing.
   const textRef = useRef(text);
   textRef.current = text;
@@ -237,6 +240,26 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
     }
   }
 
+  /** Puts a component at the end of the page, with example props, and shows it in the JSON. */
+  function add(type: ComponentType) {
+    if ('error' in parsed) return;
+    const result = addElement(parsed.value, type);
+    if ('problem' in result) {
+      setStatus({ tone: 'danger', text: `Nothing was added. ${result.problem}` });
+      return;
+    }
+    const after = pretty(result.template);
+    // Where `pretty` writes an element: its name six spaces in, up to the brace that closes it.
+    const from = after.indexOf(`\n      "${result.id}": {`, after.indexOf('\n    "elements": {')) + 1;
+    const end = after.indexOf('\n      }', from);
+    setText(after);
+    setReveal({ from, to: end + '\n      }'.length });
+    setStatus({
+      tone: 'info',
+      text: `Added "${result.id}" at the end of the page. To move it, move its name in a "children" list. Ctrl+Z in the editor takes it out.`,
+    });
+  }
+
   const open = (version: ScreenVersion) => {
     if (dirty && !window.confirm(`Open version ${version.version}? Your unsaved changes will be lost.`)) return;
     setText(pretty(version.template));
@@ -279,6 +302,9 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
         <LayoutPane
           text={text}
           onText={setText}
+          reveal={reveal}
+          canAdd={!('error' in parsed)}
+          onAdd={add}
           note={note}
           onNote={setNote}
           problems={preview.problems}

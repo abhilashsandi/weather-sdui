@@ -71,6 +71,11 @@ h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
 .editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 @media (max-width: 64rem) { .editor-grid { grid-template-columns: minmax(0, 1fr); } }
 .editor-pane { min-width: 0; }
+.add-component { margin-bottom: 0.75rem; }
+.add-component-row { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
+.add-component-row .studio-field { flex: 0 1 18rem; }
+.add-component-row select { box-sizing: border-box; width: 100%; min-height: 2.5rem; padding: 0 0.7rem; border: 1px solid var(--color-line); border-radius: 0.5rem; background: var(--color-surface); color: inherit; font: 400 0.95rem var(--font-sans); }
+.add-component p { margin: 0.4rem 0 0; font-size: 0.85rem; line-height: 1.5; }
 .json-editor { height: min(70vh, 44rem); overflow: hidden; border: 1px solid var(--color-line); border-radius: 0.6rem; background: var(--color-surface); font-size: 0.85rem; }
 .json-editor:focus-within { outline: 3px solid #981938; outline-offset: 2px; }
 .json-editor .cm-editor { height: 100%; outline: none; }
