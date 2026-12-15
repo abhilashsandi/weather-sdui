@@ -78,6 +78,20 @@ modules/weather/
    address becomes `/weather?by=zip&zip=75201&units=F`, so a reload or a shared link opens the same
    search. Links from before features (`?city=Austin`) still open the city search.
 
+## One search, every weather page
+
+Search happens on the weather page only. The other weather pages (Weather alerts, 3-day outlook,
+Station readings) show the place it found:
+
+- They read the place exactly as the weather page does (`lookUpPlace` in
+  `modules/weather/bff/screen-data.ts`): any of the four searches, checked by its own rule, and
+  headed the same way, such as "DFW · Dallas, Texas". Each page's params name the place.
+- The place travels in the address, as `?by=airport&airport=DFW&units=F`. The website's menu
+  keeps the current query on links within the same section (`/weather/...`), and the phone app's
+  tabs keep the current screen's params, so moving between weather pages keeps the place. A
+  shared link opens the same place. Nothing is stored on the server.
+- With no place in the address, a page shows the first search's default (Dallas).
+
 ## Older published layouts
 
 A new feature reaches the layout file first; the registry keeps the version that is live until

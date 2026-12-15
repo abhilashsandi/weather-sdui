@@ -36,7 +36,7 @@ export function flagsPage({ definitions, flags, log, editor, notice }: { definit
     const state: State = !flag ? 'default' : flag.enabled ? 'on' : 'off';
     const position = (to: State, label: string) =>
       `<button name="to" value="${to}" class="pos pos-${to}"${state === to ? ' aria-pressed="true" disabled' : ' aria-pressed="false"'} aria-label="${escape(`${item.title}: ${label}`)}">${label}</button>`;
-    return `<tr class="flag flag-${state}">
+    return `<tr id="flag-${escape(item.key)}" class="flag flag-${state}">
       <th scope="row">
         <span class="title">${escape(item.title)}</span>
         ${item.description ? `<span class="description">${escape(item.description)}</span>` : ''}
@@ -112,6 +112,10 @@ ${items.map(row).join('\n')}
   th, td { padding: 1rem 1.1rem; text-align: left; vertical-align: middle; background: var(--panel); }
   .flag th { border-radius: 0.75rem 0 0 0.75rem; box-shadow: inset 5px 0 0 var(--edge); }
   .flag td:last-child { border-radius: 0 0.75rem 0.75rem 0; }
+  /* After a change the page comes back to that row (#flag-<key>), and marks it for a moment. */
+  .flag { scroll-margin-block: 1.5rem; }
+  .flag:target th, .flag:target td { animation: changed 1.6s ease-out; }
+  @keyframes changed { from { background: #fff4d6; } }
   .flag-on { --edge: var(--on); }
   .flag-off { --edge: var(--off); }
   .flag-default { --edge: var(--line); }
@@ -153,7 +157,7 @@ ${items.map(row).join('\n')}
     .flag td:last-child { padding-bottom: 1rem; }
     .now, .control { width: auto; }
   }
-  @media (prefers-reduced-motion: reduce) { .pos { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .pos { transition: none; } .flag:target th, .flag:target td { animation: none; background: #fff4d6; } }
 </style>
 </head>
 <body>

@@ -93,7 +93,9 @@ describe('flag service', () => {
       app.request(`http://localhost/flags/${key}`, { method: 'POST', headers: { ...signIn, origin, 'content-type': 'application/x-www-form-urlencoded' }, body: `to=${to}` });
     const off = await form('weather-by-airport', 'off');
     expect(off.status).toBe(303);
-    expect(off.headers.get('location')).toBe('/?flag=weather-by-airport&to=off');
+    // Back to the row that changed, so the page does not jump to the top.
+    expect(off.headers.get('location')).toBe('/?flag=weather-by-airport&to=off#flag-weather-by-airport');
+    expect(await (await app.request('/', { headers: signIn })).text()).toContain('<tr id="flag-weather-by-airport"');
     expect(await (await app.request('/?flag=weather-by-airport&to=off', { headers: signIn })).text()).toContain('Weather by airport is off for everyone');
     // The message is made from a known flag, never from text in the address.
     expect(await (await app.request('/?flag=%3Cb%3EYou%20are%20hacked%3C%2Fb%3E&to=off', { headers: signIn })).text()).not.toContain('hacked');

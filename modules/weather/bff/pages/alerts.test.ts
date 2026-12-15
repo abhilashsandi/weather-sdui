@@ -47,6 +47,13 @@ describe('weather.alerts', () => {
     expect(state.alerts.map((slot) => slot.show)).toEqual([true, true, true]);
   });
 
+  it('reads the place as the weather page does: any search, named the same way, and passed on in its params', async () => {
+    const data = await alertsPage({ by: 'airport', airport: 'dfw', units: 'C' }, ctxWith(dallas()));
+    expect(AlertsPageState.parse(data.state).place).toBe('DFW · Dallas, Texas');
+    expect(data.params).toEqual({ by: 'airport', airport: 'DFW', units: 'C' });
+    expect((await alertsPage({ city: 'austin' }, ctxWith(dallas()))).state).toMatchObject({ place: 'Austin, Texas' });
+  });
+
   it('says so when the source has no data, and is not cached', async () => {
     const data = await alertsPage({}, ctxWith());
     expect(data).toMatchObject({ state: { status: 'unavailable' }, maxAgeSec: 0 });

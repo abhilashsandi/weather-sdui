@@ -126,7 +126,8 @@ export function createFlagsApp({ store, definitions = [], adminToken, logger = p
       if (to === 'default') await store.remove(key.data, editor);
       else await store.set(key.data, to === 'on', editor);
       logger.child({ requestId: c.get('requestId') }).info({ key: key.data, to, by: editor }, 'flag changed on the page');
-      return c.redirect(`/?flag=${encodeURIComponent(key.data)}&to=${to}`, 303);
+      // Back to the row that changed, not the top of the page.
+      return c.redirect(`/?flag=${encodeURIComponent(key.data)}&to=${to}#flag-${encodeURIComponent(key.data)}`, 303);
     });
 
     app.delete('/admin/flags/:key', async (c) => {

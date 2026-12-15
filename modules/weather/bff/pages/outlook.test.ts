@@ -21,7 +21,19 @@ describe('weather.outlook', () => {
     const state = OutlookPageState.parse((await outlookPage({ city: 'Dallas' }, ctxWith(dallas()))).state);
     expect(state.place).toBe('Dallas, Texas');
     expect(state.days.map((day) => day.label).slice(0, 2)).toEqual(['Today', 'Tomorrow']);
-    expect(state.days[0]).toMatchObject({ summary: 'Sunny, 62°F / 46°F', sun: expect.stringMatching(/ h$/), average: expect.stringMatching(/°F$/), snow: 'None', moon: expect.stringMatching(/% lit$/) });
+    expect(state.days[0]).toMatchObject({ summary: 'Sunny, 62°F / 46°F', sun: expect.stringMatching(/ h$/), average: expect.stringMatching(/°F$/), snow: 'None', moon: expect.stringMatching(/%\)$/) });
+  });
+
+  it('shows the units the search asked for', async () => {
+    const state = OutlookPageState.parse((await outlookPage({ city: 'dallas', units: 'C' }, ctxWith(dallas()))).state);
+    expect(state.days[0]!.summary).toMatch(/°C \/ -?\d+°C$/);
+    expect(state.days[0]!.average).toMatch(/°C$/);
+  });
+
+  it('reads the place as the weather page does, and passes it on in its params', async () => {
+    const data = await outlookPage({ by: 'coords', coords: '32.78, -96.80' }, ctxWith(dallas()));
+    expect(OutlookPageState.parse(data.state).place).toBe('Dallas, Texas (32.78, -96.8)');
+    expect(data.params).toMatchObject({ by: 'coords', coords: '32.78,-96.8' });
   });
 
   it('says so when the source has no data, and is not cached', async () => {

@@ -87,3 +87,34 @@ test('shows the flagged pages that are on, and a page that is off only once its 
   await expect(menu().getByRole('link', { name: 'About' })).toHaveCount(0);
   await context.close();
 });
+
+test('the place searched on the weather page carries to the other weather pages through the menu', async ({ page }) => {
+  await page.goto('/weather');
+  await choices(page).getByRole('radio', { name: 'Airport' }).check();
+  await page.getByRole('textbox', { name: 'Airport code' }).fill('dfw');
+  await show(page).click();
+  await expect(page.getByRole('heading', { name: 'DFW · Dallas, Texas' })).toBeVisible();
+  const menu = page.getByRole('navigation', { name: 'Main navigation' });
+  await menu.getByRole('link', { name: 'Weather alerts' }).click();
+  await expect(page).toHaveURL(/\/weather\/alerts\?by=airport&airport=DFW/);
+  await expect(page.getByText('DFW · Dallas, Texas')).toBeVisible();
+  await menu.getByRole('link', { name: '3-day outlook' }).click();
+  await expect(page).toHaveURL(/\/weather\/outlook\?by=airport&airport=DFW/);
+  await expect(page.getByText('DFW · Dallas, Texas')).toBeVisible();
+  // And back: the weather page opens on the same search.
+  await menu.getByRole('link', { name: 'Weather', exact: true }).click();
+  await expect(choices(page).getByRole('radio', { name: 'Airport' })).toBeChecked();
+});
+
+test('the phone app keeps the place when moving between weather tabs', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const phone = await context.newPage();
+  await phone.goto('http://localhost:8090');
+  await expect(phone.getByText('Dallas, Texas')).toBeVisible();
+  await phone.getByRole('textbox', { name: 'City' }).fill('Austin');
+  await phone.getByRole('button', { name: 'Show weather', exact: true }).click();
+  await expect(phone.getByText('Austin, Texas')).toBeVisible();
+  await phone.getByRole('tab', { name: 'Weather alerts' }).click();
+  await expect(phone.getByText('Austin, Texas')).toBeVisible();
+  await context.close();
+});

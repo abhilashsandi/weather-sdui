@@ -59,7 +59,8 @@ export function VersionsTable({ versions, liveVersion, busy, onOpen, onCompare, 
                 {!version.live && version.status !== 'retired' && (
                   <>
                     <button type="button" className="button button-small" disabled={busy} onClick={() => onPublish(version.version)}>
-                      {version.version < liveVersion ? `Roll back to v${version.version}` : `Publish v${version.version}`}
+                      {/* Back to a version that was live before is a rollback; a draft never published is published, however old. */}
+                      {version.status === 'published' && version.version < liveVersion ? `Roll back to v${version.version}` : `Publish v${version.version}`}
                     </button>
                     <button type="button" className="link-button" disabled={busy} onClick={() => onRetire(version.version)}>
                       Retire<span className="visually-hidden"> version {version.version}</span>

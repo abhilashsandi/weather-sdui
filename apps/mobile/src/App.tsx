@@ -109,6 +109,17 @@ function Shell() {
     setRefreshing(false);
   };
 
+  /**
+   * Opens a tab, keeping the place: a page in the same section (such as /weather and
+   * /weather/alerts) gets the params of the screen shown now, so search once and every weather
+   * page shows that place.
+   */
+  const openTab = (target: AppRoute) => {
+    const section = (path: string) => path.split('/')[1] ?? '';
+    const shown = load.state === 'ready' ? load.screen.params : place.params;
+    setRoute(target, route && section(route.path) === section(target.path) ? shown : {});
+  };
+
   const app: AppActions = {
     navigate(to) {
       // A link such as /weather/station?city=Austin: the page, and its params.
@@ -162,7 +173,7 @@ function Shell() {
         {tabs.length > 1 ? (
           <View style={styles.tabs} role="tablist">
             {tabs.map((candidate) => (
-              <Pressable key={candidate.path} role="tab" aria-selected={candidate.path === route?.path} onPress={() => setRoute(candidate)} style={styles.tab}>
+              <Pressable key={candidate.path} role="tab" aria-selected={candidate.path === route?.path} onPress={() => openTab(candidate)} style={styles.tab}>
                 <Text style={[styles.tabText, candidate.path === route?.path && styles.tabActive]}>{candidate.title}</Text>
               </Pressable>
             ))}

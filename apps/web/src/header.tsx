@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Suspense, type ReactNode } from 'react';
 
 interface Props {
   links: { path: string; title: string }[];
@@ -17,8 +17,6 @@ interface Props {
  * is fixed code; only its links come from the BFF.
  */
 export function Header({ links, account }: Props) {
-  const path = usePathname();
-
   return (
     <header className="site-header">
       <div className="site-bar">
@@ -31,18 +29,39 @@ export function Header({ links, account }: Props) {
       {links.length > 0 ? (
         <nav className="site-tabs" aria-label="Main navigation">
           <div className="site-tabs-row">
-            {links.map(({ path: href, title }) => {
-              const current = path === href;
-              return (
-                // On a narrow screen the current page's tab may be off to the side: bring it into view.
-                <Link key={href} href={href} ref={current ? (tab) => tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined} aria-current={current ? 'page' : undefined}>
-                  {title}
-                </Link>
-              );
-            })}
+            {/* The links keep the place from the address; without it (a page built ahead of time), plain links. */}
+            <Suspense fallback={<Tabs links={links} query="" />}>
+              <TabsWithPlace links={links} />
+            </Suspense>
           </div>
         </nav>
       ) : null}
     </header>
   );
+}
+
+/**
+ * The tabs, keeping the current address's query on links within the same section, such as
+ * /weather and /weather/alerts. The weather pages put the place there (?by=airport&airport=DFW), so
+ * moving between them keeps it: search once, and every weather page shows that place.
+ */
+function TabsWithPlace({ links }: { links: Props['links'] }) {
+  return <Tabs links={links} query={useSearchParams().toString()} />;
+}
+
+/** The first part of a path, such as "weather" for /weather/alerts: pages of one section share it. */
+const section = (path: string) => path.split('/')[1] ?? '';
+
+function Tabs({ links, query }: { links: Props['links']; query: string }) {
+  const path = usePathname();
+  return links.map(({ path: href, title }) => {
+    const current = path === href;
+    const to = query && section(href) === section(path) ? `${href}?${query}` : href;
+    return (
+      // On a narrow screen the current page's tab may be off to the side: bring it into view.
+      <Link key={href} href={to} ref={current ? (tab) => tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined} aria-current={current ? 'page' : undefined}>
+        {title}
+      </Link>
+    );
+  });
 }

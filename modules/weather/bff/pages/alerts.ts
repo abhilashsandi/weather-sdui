@@ -1,6 +1,6 @@
 import type { ScreenData } from '@weather-sdui/sdui-contract';
 import { z } from 'zod';
-import type { WeatherContext } from '../screen-data.js';
+import { lookUpPlace } from '../screen-data.js';
 import type { WeatherReport } from '../source.js';
 import { dayLabel } from './day-label.js';
 
@@ -29,17 +29,17 @@ type Hour = NonNullable<WeatherReport['days'][number]['hours']>[number];
  * where it is most likely, and says when. wttr.in has no official alerts, so these are made from
  * the forecast itself.
  */
-const RULES: { name: string; title: string; score(hour: Hour): number; threshold: number; message(hour: Hour, when: string): string }[] = [
+const RULES: { name: string; title: string; score(hour: Hour): number; threshold: number; message(hour: Hour, when: string, units: 'F' | 'C'): string }[] = [
   { name: 'thunder', title: 'Thunder possible', score: (h) => h.thunderChance ?? 0, threshold: 30, message: (h, when) => `${h.thunderChance}% chance of thunder ${when}.` },
   { name: 'rain', title: 'Heavy rain likely', score: (h) => h.rainChance, threshold: 70, message: (h, when) => `${h.rainChance}% chance of rain ${when}.` },
   { name: 'snow', title: 'Snow possible', score: (h) => h.snowChance ?? 0, threshold: 30, message: (h, when) => `${h.snowChance}% chance of snow ${when}.` },
   { name: 'frost', title: 'Frost possible', score: (h) => h.frostChance ?? 0, threshold: 30, message: (h, when) => `${h.frostChance}% chance of frost ${when}.` },
   { name: 'gusts', title: 'Strong wind gusts', score: (h) => h.windGustMph ?? 0, threshold: 30, message: (h, when) => `Gusts up to ${Math.round(h.windGustMph ?? 0)} mph ${when}.` },
-  { name: 'heat', title: 'High heat', score: (h) => h.heatIndexF ?? 0, threshold: 100, message: (h, when) => `It may feel like ${Math.round(h.heatIndexF ?? 0)}°F ${when}.` },
+  { name: 'heat', title: 'High heat', score: (h) => h.heatIndexF ?? 0, threshold: 100, message: (h, when, units) => `It may feel like ${units === 'C' && h.heatIndexC !== undefined ? `${Math.round(h.heatIndexC)}°C` : `${Math.round(h.heatIndexF ?? 0)}°F`} ${when}.` },
 ];
 
 /** The alerts for a report, the most pressing first (by how far each passes its threshold), at most SLOTS. */
-export function alertsFor(report: WeatherReport): { title: string; message: string }[] {
+export function alertsFor(report: WeatherReport, units: 'F' | 'C' = 'F'): { title: string; message: string }[] {
   const found = RULES.flatMap((rule) => {
     let best: { hour: Hour; day: number } | undefined;
     report.days.forEach((day, index) =>
@@ -49,28 +49,30 @@ export function alertsFor(report: WeatherReport): { title: string; message: stri
     );
     if (!best || rule.score(best.hour) < rule.threshold) return [];
     const when = `${dayLabel(report.days[best.day]!.date, best.day).toLowerCase()} around ${best.hour.time}`;
-    return [{ title: rule.title, message: rule.message(best.hour, when), weight: rule.score(best.hour) / rule.threshold }];
+    return [{ title: rule.title, message: rule.message(best.hour, when, units), weight: rule.score(best.hour) / rule.threshold }];
   });
   return found.sort((a, b) => b.weight - a.weight).slice(0, SLOTS).map(({ title, message }) => ({ title, message }));
 }
 
 const empty = () => Array.from({ length: SLOTS }, () => ({ show: false, title: '', message: '' }));
 
-/** Loads the data for weather.alerts: the forecast for the place, turned into alerts. */
+/**
+ * Loads the data for weather.alerts: the forecast for the place, turned into alerts. The place is
+ * read as the weather page reads it (any search: city, zip, airport, latitude and longitude), so a
+ * link that carries the weather page's search shows the same place here.
+ */
 export const alertsPage: ScreenData = async (params, ctx) => {
-  // The module's source: data it already loads, cached and shared with its other pages.
-  const { source } = ctx.modules['weather'] as WeatherContext;
-  const place = params.city ?? 'Dallas';
-  const result = await source.get(place);
-  if (!result.ok) {
+  const found = await lookUpPlace(params, ctx);
+  if ('off' in found || !found.report) {
     // Not kept by caches, so the next visit tries again.
-    const state: AlertsPageState = { status: 'unavailable', place, summary: 'Alerts are not available right now. Try again soon.', alerts: empty() };
-    return { params: { city: place }, state, maxAgeSec: 0 };
+    const why = 'off' in found ? 'Searching is turned off, so there is no place to show alerts for.' : `${found.failed!.notice.title}. Alerts are not available for it.`;
+    const state: AlertsPageState = { status: 'unavailable', place: '', summary: why, alerts: empty() };
+    return { params: found.out, state, maxAgeSec: 0 };
   }
-  const found = alertsFor(result.report);
-  const slots = empty().map((slot, index) => (found[index] ? { show: true, ...found[index]! } : slot));
-  const town = [result.report.city.name, result.report.city.region].filter(Boolean).join(', ');
-  const summary = found.length === 0 ? 'No weather alerts for the next three days.' : `${found.length} ${found.length === 1 ? 'alert' : 'alerts'} for the next three days.`;
-  const state: AlertsPageState = { status: 'ok', place: town, summary, alerts: slots };
-  return { params: { city: place }, state, maxAgeSec: 300 };
+  const report = found.report;
+  const alerts = alertsFor(report, found.units);
+  const slots = empty().map((slot, index) => (alerts[index] ? { show: true, ...alerts[index]! } : slot));
+  const summary = alerts.length === 0 ? 'No weather alerts for the next three days.' : `${alerts.length} ${alerts.length === 1 ? 'alert' : 'alerts'} for the next three days.`;
+  const state: AlertsPageState = { status: 'ok', place: found.feature.heading(report, found.value).place, summary, alerts: slots };
+  return { params: found.out, state, maxAgeSec: 300 };
 };

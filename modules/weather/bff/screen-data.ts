@@ -92,7 +92,13 @@ export async function inspectWeather(params: Record<string, string>, ctx: Parame
   return result.ok ? result.report : { problem: result.detail, reason: result.reason };
 }
 
-async function lookUp(params: Record<string, string>, ctx: Parameters<ScreenData>[1], layout?: Parameters<ScreenData>[2]) {
+/**
+ * The place a weather page is for, the same way on every page: the search chosen by `by` (or by
+ * which input is set), its checked value, the units, and the report, or why there is none. `out`
+ * is the params that name this place, such as { by: 'airport', airport: 'DFW', units: 'F' }:
+ * pages put it in their links, so the next page shows the same place.
+ */
+export async function lookUpPlace(params: Record<string, string>, ctx: Parameters<ScreenData>[1], layout?: Parameters<ScreenData>[2]) {
   const { source, fresh } = ctx.modules.weather as WeatherContext;
   const units = Units.catch('F').parse(params.units);
   // The features the flags turn on for this request, and that this layout has a box for.
@@ -128,7 +134,7 @@ async function lookUp(params: Record<string, string>, ctx: Parameters<ScreenData
  * Only the chosen feature's rule, backend question and wording are used.
  */
 export const weatherHome: ScreenData = async (params, ctx, layout) => {
-  const found = await lookUp(params, ctx, layout);
+  const found = await lookUpPlace(params, ctx, layout);
   if ('off' in found) {
     const query = { ...fields(), by: '', units: found.units };
     const state = { status: 'unavailable', notice: OFF, search: { by: '', many: false, options: [] }, form: fields(), query, links: { station: linkTo('/weather/station', found.out) } };
@@ -180,7 +186,7 @@ export const weatherStation: ScreenData = async (params, ctx) => {
   if (!ctx.session.entitlements.includes('weather.station')) {
     throw new GraphQLError('This page needs the Expert persona.', { extensions: { code: 'FORBIDDEN' } });
   }
-  const found = await lookUp(params, ctx);
+  const found = await lookUpPlace(params, ctx);
   if ('off' in found) return { params: found.out, state: { status: 'unavailable', notice: OFF, links: { home: linkTo('/weather', found.out) } }, maxAgeSec: 0 };
   const { feature, value, units, out, failed, report } = found;
   const links = { home: linkTo('/weather', out) };

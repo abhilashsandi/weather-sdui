@@ -16,7 +16,7 @@
       "page": {
         "type": "Stack",
         "props": { "gap": "lg" },
-        "children": ["hero", "search-by", "controls", "notice", "now", "forecast", "hourly"]
+        "children": ["search-by", "controls", "notice", "hero", "now", "forecast", "hourly"]
       },
       "hero": {
         "type": "Hero",

@@ -133,7 +133,9 @@ export function ScreenEditor({ initial }: { initial: PageData }) {
 
   const publish = (version: number) =>
     run(async () => {
-      const rollback = version < (live?.version ?? 0);
+      // Only a version that was published before is a rollback; an older draft is published for the first time.
+      const target = data.versions.find((v) => v.version === version);
+      const rollback = target?.status === 'published' && version < (live?.version ?? 0);
       await adminFromBrowser(PUBLISH, { id: screenId, v: version, note: rollback ? 'Rolled back' : '' }, editor);
       await reload();
       focusStatus();
