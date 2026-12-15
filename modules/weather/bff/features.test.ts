@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { FeatureManifest, schemaHasPath, ScreenTemplate, statePathsIn } from '@weather-sdui/sdui-contract';
+import { FeatureManifest, schemaHasPath, ScreenTemplate, statePaths } from '@weather-sdui/sdui-contract';
 import { describe, expect, it } from 'vitest';
 import moduleJson from '../module.json' with { type: 'json' };
 import { FEATURES } from '../features/index.js';
@@ -27,7 +27,7 @@ describe('the shared screen and its state', () => {
   const state = generatedSchemas()['schemas/weather.home.state.schema.json']!;
 
   it('reads and writes only data its state schema defines', () => {
-    const unknown = statePathsIn(layout.spec).filter((path) => !schemaHasPath(state, path));
+    const unknown = statePaths(layout.spec).filter((path) => !schemaHasPath(state, path));
     expect(unknown, 'paths in screens/weather.home.json that weather.home.state.schema.json does not define').toEqual([]);
   });
 
@@ -44,12 +44,12 @@ describe('the expert variant and the station page', () => {
 
   it('the expert variant is a variant of weather.home and reads only what its state defines', () => {
     expect(expert).toMatchObject({ screenId: 'weather.home', variant: 'expert' });
-    expect(statePathsIn(expert.spec).filter((path) => !schemaHasPath(homeState, path))).toEqual([]);
+    expect(statePaths(expert.spec).filter((path) => !schemaHasPath(homeState, path))).toEqual([]);
     expect(WeatherHomeState.safeParse(expert.spec.state).error?.issues ?? []).toEqual([]);
   });
 
   it('the station page reads only what its state defines', () => {
-    expect(statePathsIn(station.spec).filter((path) => !schemaHasPath(stationState, path))).toEqual([]);
+    expect(statePaths(station.spec).filter((path) => !schemaHasPath(stationState, path))).toEqual([]);
     expect(WeatherStationState.safeParse(station.spec.state).error?.issues ?? []).toEqual([]);
   });
 

@@ -320,6 +320,7 @@ apps/studio/
 | | `src/json-schema.ts` | Writes `contracts/screen/screen.schema.json` from the Zod component schema, for other languages and tools |
 | | `src/modules.ts` | What a module provides: `module.json`'s shape and the BFF module interface |
 | `sdui-renderer-core` | `src/sanitize.ts` | Before drawing, swaps in fallbacks, leaves out what this app cannot draw, drops unknown props and stops loops |
+| | `src/session.ts`, `src/hourly-chart.ts` | What both `ScreenRenderer`s keep while a screen is shown, and where everything on the chart goes. No React here: the two apps have their own copies of it |
 | | `src/actions.ts` | json-render's action handlers: check params, then call the app |
 | `ui-web` | `src/components/*.tsx` | One React component per catalog type, typed from the catalog, including `HourlyChart` |
 | | `src/registry.tsx` | Registers them with `defineRegistry`, which fails the build if one is missing |

@@ -1,10 +1,9 @@
 import { HourPoints, type HourPoint } from '@weather-sdui/sdui-contract';
+import { hourlyChart } from '@weather-sdui/sdui-renderer-core';
 import { useId } from 'react';
 import { resolved, type CatalogComponent } from './types.js';
 
-const WIDTH = 640;
-const HEIGHT = 200;
-const PAD = 32;
+const SIZE = { width: 640, height: 200, pad: 32 };
 
 /**
  * A line chart of the day's temperatures, from points in the screen's state. The same numbers
@@ -19,27 +18,22 @@ export const HourlyChart: CatalogComponent<'HourlyChart'> = ({ props }) => {
 
 function Chart({ title, unit, hours }: { title: string; unit: string; hours: HourPoint[] }) {
   const titleId = useId();
-  const temps = hours.map((hour) => hour.temperature);
-  const low = Math.min(...temps) - 2;
-  const high = Math.max(...temps) + 2;
-  const x = (index: number) => PAD + (index * (WIDTH - 2 * PAD)) / Math.max(hours.length - 1, 1);
-  const y = (temp: number) => HEIGHT - PAD - ((temp - low) / (high - low || 1)) * (HEIGHT - 2 * PAD);
-  const line = hours.map((hour, index) => `${index === 0 ? 'M' : 'L'}${x(index).toFixed(1)},${y(hour.temperature).toFixed(1)}`).join(' ');
+  const { points, line, summary } = hourlyChart(hours, unit, SIZE);
 
   return (
     <section className="ui-hourly" aria-labelledby={titleId}>
       <h2 id={titleId}>{title}</h2>
       <figure className="ui-data">
-        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`Temperature today, from ${Math.round(Math.min(...temps))} to ${Math.round(Math.max(...temps))} ${unit}`}>
+        <svg viewBox={`0 0 ${SIZE.width} ${SIZE.height}`} role="img" aria-label={summary}>
           <path d={line} className="ui-hourly-line" />
-          {hours.map((hour, index) => (
-            <g key={`${hour.time}-${index}`}>
-              <circle cx={x(index)} cy={y(hour.temperature)} r="4" className="ui-hourly-dot" />
-              <text x={x(index)} y={y(hour.temperature) - 10} textAnchor="middle" className="ui-hourly-value">
-                {Math.round(hour.temperature)}°
+          {points.map(({ x, y, label, time }, index) => (
+            <g key={`${time}-${index}`}>
+              <circle cx={x} cy={y} r="4" className="ui-hourly-dot" />
+              <text x={x} y={y - 10} textAnchor="middle" className="ui-hourly-value">
+                {label}
               </text>
-              <text x={x(index)} y={HEIGHT - 8} textAnchor="middle" className="ui-hourly-time">
-                {hour.time}
+              <text x={x} y={SIZE.height - 8} textAnchor="middle" className="ui-hourly-time">
+                {time}
               </text>
             </g>
           ))}

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { minRendererFor, registryKey, ScreenTemplate } from '@weather-sdui/sdui-contract';
-import { RegistryError } from './types.js';
+import { RegistryError, type ScreenVersion } from './types.js';
 
 /** A registry key: a screen id such as `weather.home`, and `~variant` for a layout variant, such as `weather.home~expert`. */
 export const SCREEN_ID = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+(~[a-z][a-z0-9-]{0,30})?$/;
@@ -57,6 +57,15 @@ export function checkTemplate(screenId: string, value: unknown, version: number)
     ]);
   }
   return { ...result.data, rev: revFor(screenId, version) };
+}
+
+/**
+ * A new version of a screen, checked and described, as every registry stores it. One place, so the
+ * database and the in-memory registry the tests use cannot store different things.
+ */
+export function newVersion({ screenId, version, template, at, by, note, status, source }: Pick<ScreenVersion, 'screenId' | 'version' | 'status' | 'source'> & { template: unknown; at: string; by: string; note?: string | undefined }): ScreenVersion {
+  const checked = checkTemplate(screenId, template, version);
+  return { screenId, version, template: checked, ...describeTemplate(checked), status, createdAt: at, createdBy: cleanName(by), note: cleanNote(note), source };
 }
 
 export const revFor = (screenId: string, version: number) => `${screenId}@v${version}`;

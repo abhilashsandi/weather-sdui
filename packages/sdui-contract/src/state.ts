@@ -31,24 +31,6 @@ export const VisibleCondition = z.union([
 ]);
 
 /**
- * Every state path a layout reads or writes: `$state` and `$bindState` anywhere in its elements,
- * including `visible` conditions and action variables. Sorted, without repeats.
- */
-export function statePathsIn(spec: { elements: Record<string, unknown> }): string[] {
-  const found = new Set<string>();
-  const walk = (value: unknown): void => {
-    if (Array.isArray(value)) return value.forEach(walk);
-    if (!value || typeof value !== 'object') return;
-    for (const [key, inner] of Object.entries(value)) {
-      if ((key === '$state' || key === '$bindState') && typeof inner === 'string') found.add(inner);
-      else walk(inner);
-    }
-  };
-  walk(spec.elements);
-  return [...found].sort();
-}
-
-/**
  * A copy of `value` with only what the paths name: each path is the steps below `value`, such as
  * ['days', '1', 'sunHours']. An empty path keeps everything below it. List items no path names
  * become null, so the named ones keep their index; trailing ones are dropped. Undefined when no

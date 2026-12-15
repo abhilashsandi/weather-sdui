@@ -70,8 +70,8 @@ accessibility checks, and screenshots on Windows and Linux.
   studio needs goes in `packages/sdui-contract/src/studio/`.
 - A **changed** layout file arrives in a registry that already has that screen as a **draft**.
   Someone must publish it. A new one is live at once.
-- The page generator's `--source` and `--endpoint` loaders read only `?city=`. Use `lookUpPlace`, so
-  a page follows every search.
+- The website and the phone app have their own copies of React, in slightly different versions. Never
+  share a hook between them. What both renderers need is in `packages/sdui-renderer-core`, with no React.
 - A new page changes `apps/bff/src/screens/__snapshots__/files.test.ts.snap`. `npm run check` writes
   it on your computer; CI fails if it is not committed.
 - Next.js calls itself `localhost` whatever the address bar says. Origin checks go through
@@ -93,13 +93,12 @@ In the order suggested, from most to least useful. Each is its own change.
 | --- | --- | --- | --- |
 | 1 | Edit lists in the studio's props form, such as a Choice's options | Still needs the JSON | `apps/studio/src/editor/PropsForm.tsx` |
 | 2 | Edit actions (`on`) and `visible` in a form | Still needs the JSON | The same, and `packages/sdui-contract/src/studio/` |
-| 3 | Have the page generator use `lookUpPlace` | New pages ignore zip, airport and coordinates until edited | `tools/generators/page/generator.cjs` |
-| 4 | Sign-in and roles for the studio | Anyone who can open it can publish, and the name in the history is whatever they type. Needed before hosting it | `apps/studio/app/api/admin/route.ts` |
-| 5 | A second person approves a publish | Needs 4 | `apps/bff/src/admin/` |
-| 6 | Separate test and live environments | One live version per screen today | `packages/screen-registry/` |
-| 7 | A real home page | It is a list of links | `apps/web/app/page.tsx` |
-| 8 | Recent or saved places | People retype a city | `modules/weather/` |
-| 9 | Show a new layout to a share of people first | Flags are on or off for everyone | `apps/flags/`, `apps/bff/src/flags.ts` |
+| 3 | Sign-in and roles for the studio | Anyone who can open it can publish, and the name in the history is whatever they type. Needed before hosting it | `apps/studio/app/api/admin/route.ts` |
+| 4 | A second person approves a publish | Needs 3 | `apps/bff/src/admin/` |
+| 5 | Separate test and live environments | One live version per screen today | `packages/screen-registry/` |
+| 6 | A real home page | It is a list of links | `apps/web/app/page.tsx` |
+| 7 | Recent or saved places | People retype a city | `modules/weather/` |
+| 8 | Show a new layout to a share of people first | Flags are on or off for everyone | `apps/flags/`, `apps/bff/src/flags.ts` |
 
 Smaller gaps are under "Not built" in [pages.md](pages.md#not-built),
 [personas.md](personas.md#not-built) and [registry-and-studio.md](registry-and-studio.md#not-built-yet).

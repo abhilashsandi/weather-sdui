@@ -56,7 +56,7 @@ the layout is changed in the studio like any other.
 | Choice | Flag | What the loader does | Also written |
 | --- | --- | --- | --- |
 | Placeholder | `--data own` (the default without a terminal) | Returns a message to replace | Nothing more |
-| The module's source | `--source` | Reads the data the module already loads, such as `source.get(city)`, through `ctx.modules.<module>`: cached and shared with the module's other pages. Shows "not available" when the source has none | A test with a stand-in source |
+| The module's source | `--source` | Reads the data the module already loads, cached and shared with the module's other pages. In a module with `lookUpPlace`, such as weather, the page follows every search and keeps the place; elsewhere it calls `source.get(city)` through `ctx.modules.<module>`. Shows "not available" when the source has none | A test with a stand-in source |
 | A new backend endpoint | `--endpoint /v1/alerts` | Calls the new endpoint through the module's source and its typed client | See below |
 | None | `--static` | Nothing: the layout says everything | See below |
 

@@ -1,3 +1,4 @@
+import { dayLabel } from './pages/day-label.js';
 import type { ScreenData } from '@weather-sdui/sdui-contract';
 import { GraphQLError } from 'graphql';
 import { FEATURES, featureFor, offeredFor, withInputBoxIn, type WeatherFeature } from '../features/index.js';
@@ -13,8 +14,6 @@ export interface WeatherContext {
 
 const temperature = (f: number, c: number, units: Units) => (units === 'F' ? `${Math.round(f)}°F` : `${Math.round(c)}°C`);
 
-const dayName = (date: string, index: number) =>
-  index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
 const dateLabel = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 /**
@@ -45,7 +44,7 @@ export function weatherState(report: WeatherReport, units: Units, heading: { pla
       description: hour.description,
     })),
     days: report.days.slice(0, 3).map((day, index) => ({
-      day: dayName(day.date, index),
+      day: dayLabel(day.date, index),
       date: dateLabel(day.date),
       high: temperature(day.highF, day.highC, units),
       low: temperature(day.lowF, day.lowC, units),

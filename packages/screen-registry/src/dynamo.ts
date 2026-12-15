@@ -9,7 +9,7 @@ import {
 } from '@aws-sdk/client-dynamodb';
 import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, QueryCommand, ScanCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { ScreenTemplate } from '@weather-sdui/sdui-contract';
-import { checkTemplate, cleanCorrelation, cleanName, cleanNote, describeTemplate, keyOf } from './check.js';
+import { cleanCorrelation, cleanName, cleanNote, keyOf, newVersion } from './check.js';
 import { upgradeVersion } from './memory.js';
 import { RegistryError, type AuditEntry, type ScreenRegistry, type ScreenSummary, type ScreenVersion } from './types.js';
 
@@ -175,18 +175,7 @@ export function createDynamoRegistry(options: DynamoRegistryOptions): ScreenRegi
     async create({ screenId, template, by, note, correlationId }) {
       if (await meta(screenId)) throw new RegistryError('CONFLICT', `There is already a screen "${screenId}".`);
       const at = now().toISOString();
-      const checked = checkTemplate(screenId, template, 1);
-      const first: ScreenVersion = {
-        screenId,
-        version: 1,
-        template: checked,
-        ...describeTemplate(checked),
-        status: 'draft',
-        createdAt: at,
-        createdBy: cleanName(by),
-        note: cleanNote(note),
-        source: 'studio',
-      };
+      const first = newVersion({ screenId, version: 1, template, at, by, note, status: 'draft', source: 'studio' });
       await transact(
         [
           {
@@ -212,18 +201,7 @@ export function createDynamoRegistry(options: DynamoRegistryOptions): ScreenRegi
       if (!(await meta(screenId))) throw new RegistryError('NOT_FOUND', `There is no screen "${screenId}".`);
       const version = baseVersion + 1;
       const at = now().toISOString();
-      const checked = checkTemplate(screenId, template, version);
-      const saved: ScreenVersion = {
-        screenId,
-        version,
-        template: checked,
-        ...describeTemplate(checked),
-        status: 'draft',
-        createdAt: at,
-        createdBy: cleanName(by),
-        note: cleanNote(note),
-        source,
-      };
+      const saved = newVersion({ screenId, version, template, at, by, note, status: 'draft', source });
       await transact(
         [
           {
@@ -414,18 +392,7 @@ export function createDynamoRegistry(options: DynamoRegistryOptions): ScreenRegi
       // changed file is handled by seedFromFiles as a draft, and must not stop the BFF starting.
       if (await meta(screenId)) return false;
       const at = now().toISOString();
-      const checked = checkTemplate(screenId, value, 1);
-      const first: ScreenVersion = {
-        screenId,
-        version: 1,
-        template: checked,
-        ...describeTemplate(checked),
-        status: 'published',
-        createdAt: at,
-        createdBy: cleanName(by),
-        note: 'Loaded from the module',
-        source: 'seed',
-      };
+      const first = newVersion({ screenId, version: 1, template: value, at, by, note: 'Loaded from the module', status: 'published', source: 'seed' });
       try {
         await transact(
           [

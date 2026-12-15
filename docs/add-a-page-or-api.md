@@ -64,14 +64,12 @@ asked instead.
 | `--static` | None |
 | none of them | A placeholder message to replace |
 
-What you still do:
+The page already follows every search (city, zip code, airport, latitude and longitude) and keeps the
+place for the next page. What you still do:
 
 1. **Choose the fields.** In `bff/pages/wind.ts`, add them to `WindPageState` and fill them in.
-2. **Follow the search.** The generated loader reads only `?city=`, so a zip code, airport or
-   latitude and longitude search would show Dallas. Use `lookUpPlace`, as in
-   [C, step 1](#c-by-hand).
-3. **Show them** in `screens/weather.wind.json`.
-4. Run `npm run schemas:update`, then [check it in](#check-it-in).
+2. **Show them** in `screens/weather.wind.json`.
+3. Run `npm run schemas:update`, then [check it in](#check-it-in).
 
 ## C. By hand
 
@@ -206,6 +204,10 @@ Then:
 2. Run `npm run clients:generate`. TypeScript now points at what no longer fits.
 3. Return sample values of the new shape from the stand-in, in `apps/core-stub/src/app.ts`.
 4. Use the fields in `bff/pages/pollen.ts` and the layout, then run `npm run schemas:update`.
+
+The generated loader finds the place from any search, then asks the new API for that place's city. If
+the API takes something else, such as latitude and longitude, change that line: [E](#e-an-existing-api)
+shows how.
 
 **By hand**, the same six places:
 
@@ -364,7 +366,7 @@ it in the studio.
 | The layout reads a missing path | Add the field to the page's state, or fix the `$state` path |
 | JavaScript is over 200 KB | Something for the BFF or the studio is imported by the website |
 | The page is not in the menu | Is the route in `module.json`? Is its flag on? Was the BFF restarted? |
-| The page always shows Dallas | The loader reads `params.city` instead of `lookUpPlace` |
+| The page always shows Dallas | The loader reads `params.city` instead of using `lookUpPlace` |
 
 ## With and without an AI assistant
 

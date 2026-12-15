@@ -1,4 +1,4 @@
-import { checkTemplate, cleanCorrelation, cleanName, cleanNote, describeTemplate, keyOf } from './check.js';
+import { cleanCorrelation, cleanName, cleanNote, describeTemplate, keyOf, newVersion } from './check.js';
 import { RegistryError, type AuditEntry, type ScreenRegistry, type ScreenSummary, type ScreenVersion } from './types.js';
 
 /** Everything the in-memory registry holds, as plain data that can be written to a file. */
@@ -85,19 +85,8 @@ export function createMemoryRegistry({ now = () => new Date(), initial, persist 
     async create({ screenId, template, by, note, correlationId }) {
       if (screens.has(screenId)) throw new RegistryError('CONFLICT', `There is already a screen "${screenId}".`);
       const at = now().toISOString();
-      const checked = checkTemplate(screenId, template, 1);
+      const first = newVersion({ screenId, version: 1, template, at, by, note, status: 'draft', source: 'studio' });
       const before = remember();
-      const first: ScreenVersion = {
-        screenId,
-        version: 1,
-        template: checked,
-        ...describeTemplate(checked),
-        status: 'draft',
-        createdAt: at,
-        createdBy: cleanName(by),
-        note: cleanNote(note),
-        source: 'studio',
-      };
       versions.set(screenId, [first]);
       screens.set(screenId, { screenId, liveVersion: 0, latestVersion: 1, updatedAt: at, updatedBy: first.createdBy });
       log({ screenId, at, by: first.createdBy, action: 'create', version: 1, note: first.note, correlationId: cleanCorrelation(correlationId) });
@@ -112,19 +101,8 @@ export function createMemoryRegistry({ now = () => new Date(), initial, persist 
       }
       const version = baseVersion + 1;
       const at = now().toISOString();
-      const checked = checkTemplate(screenId, template, version);
+      const saved = newVersion({ screenId, version, template, at, by, note, status: 'draft', source });
       const before = remember();
-      const saved: ScreenVersion = {
-        screenId,
-        version,
-        template: checked,
-        ...describeTemplate(checked),
-        status: 'draft',
-        createdAt: at,
-        createdBy: cleanName(by),
-        note: cleanNote(note),
-        source,
-      };
       versions.get(screenId)!.push(saved);
       screens.set(screenId, { ...summary, latestVersion: version, updatedAt: at, updatedBy: saved.createdBy });
       log({ screenId, at, by: saved.createdBy, action: 'save', version, note: saved.note, correlationId: cleanCorrelation(correlationId) });
@@ -190,19 +168,8 @@ export function createMemoryRegistry({ now = () => new Date(), initial, persist 
       if (screenId === undefined) throw new RegistryError('INVALID', 'The layout has no screenId.');
       if (screens.has(screenId)) return false;
       const at = now().toISOString();
-      const checked = checkTemplate(screenId, value, 1);
+      const first = newVersion({ screenId, version: 1, template: value, at, by, note: 'Loaded from the module', status: 'published', source: 'seed' });
       const before = remember();
-      const first: ScreenVersion = {
-        screenId,
-        version: 1,
-        template: checked,
-        ...describeTemplate(checked),
-        status: 'published',
-        createdAt: at,
-        createdBy: cleanName(by),
-        note: 'Loaded from the module',
-        source: 'seed',
-      };
       versions.set(screenId, [first]);
       screens.set(screenId, { screenId, liveVersion: 1, latestVersion: 1, updatedAt: at, updatedBy: first.createdBy });
       log({ screenId, at, by: first.createdBy, action: 'seed', version: 1, note: first.note });

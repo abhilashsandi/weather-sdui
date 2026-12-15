@@ -121,8 +121,11 @@ describe('page generator', () => {
   it('with --source, writes a loader that reads the module\'s source, and a test with a stand-in source', () => {
     const { writes } = plan(read, { module: 'weather', name: 'sunshine', data: 'source' });
     const loader = writes['modules/weather/bff/pages/sunshine.ts']!;
-    expect(loader).toContain("import type { WeatherContext } from '../screen-data.js';");
-    expect(loader).toContain("const { source } = ctx.modules['weather'] as WeatherContext;");
+    // The weather module has lookUpPlace, so the page follows every search and keeps the place.
+    expect(loader).toContain("import { lookUpPlace } from '../screen-data.js';");
+    expect(loader).toContain('const found = await lookUpPlace(params, ctx);');
+    expect(loader).toContain('return { params: found.out, state, report: found.report, maxAgeSec: 60 };');
+    expect(loader).not.toContain('params.city');
     expect(loader).toContain("z.enum(['ok', 'unavailable'])");
     expect(writes['modules/weather/bff/pages/sunshine.test.ts']).toContain("{ 'weather': { source: { get: async () => answer } } }");
     expect(Object.keys(writes)).not.toContain('modules/weather/bff/source.ts');
@@ -157,9 +160,18 @@ describe('page generator', () => {
     expect(source).toContain("await client.GET('/v1/storms', { params: { query }, signal: AbortSignal.timeout(timeoutMs) })");
     expect(writes['apps/core-stub/src/app.ts']).toContain("app.get('/v1/storms', (c) => {");
     expect(writes['apps/core-stub/src/app.ts']).toMatch(/import type \{ [^}]*StormsAnswer \} from '@weather-sdui\/api-clients';/);
-    expect(writes['modules/weather/bff/pages/storms.ts']).toContain('await source.storms?.(params.city ? { city: params.city } : {})');
-    expect(writes['modules/weather/bff/pages/storms.test.ts']).toContain("expect(asked[0]).toBe('http://backend.test/v1/storms?city=Austin');");
+    expect(writes['modules/weather/bff/pages/storms.ts']).toContain('await source.storms?.({ city })');
+    expect(writes['modules/weather/bff/pages/storms.ts']).toContain("import { lookUpPlace, type WeatherContext } from '../screen-data.js';");
+    expect(writes['modules/weather/bff/pages/storms.test.ts']).toContain("expect(asked.at(-1)).toBe('http://backend.test/v1/storms?city=Austin');");
     expect(notes.join()).toMatch(/real backend must answer it/);
+  });
+
+  it('for a module with no lookUpPlace, reads the city itself', () => {
+    const without = (path: string) => (path.endsWith('bff/screen-data.ts') ? read(path)!.replace('export async function lookUpPlace(', 'async function other(') : read(path));
+    const loader = plan(without, { module: 'weather', name: 'sunshine', data: 'source' }).writes['modules/weather/bff/pages/sunshine.ts']!;
+    expect(loader).toContain("import type { WeatherContext } from '../screen-data.js';");
+    expect(loader).toContain("const place = params.city ?? 'Dallas';");
+    expect(plan(without, { module: 'weather', name: 'storms', endpoint: '/v1/storms' }).writes['modules/weather/bff/pages/storms.ts']).toContain('await source.storms?.(params.city ? { city: params.city } : {})');
   });
 
   it('refuses an endpoint the contract already has, or a bad path', () => {

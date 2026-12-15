@@ -236,12 +236,12 @@ describe('features', () => {
   });
 
   it('finds the state paths a layout uses, and whether a JSON Schema defines them', async () => {
-    const { schemaHasPath, statePathsIn } = await import('./state.js');
+    const { schemaHasPath } = await import('./state.js');
     const elements = {
       a: { type: 'Text', props: { text: { $state: '/weather/days/0/high' } }, visible: { $state: '/status', eq: 'ok' } },
       b: { type: 'TextField', props: { value: { $bindState: '/form/zip' } }, on: { submit: { action: 'callMutation', params: { variables: { zip: { $state: '/form/zip' } } } } } },
     };
-    expect(statePathsIn({ elements })).toEqual(['/form/zip', '/status', '/weather/days/0/high']);
+    expect(statePaths({ elements })).toEqual(['/form/zip', '/status', '/weather/days/0/high']);
     const schema = {
       type: 'object',
       properties: {

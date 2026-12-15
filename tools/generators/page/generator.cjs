@@ -90,7 +90,9 @@ function shapeOf(read, root) {
   const canEndpoint = Boolean(
     canSource && factory && files && read(files.contract) !== null && read(files.wrapper) !== null && /\bconst client =/.test(source ?? '') && /\btimeoutMs\b/.test(source ?? ''),
   );
-  return { context, contextFrom, source, sourceType, sourceBody, factory, files, canSource, canEndpoint };
+  // A module whose pages share one search has lookUpPlace: its new pages then follow every search, not only a city.
+  const followsSearch = Boolean(contextFrom && /export async function lookUpPlace\(/.test(read(`${root}/bff/${contextFrom.replace(/\.js$/, '.ts')}`) ?? ''));
+  return { context, contextFrom, source, sourceType, sourceBody, factory, files, canSource, canEndpoint, followsSearch };
 }
 
 /** The data choices a module offers: own and static always, source and endpoint when its files allow them. */
@@ -308,7 +310,9 @@ export interface ${shape.sourceType} {`,
 `
     : '';
   const fromSource = data === 'source' || data === 'endpoint';
-  const contextImport = fromSource ? `import type { ${shape.context} } from '../${shape.contextFrom}';\n` : '';
+  const follows = fromSource && shape.followsSearch;
+  const contextNames = [follows && 'lookUpPlace', !(follows && data === 'source') && `type ${shape.context}`].filter(Boolean).join(', ');
+  const contextImport = !fromSource ? '' : follows ? `import { ${contextNames} } from '../${shape.contextFrom}';\n` : `import type { ${shape.context} } from '../${shape.contextFrom}';\n`;
   const stateSchema = fromSource
     ? `export const ${State} = z.strictObject({
   /** unavailable: the data could not be loaded; the message says so. */
@@ -319,22 +323,40 @@ export interface ${shape.sourceType} {`,
   status: z.literal('ok'),
   message: z.string(),
 });`;
-  const unavailable = `  if (!${data === 'endpoint' ? 'answer' : 'result'}.ok) {
+  const failed = data === 'endpoint' ? '!answer.ok' : follows ? "'off' in found || !found.report" : '!result.ok';
+  const unavailable = `  if (${failed}) {
     // Not kept by caches, so the next visit tries again.
-    return { params, state: { status: 'unavailable', message: 'This is not available right now. Try again soon.' } satisfies ${State}, maxAgeSec: 0 };
+    return { params${follows ? ': found.out' : ''}, state: { status: 'unavailable', message: 'This is not available right now. Try again soon.' } satisfies ${State}, maxAgeSec: 0 };
   }
 `;
   const bodies = {
     own: `${guard}  const state: ${State} = { status: 'ok', message: 'A new page. Its data comes from bff/pages/${name}.ts.' };
   return { params, state, maxAgeSec: 60 };`,
-    source: `${guard}  // The module's source: data it already loads, cached and shared with its other pages.
+    source: follows
+      ? `${guard}  // The place, from any search, and the module's data for it: cached and shared with its other pages.
+  const found = await lookUpPlace(params, ctx);
+${unavailable}  // Show the fields this page needs from found.report here, and add them to ${State}.
+  const { place } = found.feature.heading(found.report, found.value);
+  const state: ${State} = { status: 'ok', message: \`The data for \${place} is loaded.\` };
+  // params keep the place for the next page. report lets the studio show any other field.
+  return { params: found.out, state, report: found.report, maxAgeSec: 60 };`
+      : `${guard}  // The module's source: data it already loads, cached and shared with its other pages.
   const { source } = ctx.modules['${module}'] as ${shape.context};
   const place = params.city ?? 'Dallas';
   const result = await source.get(place);
 ${unavailable}  // Show the fields this page needs from result here, and add them to ${State}.
   const state: ${State} = { status: 'ok', message: \`The data for \${place} is loaded.\` };
   return { params, state, maxAgeSec: 60 };`,
-    endpoint: `${guard}  // ${endpoint} on the backend, through the module's source and its typed client.
+    endpoint: follows
+      ? `${guard}  // The place, from any search. ${endpoint} takes a city, so it is asked for the place's nearest one.
+  const found = await lookUpPlace(params, ctx);
+  const city = 'off' in found ? undefined : found.report?.city.name;
+  // ${endpoint} on the backend, through the module's source and its typed client.
+  const { source } = ctx.modules['${module}'] as ${shape.context};
+  const answer = (city !== undefined && (await source.${method}?.({ city }))) || { ok: false as const };
+${unavailable}  const state: ${State} = { status: 'ok', message: answer.data.message };
+  return { params: found.out, state, report: answer.data, maxAgeSec: 60 };`
+      : `${guard}  // ${endpoint} on the backend, through the module's source and its typed client.
   const { source } = ctx.modules['${module}'] as ${shape.context};
   const answer = (await source.${method}?.(params.city ? { city: params.city } : {})) ?? { ok: false as const };
 ${unavailable}  const state: ${State} = { status: 'ok', message: answer.data.message };
@@ -401,13 +423,13 @@ ${refuse}});
 `,
     source: `${testHead}
 /** A request whose module context has a stand-in source that answers \`answer\`. */
-const ctxWith = (answer: { ok: boolean }) => (${ctxFor(`{ '${module}': { source: { get: async () => answer } } }`)});
-const ctx = ctxWith({ ok: true });
+const ctxWith = (answer: { ok: boolean${follows ? '; report?: object' : ''} }) => (${ctxFor(`{ '${module}': { source: { get: async () => answer } } }`)});
+const ctx = ctxWith({ ok: true${follows ? ", report: { city: { name: 'Austin', region: 'Texas' } }" : ''} });
 
 describe('${screenId}', () => {
   it('loads data from the module\\'s source that matches its state schema', async () => {
     const data = await ${loader}({ city: 'Austin' }, ctx);
-    expect(${State}.parse(data.state)).toMatchObject({ status: 'ok' });
+    expect(${State}.parse(data.state)).toMatchObject({ status: 'ok' });${follows ? "\n    // The next page gets the same place.\n    expect(data.params).toMatchObject({ city: 'Austin' });" : ''}
   });
 
   it('says so when the source has no data, and is not cached', async () => {
@@ -422,7 +444,10 @@ ${refuse}});
 function backend(status: number, body: unknown) {
   const asked: string[] = [];
   const send: typeof fetch = async (input) => {
-    asked.push(input instanceof Request ? input.url : String(input));
+    const url = input instanceof Request ? input.url : String(input);
+    asked.push(url);${follows ? `
+    // The place comes from the module's own data first.
+    if (status === 200 && !url.includes('${endpoint}')) return Response.json({ city: { name: 'Austin', region: 'Texas' } });` : ''}
     return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   };
   return { asked, send };
@@ -437,7 +462,7 @@ describe('${screenId}', () => {
     const { asked, send } = backend(200, { message: 'From the backend' });
     const data = await ${loader}({ city: 'Austin' }, ctxWith(send));
     expect(${State}.parse(data.state)).toEqual({ status: 'ok', message: 'From the backend' });
-    expect(asked[0]).toBe('http://backend.test${endpoint}?city=Austin');
+    expect(asked.at(-1)).toBe('http://backend.test${endpoint}?city=Austin');
   });
 
   it('says so when the backend does not answer, and is not cached', async () => {

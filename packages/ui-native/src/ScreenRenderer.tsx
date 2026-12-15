@@ -1,6 +1,6 @@
 import { createStateStore, JSONUIProvider, Renderer, type Spec } from '@json-render/react-native';
 import type { EnvelopeSpec } from '@weather-sdui/sdui-contract';
-import { createActionHandlers, createBusy, safeTelemetry, sanitizeSpec, stateUpdates, type AppActions, type Telemetry } from '@weather-sdui/sdui-renderer-core';
+import { createScreenSession, sanitizeSpec, type AppActions, type Telemetry } from '@weather-sdui/sdui-renderer-core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { PendingContext } from './pending';
@@ -26,7 +26,6 @@ export function ScreenRenderer(props: ScreenRendererProps) {
   const { spec } = props;
   const safe = useMemo(() => sanitizeSpec(spec, (type) => Object.hasOwn(registry, type)), [spec]);
 
-  // json-render keeps its first handlers, so they read the latest props through this ref.
   const latest = useRef(props);
   useLayoutEffect(() => {
     latest.current = props;
@@ -37,25 +36,17 @@ export function ScreenRenderer(props: ScreenRendererProps) {
   // From the first moment a request is out, with no delay, buttons stop taking presses.
   const [running, setRunning] = useState(false);
   const pending = running || props.busy === true;
-  const [{ store, handlers, report }] = useState(() => {
-    const busy = createBusy(setWaiting, setRunning);
-    const report: Telemetry = (event) => safeTelemetry(latest.current.telemetry)(event);
-    const app: AppActions = {
-      navigate: (to) => latest.current.app.navigate(to),
-      toast: (message, tone) => latest.current.app.toast(message, tone),
-      runMutation: (name, variables) => busy.track(latest.current.app.runMutation(name, variables)),
-      showScreen: (screen) => latest.current.app.showScreen(screen),
-    };
-    return { store: createStateStore(structuredClone(safe.state)), handlers: createActionHandlers(app, report), report };
-  });
+  const [{ store, handlers, report, show }] = useState(() =>
+    createScreenSession({ latest: () => latest.current, createStore: createStateStore, state: safe.state, onWaiting: setWaiting, onRunning: setRunning }),
+  );
 
   // A new spec for the same screen: give the store its state, before anything is painted.
   const shown = useRef(safe);
   useLayoutEffect(() => {
     if (shown.current === safe) return;
-    store.update(stateUpdates(store.getSnapshot(), structuredClone(safe.state)));
+    show(safe.state);
     shown.current = safe;
-  }, [safe, store]);
+  }, [safe, show]);
 
   useEffect(() => safe.issues.forEach(report), [safe, report]);
 
