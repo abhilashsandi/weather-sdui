@@ -1,0 +1,79 @@
+# The apps in Docker with live changes, for development: npm run docker:dev. Compose copies each
+# file you save into the running container, and scripts/docker-dev.mjs picks it up. There is no
+# rebuild, except when a dependency changes. docker-compose.yml runs the finished build instead.
+#
+# One container runs all the apps, so the shared packages are compiled once. It uses the same
+# project name, ports and volumes as docker-compose.yml: the same layouts and flags, one at a time.
+name: weather-sdui
+
+services:
+  dynamodb:
+    extends:
+      file: docker-compose.yml
+      service: dynamodb
+
+  dev:
+    build:
+      context: .
+      secrets: [extra_ca]
+    image: weather-sdui
+    # Compose copies files in as this user, and the apps write their output here.
+    user: root
+    command: node scripts/docker-dev.mjs
+    init: true
+    environment:
+      NODE_ENV: development
+      WEATHER_CORE_URL: http://localhost:4300
+      FLAGS_URL: http://localhost:4400
+      BFF_URL: http://localhost:4200
+      FLAGS_FILE: /data/flags.json
+      FLAGS_ADMIN_TOKEN: ${FLAGS_ADMIN_TOKEN:-local-only-flags-admin-token}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081}
+      DYNAMODB_TABLE: sdui-screens
+      DYNAMODB_ENDPOINT: http://dynamodb:8000
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-local-only-admin-token}
+      SESSION_SECRET: ${SESSION_SECRET:-local-only-session-secret-change-me-0123}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_API_KEY_FILE: /run/secrets/gemini_api_key
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash,gemini-3.5-flash-lite}
+    volumes:
+      - flags-data:/data
+    ports:
+      - 127.0.0.1:3200:3200
+      - 127.0.0.1:3300:3300
+      - 127.0.0.1:4200:4200
+      - 127.0.0.1:4300:4300
+      - 127.0.0.1:4400:4400
+    secrets: [gemini_api_key]
+    depends_on: [dynamodb]
+    develop:
+      # .dockerignore applies here too: node_modules, dist, .next, .env and key files are never copied.
+      watch:
+        - action: rebuild
+          path: pnpm-lock.yaml
+        - action: sync
+          path: ./apps
+          target: /repo/apps
+          ignore: [mobile/]
+        - action: sync
+          path: ./modules
+          target: /repo/modules
+        - action: sync
+          path: ./packages
+          target: /repo/packages
+        - action: sync+restart
+          path: ./scripts/docker-dev.mjs
+          target: /repo/scripts/docker-dev.mjs
+
+volumes:
+  dynamodb-data:
+  flags-data:
+
+secrets:
+  gemini_api_key:
+    file: ${GEMINI_API_KEY_FILE:-./docker/no-gemini-key}
+  extra_ca:
+    file: ${NODE_EXTRA_CA_CERTS:-./docker/no-extra-ca}

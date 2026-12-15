@@ -334,7 +334,8 @@ the sample JSON.
 
 ## See it running
 
-1. `npm run build`, then `npm start`. With Docker: `npm run docker:up`, which builds too.
+1. `npm run build`, then `npm start`. With Docker: `npm run docker:up`, which builds too, or
+   `npm run docker:dev`, which picks up each file as you save it.
 2. Open http://localhost:3200. The page is in the menu.
 3. Search for an airport on the Weather page, then open your page: it shows the same place.
 4. Stop the backend and reload: it says the data is not available, and does not break.

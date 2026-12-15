@@ -24,6 +24,7 @@ Node.js 24 to 26. pnpm comes through npx; install nothing globally.
 | Add a page with data from a new backend endpoint | `npm run page:new -- <name> --module <module> --endpoint /v1/<name>` |
 | Browser tests (build first: `npm run build`) | `npm run e2e`; set `PW_CHANNEL=msedge` or `chrome` |
 | Run everything locally | `npm start` (ports 4300, 4400, 4200, 3200, 3300) or `npm run docker:up` |
+| The same in Docker, picking up edits with no rebuild | `npm run docker:dev` (docs/docker.md) |
 | Restore the vendor agent skills | `npx skills install` (reads `skills-lock.json`) |
 
 Run one project's target with `npx nx run <project>:<target>`, such as
@@ -47,6 +48,7 @@ docs/            Architecture; read docs/decision-trees.md before adding somethi
 ```
 
 Adding a page or connecting an API: follow `docs/add-a-page-or-api.md`.
+Where the project stands and what is left: `docs/continue-prompt.md`. Update it when that changes.
 
 ## Rules that always apply
 

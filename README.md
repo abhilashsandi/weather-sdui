@@ -22,6 +22,9 @@ Gemini can propose a layout change from a request in words, which a person revie
 | Workspace | Nx + pnpm, TypeScript |
 | Running | Docker Compose, or Node.js 24+ |
 
+Taking over this project, or handing it to an AI agent? Start with
+[docs/continue-prompt.md](docs/continue-prompt.md): where it stands, what is left, and a prompt to paste.
+
 ## Run it
 
 First, copy `.env.example` to `.env` (ignored by git). It holds the admin token shared by the BFF
@@ -42,7 +45,7 @@ Node.js 24 to 26. pnpm comes through npx; nothing is installed globally.
 | `npm run setup` | Installs the packages and builds everything. Run it once, and after pulling changes |
 | `npm start` | Starts the weather backend (4300), the BFF (4200), the app (3200) and the studio (3300) together. Ctrl+C stops them |
 | `npm run start:core`, `start:bff`, `start:web`, `start:studio` | Starts one of them, for one terminal each |
-| `npm run dev` | The same, rebuilding as files change |
+| `npm run dev` | The same, for work on the website or the studio: their own files update live. A change in `modules/`, `packages/` or a server needs `npm run build`; `npm run docker:dev` picks those up too |
 | `npm run start:mobile` | Starts the mobile app with Expo: **w** for a browser, **a** for an Android emulator, **i** for the iOS simulator, or scan the QR code with Expo Go. Needs the BFF running ([docs/mobile.md](docs/mobile.md)) |
 | `npm run mobile:web`, `mobile:web:build` | The mobile app in a browser, or built for the browser into `apps/mobile/dist-web` |
 | `npm run check` | Type checks, unit tests and the boundary rules |
@@ -53,6 +56,7 @@ Node.js 24 to 26. pnpm comes through npx; nothing is installed globally.
 | `npm run e2e` | Browser tests, on the last build (run `npm run build` first), with a fake wttr.in and a fake Gemini, including the mobile app's browser version. Set `PW_CHANNEL=msedge` or `chrome` to use an installed browser |
 | `npm run reset:local` | Deletes `.data/`, the screens kept without a database, so the next start loads the starting layouts |
 | `npm run docker:up` | Builds and starts everything in Docker Compose, with DynamoDB Local |
+| `npm run docker:dev` | Docker with live changes: save a file and the running apps pick it up, with no rebuild ([docs/docker.md](docs/docker.md#live-changes)). Ctrl+C stops it |
 | `npm run docker:tools` | The same, plus the database UI at http://localhost:8001 |
 | `npm run docker:logs` | Follows the BFF's log |
 | `npm run docker:down` | Stops the containers; layouts stay in the database volume |
@@ -104,7 +108,7 @@ registry, start DynamoDB Local (`docker compose up -d dynamodb`) and run
 - **Web vitals:** a visit sends its Core Web Vitals, tagged with the screen and its version, and the
   BFF logs each one as `web vital` (see [docs/rendering.md](docs/rendering.md#web-vitals-from-real-visits)).
 - **Page weight:** the weather page must stay within 200 KB of JavaScript and 300 KB in all, as
-  sent. On 11 December 2026 it was 197 KB and 207 KB, so the next dependency will need a decision.
+  sent. On 15 December 2026 it was 199 KB and 211 KB, so the next dependency will need a decision.
 
 ## What to look at
 

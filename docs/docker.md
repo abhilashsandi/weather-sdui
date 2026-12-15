@@ -42,6 +42,39 @@ docker compose down                          # stop; layouts stay in the volume
 docker compose down -v                       # stop and delete the layouts and the flags; next start loads the starting layouts
 ```
 
+### Live changes
+
+`docker:up` runs a finished build, so a change needs a rebuild. While developing, use this instead:
+
+```
+npm run docker:dev
+```
+
+Compose's watch mode copies each file you save into the running container, and
+`scripts/docker-dev.mjs` picks it up. The first start builds the image, which takes a few minutes.
+After that:
+
+| You change | It shows |
+| --- | --- |
+| The website's or the studio's own files, and their CSS | By itself, in about a second |
+| `packages/sdui-contract` in the studio | By itself, in a second or two |
+| A shared component in `packages/ui-web` | When you reload the page |
+| A module, the BFF, the flag service or the backend stand-in | When you reload, after 2 to 8 seconds: the server restarts. A reload during the restart shows an error; try again |
+| A layout in `modules/*/screens/` | After the BFF restarts. A new screen is live; a changed one arrives as a draft to publish in the studio |
+| A dependency (`pnpm-lock.yaml`) | Compose rebuilds the image by itself |
+| `.env`, the `Dockerfile` or a compose file | Stop it and start it again |
+
+- It does not check types. Your editor does, and `npm run check` before you commit. A file with a
+  syntax error is reported in the log as `[live] … not updated`, and the last good one keeps running.
+- It uses the same ports, layouts and flags as `docker:up`, so it runs one or the other: starting
+  either one replaces the other. **Ctrl+C** stops it; `npm run docker:up` goes back to the finished build.
+- All the apps share one container, with about 1.2 GB of memory. Development pages are larger and
+  slower than the real ones, so do not judge speed or page weight here.
+- The phone app is not in Docker. Run `npm run mobile:web:local` or another script from
+  [mobile.md](mobile.md#behind-a-vpn-or-with-no-phone) beside it; it updates live already.
+- It needs Docker Compose 2.22 or newer (`docker compose version`). With the docker CLI alone there is
+  no watch mode.
+
 ### Behind a company proxy: `SELF_SIGNED_CERT_IN_CHAIN`
 
 A network that inspects HTTPS signs every site with its own root certificate. The image's Node
